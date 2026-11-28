@@ -22,18 +22,18 @@ Every row was judged against this APS. The machine-readable record is `carboxyhe
 |---|---|
 | Interference causes | 27 |
 | Evidence tables | 20 |
-| Evidence rows | 1,942 |
+| Evidence rows | 1,941 |
 | Rows with a numeric percent change (plottable) | 1,269 |
 | Rows exceeding the 1.0% APS | 1,316 |
 | Rows within the 1.0% APS | 80 |
-| Rows with a DOI | 1,008 |
+| Rows with a DOI | 1,007 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
-| `cohb.low_total_hemoglobin` | Low total hemoglobin concentration | `specimen_matrix` | 496 |
+| `cohb.low_total_hemoglobin` | Low total hemoglobin concentration | `specimen_matrix` | 495 |
 | `cohb.methemoglobin` | Methemoglobin | `hemoglobin_derivative` | 271 |
 | `cohb.heat_exposure` | Heat exposure / thermal coagulation of blood | `temperature` | 252 |
 | `cohb.putrefaction` | Putrefaction / postmortem decomposition | `postmortem_change` | 195 |

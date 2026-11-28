@@ -13,7 +13,7 @@ cohb.hboc,"Hemoglobin-based oxygen carriers (DCLHb, HemoLink, Apex PHP, rHb1.1, 
 cohb.hemolysis,Hemolysis / cell-free hemoglobin,hemolysis,7
 cohb.hydroxocobalamin,Hydroxocobalamin (Cyanokit),vitamin_b12,99
 cohb.bilirubin,"Hyperbilirubinemia (bilirubin, icteric sample)",bilirubin,9
-cohb.low_total_hemoglobin,Low total hemoglobin concentration,specimen_matrix,496
+cohb.low_total_hemoglobin,Low total hemoglobin concentration,specimen_matrix,495
 cohb.methemoglobin,Methemoglobin,hemoglobin_derivative,271
 cohb.methylene_blue,Methylene blue,dye,72
 cohb.patent_blue_v,Patent blue V / isosulfan blue,dye,21
