@@ -891,7 +891,7 @@ po2_blood,pO2_liquid_heparin_interference_table.csv,Excess liquid heparin in the
 po2_blood,pO2_liquid_heparin_interference_table.csv,Excess liquid heparin in the syringe (heparin dilution varied by syringe filling volume),po2.liquid_heparin,2
 po2_blood,pO2_liquid_heparin_interference_table.csv,Excess liquid heparin in the syringe (liquid heparin syringe vs commercial dry balanced heparin syringe),po2.liquid_heparin,1
 po2_blood,pO2_liquid_heparin_interference_table.csv,Excess liquid heparin in the syringe (liquid heparin syringe vs commercial dry bound heparin syringe),po2.liquid_heparin,1
-po2_blood,pO2_plastic_syringe_interference.csv,Plastic (vs glass) sampling syringe - gas permeability of the plastic,po2.syringe_material,47
+po2_blood,pO2_plastic_syringe_interference.csv,Plastic (vs glass) sampling syringe - gas permeability of the plastic,po2.syringe_material,46
 po2_blood,pO2_platelet_larceny_extraction.csv,"Extreme thrombocytosis / high platelet count (""platelet larceny"")",po2.thrombocytosis,1
 po2_blood,pO2_platelet_larceny_extraction.csv,Extreme thrombocytosis / high platelet count (platelet larceny / oxygen steal),po2.thrombocytosis,10
 po2_blood,pO2_platelet_larceny_extraction.csv,Extreme thrombocytosis / high platelet count (platelet larceny / oxygen steal) — comparator row at NORMAL cell counts,po2.thrombocytosis,1

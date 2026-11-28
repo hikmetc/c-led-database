@@ -21,12 +21,12 @@ Every row was judged against this APS. The machine-readable record is `po2_blood
 |---|---|
 | Interference causes | 13 |
 | Evidence tables | 13 |
-| Evidence rows | 515 |
+| Evidence rows | 514 |
 | Rows with a numeric percent change (plottable) | 152 |
-| Rows exceeding the 3.0% APS | 255 |
+| Rows exceeding the 3.0% APS | 254 |
 | Rows within the 3.0% APS | 78 |
 | Rows with a DOI | 363 |
-| Rows with a PubMed ID | 280 |
+| Rows with a PubMed ID | 279 |
 
 ## Interference causes
 
@@ -34,7 +34,7 @@ Every row was judged against this APS. The machine-readable record is `po2_blood
 |---|---|---|---|
 | `po2.storage_temperature` | Storage temperature (room temperature versus on ice) | `storage_temperature` | 229 |
 | `po2.delayed_analysis` | Delayed analysis / storage time at room temperature | `delayed_analysis` | 59 |
-| `po2.syringe_material` | Plastic versus glass sampling syringe (gas permeability of plastic) | `syringe_material` | 47 |
+| `po2.syringe_material` | Plastic versus glass sampling syringe (gas permeability of plastic) | `syringe_material` | 46 |
 | `po2.leukocytosis` | Leukocytosis (leukocyte larceny) | `leukocytosis` | 28 |
 | `po2.pneumatic_transport` | Pneumatic tube transport | `pneumatic_transport` | 27 |
 | `po2.air_bubble` | Air bubble in the syringe | `air_contamination` | 25 |
