@@ -917,7 +917,7 @@ po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperatur
 po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature 22-24 degrees C vs slushed ice 0.1-0.2 degrees C),po2.storage_temperature,1
 po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature 22-24 degrees C),po2.storage_temperature,1
 po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature only; no iced comparator),po2.storage_temperature,2
-po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature vs ice-water),po2.storage_temperature,22
+po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature vs ice-water),po2.storage_temperature,20
 po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature vs iced water),po2.storage_temperature,9
 po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature vs iced),po2.storage_temperature,4
 po2_blood,pO2_storage_temperature_interference_extraction.csv,Storage temperature (room temperature vs iced/refrigerated),po2.storage_temperature,16

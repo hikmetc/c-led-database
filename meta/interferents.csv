@@ -109,7 +109,7 @@ po2.leukocytosis,po2_blood,leukocytosis,Leukocytosis (leukocyte larceny),leukocy
 po2.liquid_heparin,po2_blood,liquid_heparin,Excess liquid heparin in the syringe,anticoagulant_contamination,24,6
 po2.nitrous_oxide,po2_blood,nitrous_oxide,Nitrous oxide,volatile_anaesthetic,18,1
 po2.pneumatic_transport,po2_blood,pneumatic_transport,Pneumatic tube transport,pneumatic_transport,27,1
-po2.storage_temperature,po2_blood,storage_temperature,Storage temperature (room temperature versus on ice),storage_temperature,229,17
+po2.storage_temperature,po2_blood,storage_temperature,Storage temperature (room temperature versus on ice),storage_temperature,227,17
 po2.syringe_material,po2_blood,syringe_material,Plastic versus glass sampling syringe (gas permeability of plastic),syringe_material,46,1
 po2.thrombocytosis,po2_blood,thrombocytosis,Thrombocytosis (platelet larceny),thrombocytosis,16,6
 k.cold_storage,potassium_serum,cold_storage,Refrigerated or cold storage of whole blood before centrifugation,storage_temperature,12,7

@@ -21,18 +21,18 @@ Every row was judged against this APS. The machine-readable record is `po2_blood
 |---|---|
 | Interference causes | 13 |
 | Evidence tables | 13 |
-| Evidence rows | 514 |
+| Evidence rows | 512 |
 | Rows with a numeric percent change (plottable) | 152 |
 | Rows exceeding the 3.0% APS | 254 |
 | Rows within the 3.0% APS | 78 |
-| Rows with a DOI | 363 |
-| Rows with a PubMed ID | 279 |
+| Rows with a DOI | 361 |
+| Rows with a PubMed ID | 277 |
 
 ## Interference causes
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
-| `po2.storage_temperature` | Storage temperature (room temperature versus on ice) | `storage_temperature` | 229 |
+| `po2.storage_temperature` | Storage temperature (room temperature versus on ice) | `storage_temperature` | 227 |
 | `po2.delayed_analysis` | Delayed analysis / storage time at room temperature | `delayed_analysis` | 59 |
 | `po2.syringe_material` | Plastic versus glass sampling syringe (gas permeability of plastic) | `syringe_material` | 46 |
 | `po2.leukocytosis` | Leukocytosis (leukocyte larceny) | `leukocytosis` | 28 |

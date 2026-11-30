@@ -87,7 +87,7 @@
     "synonyms": "pO2; PO2; paO2; PaO2",
     "interferent_count": 13,
     "evidence_tables": 13,
-    "evidence_rows": 514
+    "evidence_rows": 512
   },
   {
     "analyte_id": "k",
