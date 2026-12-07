@@ -35,10 +35,15 @@ spec.loader.exec_module(IA)
 spec = importlib.util.spec_from_file_location("cled_screening", os.path.join(SCRIPTS, "screening.py"))
 SC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SC)
+sys.path.insert(0, HERE)
+import discovery as DV  # noqa: E402  (literature screening: which things interfere with an analyte)
 
 
 class Problem(Exception):
     """Something the user has to know about; shown as it is."""
+
+
+DV.Problem = Problem
 
 
 # ----------------------------------------------------------------------------- small helpers
@@ -51,6 +56,12 @@ def sh(cmd, check=True, env=None, timeout=None):
 
 def git(*args, check=True):
     return sh(["git", *args], check=check).stdout
+
+
+def reveal(path):
+    """Show a file or folder in the Finder (not during the tests)."""
+    if not os.environ.get("MANAGER_NO_REVEAL"):
+        subprocess.Popen(["open", "-R", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def load_config():
@@ -661,6 +672,21 @@ def check_models():
     threading.Thread(target=work, daemon=True).start()
 
 
+def chosen_model(body):
+    """The model the user picked for an unattended session ('' = the default); refused when the
+    availability check found that it does not answer for this account."""
+    model = str(body.get("model") or "").strip()
+    if model and not re.fullmatch(r"[A-Za-z0-9._\-]+", model):
+        raise Problem("The model name may only hold letters, digits, dots and hyphens.")
+    if model:
+        known = known_models()
+        entry = next((m for m in known["aliases"] + known["models"] if m["id"] == model), None)
+        if entry and entry.get("ok") is False:
+            raise Problem(f"The model {model} did not answer for your account when it was checked"
+                          + (f": {entry['why']}" if entry.get("why") else ".") + " Choose another model.")
+    return model
+
+
 def research_ready():
     cfg = load_config()
     ar = cfg["archive"]
@@ -862,7 +888,7 @@ def plan(body):
     op = body.get("op")
     if JOB["status"] == "running":
         raise Problem("Another operation is still running. Wait for it to finish.")
-    if op not in ("publish", "research", "research_stop") and IA.changed_files():
+    if op not in ("publish", "research", "research_stop", "discovery", "discovery_stop", "discovery_delete") and IA.changed_files():
         raise Problem("The repository has uncommitted changes that this app did not make. Commit or discard them first (git status).")
 
     if op == "import":
@@ -1098,6 +1124,92 @@ def plan(body):
         where = ["The literature archive: a new run folder is written (never an existing file).",
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
+
+    if op == "discovery":
+        ready = DV.ready(claude_binary(), search_servers())
+        if DV.running():
+            raise Problem("A literature screening is already running. Wait for it to finish or stop it first.")
+        if not ready["claude"]:
+            raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
+        if not (ready["pubmed"] and ready["crossref"]):
+            raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
+        if not ready["skill"]:
+            raise Problem(f"The skill {DV.SKILL_NAME} was not found on this Mac. Install it in the Claude desktop app, open a session that uses it once, and try again.")
+        model = chosen_model(body)
+        mode = str(body.get("mode") or "")
+        if not body.get("continue") and not str(body.get("analyte") or "").strip():
+            raise Problem("Please give the analyte.")
+        if mode not in DV.MODES:
+            raise Problem("Please choose Fast search or Deep search.")
+        if body.get("continue"):
+            st = DV.load_session(DV.run_dir(body["continue"]))
+            if st["running"]:
+                raise Problem("This search is still running.")
+            analyte = st["analyte"]
+            title = "Continue a literature screening"
+            lines = [f"Analyte: {analyte}", f"Search: {DV.MODES[mode]}" + (f" (it was a {DV.MODES[st['mode']].lower()} so far)" if st["mode"] != mode else ""),
+                     f"Model: {model or 'the default of your Claude Code settings'}", "",
+                     "The session loads the working files of this search and goes on from where they stop;",
+                     "queries that are already in its search log are not repeated."]
+        else:
+            analyte = re.sub(r"\s+", " ", str(body.get("analyte") or "")).strip()
+            if not analyte:
+                raise Problem("Please give the analyte.")
+            if len(analyte) > 120:
+                raise Problem("The analyte name is too long (120 characters at most).")
+            body = dict(body, analyte=analyte)
+            title = "Start a literature screening"
+            lines = [f"Analyte: {analyte}", f"Search: {DV.MODES[mode]}"]
+            if str(body.get("notes") or "").strip():
+                lines.append(f"Note for the search: {str(body['notes']).strip()}")
+            lines += [f"Model: {model or 'the default of your Claude Code settings'}", ""]
+        lines += ["Claude Code runs your interference discovery skill unattended. Given only the analyte, it searches PubMed and",
+                  "Crossref for everything reported to interfere with its measurement and writes an inventory in which every",
+                  "interference is backed by its sources, each with full citation, PMID and DOI."]
+        if mode == "deep":
+            lines += ["Deep search: every category of the skill's taxonomy in both databases, then a dedicated search for each",
+                      "interferent found, repeated until a round finds nothing new."]
+        else:
+            lines += ["Fast search: the open sweep and the core categories in both databases, and one confirming round.",
+                      "Not every category is searched and saturation is not checked; it can be continued as a deep search later."]
+        warnings = ["This uses your own Claude account and counts against its usage, like a session you start by hand."]
+        if mode == "deep":
+            warnings.append("A deep search of a well-studied analyte can take one to two hours or more and a large share of your plan's usage. "
+                            "If it stops at the plan's limit, nothing is lost: continue it later from where it stopped.")
+        else:
+            warnings.append("A fast search usually takes about 15 to 30 minutes.")
+        rs = research_state()
+        if rs and rs["running"]:
+            warnings.append("A research session (Research section) is running at the same time; both draw on the same usage.")
+        warnings.append("The session works on its own with a fixed set of permissions: it may read and write files, use the PubMed and "
+                        "Crossref tools, and run a short list of shell commands (python3, ls, cat and similar). "
+                        "It has no other web access, cannot delete files with shell commands and cannot use git.")
+        where = ["The manager's own folder: the working files and the result of this search (" + DV.DIR + ").",
+                 "This Mac's database, the literature archive, GitHub and the website: not touched.",
+                 "You can close the manager; the session goes on and is shown again when you come back."]
+        return new_plan(op, body, title, lines, warnings, where)
+
+    if op == "discovery_stop":
+        st = DV.load_session(DV.run_dir(body.get("id")))
+        if not st["running"]:
+            raise Problem("This search is not running.")
+        return new_plan(op, body, "Stop the running literature screening",
+                        [f"Analyte: {st['analyte']}", "The Claude Code session is stopped now.",
+                         "What it has found so far stays; the search can be continued later from where it stopped."],
+                        [], ["The manager's own folder: nothing is deleted.", "Database, archive, GitHub and website: not touched."])
+
+    if op == "discovery_delete":
+        d = DV.run_dir(body.get("id"))
+        st, info = DV.summary(d)
+        if st["running"]:
+            raise Problem("Stop the search before deleting it.")
+        return new_plan(op, body, "Delete a literature screening",
+                        [f"Analyte: {st['analyte']}", f"Search: {info['mode_label']}, started {st['created'].replace('T', ' ')[:16]}",
+                         f"Result so far: {info['interferents']} interferents, {info['rows']} evidence rows", "",
+                         "The folder of this search, with its working files, table and report, is moved to the Trash."],
+                        ["Files you already saved to Downloads are not affected."],
+                        ["The manager's own folder: this search is removed (it can be put back from the Trash).",
+                         "Database, archive, GitHub and website: not touched."])
 
     if op == "research_stop":
         st = research_state()
@@ -1352,6 +1464,22 @@ def apply_research_stop(_):
     log("The session was stopped. What it wrote so far is in the archive.")
 
 
+def apply_discovery(p):
+    DV.start(p, claude_binary(), search_servers())
+    log("The literature screening has started. Its progress is shown in the Literature screening section.")
+    log("You can close the manager; the session goes on and is shown again when you come back.")
+
+
+def apply_discovery_stop(p):
+    DV.stop(p.get("id"))
+    log("The session was stopped. What it found so far is kept; the search can be continued later.")
+
+
+def apply_discovery_delete(p):
+    target = DV.delete(p.get("id"))
+    log(f"Moved to the Trash: {os.path.basename(target)}")
+
+
 def apply_publish(_):
     log("Sending to GitHub ...")
     r = sh(["git", "push"], check=False, timeout=180)
@@ -1420,6 +1548,7 @@ def apply_import(p):
 APPLY = {"import": apply_import, "change_table": apply_change_table, "delete_table": apply_delete_table,
          "reject_rows": apply_reject_rows, "edit_analyte": apply_edit_analyte, "delete_analyte": apply_delete_analyte,
          "rename_cause": apply_rename_cause, "research": apply_research, "research_stop": apply_research_stop,
+         "discovery": apply_discovery, "discovery_stop": apply_discovery_stop, "discovery_delete": apply_discovery_delete,
          "publish": apply_publish, "discard": apply_discard, "pull": apply_pull}
 
 
@@ -1499,6 +1628,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, {"text": SC.accepted_specimens(q.get("system", ""))})
             if url.path == "/api/research":
                 return self.send(200, research_view())
+            if url.path == "/api/discovery":
+                return self.send(200, DV.view(q.get("id"), claude_binary(), search_servers()))
             if url.path == "/api/models":
                 return self.send(200, known_models())
             if url.path == "/api/screen_all":
@@ -1523,6 +1654,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raise Problem("Claude Code was not found.")
                 check_models()
                 return self.send(200, known_models())
+            if self.path == "/api/discovery/export":
+                path = DV.export(body.get("id"), body.get("kind"))
+                reveal(path)
+                return self.send(200, {"path": path, "name": os.path.basename(path), "folder": os.path.dirname(path)})
+            if self.path == "/api/discovery/reveal":
+                reveal(DV.run_dir(body.get("id")))
+                return self.send(200, {})
             if self.path == "/api/screen":
                 return self.send(200, screening(body))
             if self.path == "/api/apply":

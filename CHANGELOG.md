@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Manager: a **Literature screening** section. Given only an analyte, it starts the maintainer's
+  `laboratory-interference-discovery` skill as an unattended Claude Code session that searches
+  PubMed and Crossref (through their MCP servers) for everything reported to interfere with the
+  analyte's measurement. Fast search or deep search, chosen explicitly; a search can be stopped,
+  continued, and a fast search continued as a deep one. Progress and the skill's coverage and
+  table checks are shown, and the result is downloaded as an Excel workbook, as CSV (interference
+  list, evidence table) and as the report. It does not touch the database.
+
 ## 0.4.2 - 2026-11-26
 
 ### Added

@@ -29,6 +29,50 @@ def tool(name, **inp):
     emit({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}})
 
 
+if "laboratory-interference-discovery" in prompt:      # a literature screening: the run folder is the cwd
+    import re
+    analyte = re.search(r"^analyte: (.*)$", prompt, re.M).group(1)
+    mode = re.search(r"^mode: (\w+)", prompt, re.M).group(1)
+    resumed = "already holds working files" in prompt
+    say(f"Discovery ({mode}) for {analyte}." + (" Continuing from the working files." if resumed else ""))
+    tool("mcp__pubmed-search__pubmed_search", query=f"{analyte}[Title/Abstract] AND interference[tiab]")
+    tool("mcp__crossref-search__crossref_search", query=f"{analyte} interference")
+    if analyte == "slow":
+        time.sleep(600)                  # the test stops this session
+        sys.exit(0)
+    H = ["Interferent", "Category", "Testing phase", "Mechanism", "Direction of effect", "Affected method/platform", "Reported effect",
+         "Sample type", "Evidence type", "Citation", "PMID", "DOI", "Found in", "Data source"]
+    rows = [
+        ["Hemolysis", "END-HEMOLYSIS", "preanalytical", "release of intracellular content", "↑", "immunoassay, \"Platform A\"", "+12 % at 5 g/L hemoglobin",
+         "serum", "interference study (spiking)", "Able A, Baker B. Hemolysis and the assay. J Test. 2001;1(2):3-4.", "11111111", "10.1000/test.1", "PubMed+Crossref", "PubMed abstract"],
+        ["Hemolysis", "END-HEMOLYSIS", "preanalytical", "not reported", "↔", "LC-MS/MS", "no effect up to 10 g/L", "plasma", "method comparison",
+         "Clark C. A second look. J Test. 2005;5:6-7.", "none", "10.1000/test.2", "Crossref", "Crossref abstract"],
+        ["Biotin", "EXO-DRUG", "analytical", "streptavidin-biotin capture", "↓", "immunoassay", "not reported", "serum", "case report",
+         "Dunn D, Evans E. Biotin, again. Lab Lett. 2019;9:1.", "22222222", "none", "PubMed", "title (direction stated in title)"],
+        ["Gel separator tube", "PRE-TUBE", "preanalytical", "adsorption to the gel", "↓", "not reported", "-8 % after 24 h", "serum", "patient samples",
+         "Able A, Baker B. Hemolysis and the assay. J Test. 2001;1(2):3-4.", "11111111", "10.1000/test.1", "PubMed+Crossref", "PubMed abstract"],
+    ]
+    queries = [{"id": "Q001", "round": 1, "db": "pubmed", "category": "GEN-DISCOVERY", "interferent": None, "query": "q1", "total": 40, "screened": 40, "relevant": 3, "new_interferents": ["Hemolysis", "Biotin"]},
+               {"id": "Q002", "round": 1, "db": "crossref", "category": "GEN-DISCOVERY", "interferent": None, "query": "q2", "total": None, "screened": 50, "relevant": 2, "new_interferents": ["Gel separator tube"], "stopped": "25 consecutive irrelevant"},
+               {"id": "Q003", "round": 2, "db": "pubmed", "category": "EXO-DRUG", "interferent": "Biotin", "query": "q3", "total": 5, "screened": 5, "relevant": 1, "new_interferents": []}]
+    if resumed:
+        rows.append(["Heparin", "EXO-DRUG", "analytical", "not reported", "↑/↓", "immunoassay", "not reported", "plasma", "review",
+                     "Ford F. Heparin and friends. Rev Test. 2020;2:9.", "33333333", "10.1000/test.3", "PubMed", "PubMed abstract"])
+        queries.append({"id": "Q004", "round": 3, "db": "crossref", "category": "EXO-DRUG", "interferent": "Heparin", "query": "q4", "total": None, "screened": 25, "relevant": 1, "new_interferents": []})
+    json.dump({"analyte": analyte, "not_applicable": {}, "interferents": sorted({r[0] for r in rows}), "queries": queries}, open("search_log.json", "w"))
+    json.dump({"works": [], "summary": {"unique_works": 60 if resumed else 45, "in_both": 5, "pubmed_only": 20, "crossref_only": 20, "no_identifier": 0}}, open("merged.json", "w"))
+    with open("evidence.csv", "w", encoding="utf-8", newline="") as fh:
+        csv.writer(fh).writerows([H] + rows)
+    time.sleep(1.5)
+    if analyte == "partial" and not resumed:       # the session ends without a result, as at a plan limit
+        say("You have reached your usage limit.")
+        sys.exit(1)
+    open("report.md", "w", encoding="utf-8").write(f"# Interference inventory: {analyte}\n\nPubMed and Crossref were searched ({mode}).\n")
+    say(f"Report ready: {len(rows)} evidence rows.")
+    emit({"type": "result", "subtype": "success", "is_error": False, "result": f"Done: {len(rows)} rows.", "num_turns": 6,
+          "total_cost_usd": 0.0, "duration_ms": 3000})
+    sys.exit(0)
+
 say("Parametreler alındı. Çalışma klasörü açılıyor.")
 tool("Bash", command="python3 literature_archive.py init-run")
 if "interferent: slow" in prompt:

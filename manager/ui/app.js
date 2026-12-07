@@ -144,8 +144,10 @@ async function refresh(all = false) {
 }
 
 let researchTimer = null;
+let discoveryTimer = null;
 function go(next) {
 	clearTimeout(researchTimer);
+	clearTimeout(discoveryTimer);
 	if (view.name === 'table' && draftSize() && next.name !== 'table') {
 		if (!confirm('You have changes in this table that are not saved yet. Leave and drop them?')) return;
 	}
@@ -168,7 +170,7 @@ function publish() {
 /* ------------------------------------------------------------------ views */
 function render() {
 	if (!S) return;
-	({ overview, archive: archiveView, database: databaseView, analyte: analyteView, table: tableView, changes: changesView, settings: settingsView, screening: screeningView, research: researchView })[view.name]();
+	({ overview, archive: archiveView, database: databaseView, analyte: analyteView, table: tableView, changes: changesView, settings: settingsView, screening: screeningView, research: researchView, discovery: discoveryView })[view.name]();
 }
 
 function placeCard(where, d, extra) {
@@ -655,7 +657,7 @@ async function pollModels() {
 
 async function researchView(keepForm = false) {
 	clearTimeout(researchTimer);
-	const form = keepForm ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value]));
+	const form = keepForm || !$('#start') ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value]));
 	try {
 		[R, MODELS] = await Promise.all([api('/api/research'), MODELS && !MODELS.checking.running ? MODELS : api('/api/models')]);
 	} catch (e) {
@@ -720,6 +722,110 @@ async function researchView(keepForm = false) {
 	if (running) researchTimer = setTimeout(function tick() { if (view.name !== 'research') return; if (sheetEl.open) researchTimer = setTimeout(tick, 4000); else researchView(); }, 4000);
 }
 
+/* ------------------------------------------------------------------ literature screening (interference discovery) */
+let D = null; // readiness, every search, and the one shown in detail
+const D_STATE = { running: ['new', 'running'], done: ['ok', 'finished'], stopped: ['warn', 'stopped'], failed: ['warn', 'ended with an error'], ended: ['warn', 'ended without a result'] };
+const D_MODES = [
+	['quick', 'Fast search', 'The open sweep and the core categories in both databases, one confirming round. About 15 to 30 minutes.'],
+	['deep', 'Deep search', 'Every category in both databases, then each interferent on its own, repeated until nothing new turns up. One to two hours or more.']
+];
+
+async function discoveryView(keepForm = false) {
+	clearTimeout(discoveryTimer);
+	const form = keepForm || !$('#d-start') ? null : { ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value])), mode: main.querySelector('input[name=d-mode]:checked')?.value };
+	const open = Object.fromEntries([...main.querySelectorAll('details[data-k]')].map((el) => [el.dataset.k, el.open]));
+	try {
+		[D, MODELS] = await Promise.all([api(`/api/discovery${view.id ? `?id=${encodeURIComponent(view.id)}` : ''}`), MODELS && !MODELS.checking.running ? MODELS : api('/api/models')]);
+	} catch (e) {
+		if (view.name === 'discovery') main.innerHTML = `<div class="empty">${esc(e.message)}<br><br><button class="btn primary" id="retry">Try again</button></div>`;
+		if ($('#retry')) $('#retry').onclick = () => discoveryView();
+		return;
+	}
+	const anyRunning = D.runs.some((r) => r.state === 'running');
+	$('#n-discovery').textContent = anyRunning ? '1' : '';
+	if (view.name !== 'discovery') return;
+	const rd = D.ready;
+	const run = D.run;
+	const running = run?.state === 'running';
+	const check = (ok, yes, no) => `<li><span class="dot ${ok ? '' : 'warn'}"></span>${ok ? yes : no}</li>`;
+	const live = $('#live');
+	const atEnd = live ? live.scrollTop + live.clientHeight >= live.scrollHeight - 30 : true;
+	const when = (t) => esc(String(t || '').replace('T', ' ').slice(0, 16));
+	const pr = run?.progress || {};
+	const stat = (label, v) => `<span class="chip ${v === null || v === undefined ? '' : 'new'}">${label}: ${v === null || v === undefined ? '–' : int(v)}</span>`;
+	const gate = (c, label, good, bad) => (c ? `<details class="more" data-k="${label}" ${open[label] ? 'open' : ''}><summary><span class="chip ${c.ok ? 'ok' : 'warn'}">${c.ok ? '✓' : '!'} ${esc(label)}: ${c.ok ? good : bad}</span> details</summary><pre class="live short">${esc(c.text || '')}</pre></details>` : '');
+	let table = '';
+	if (run?.inventory.length) {
+		let cat = null;
+		table = `<div class="plain-wrap"><table class="plain" id="inventory"><thead><tr><th>Interferent</th><th>Testing phase</th><th>Direction(s) reported</th><th>Methods / platforms affected</th><th class="num">Sources</th></tr></thead><tbody>${run.inventory
+			.map((e) => `${e.category !== cat ? `<tr class="cat"><td colspan="5">${esc((cat = e.category))}</td></tr>` : ''}<tr><td>${esc(e.interferent)}</td><td>${esc(e.phase)}</td><td>${esc(e.directions)}</td><td>${esc(e.methods)}</td><td class="num">${int(e.sources)}</td></tr>`)
+			.join('')}</tbody></table></div>`;
+	}
+	const title = !run ? '' : running ? `<span class="spin"></span>Searching: ${esc(run.analyte)}` : `${esc(run.analyte)}: ${D_STATE[run.state][1]}`;
+	const hasTable = !!run?.rows;
+	const mode = form?.mode || '';
+	main.innerHTML = `<div class="head"><div><h1>Literature screening</h1><p class="muted">Give an analyte. Your Claude interference discovery skill searches PubMed and Crossref for everything reported to interfere with its measurement and lists it with its sources.</p></div></div>
+		<div class="card" style="margin-bottom:20px"><ul class="checks">
+			${check(rd.claude, 'Claude Code is available', 'Claude Code was not found (open the Claude desktop app once)')}
+			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
+			${check(!!rd.skill, 'The interference discovery skill is installed', 'The interference discovery skill was not found on this Mac')}
+		</ul></div>
+		${run ? `<div class="section" style="margin-top:0" id="run" data-id="${esc(run.id)}"><h2>${title}</h2>
+			<p class="caption">${esc(run.mode_label)} · model ${esc(run.model)} · started ${when(run.created)}${run.attempts > 1 ? ` · continued ${run.attempts - 1}×, last ${when(run.started)}` : ''}${run.notes ? ` · note: ${esc(run.notes)}` : ''}</p>
+			<div class="steps" id="d-stats">${stat('PubMed queries', pr.pubmed)}${stat('Crossref queries', pr.crossref)}${stat('Round', pr.rounds)}${stat('Records screened', pr.screened)}${stat('Unique works', pr.works)}${stat('Interferents', run.inventory.length || pr.interferents)}${stat('Evidence rows', pr.evidence)}</div>
+			${running ? `<pre class="live" id="live">${esc(run.lines.join('\n\n')) || 'Starting…'}</pre>
+				<div class="row-actions" style="margin-top:12px"><button class="btn danger" id="d-stop">Stop the search…</button><span class="caption">You can close the manager; the search goes on.</span></div>` : `
+				${run.problem ? `<div class="note" style="margin-bottom:12px">${esc(run.problem)}</div>` : ''}
+				${run.state !== 'done' ? `<div class="note" style="margin-bottom:12px">${run.state === 'stopped' ? 'This search was stopped before it finished.' : 'The session ended before the search was finished (see the session log; a plan limit is the usual reason).'} ${hasTable ? 'What it found so far is listed below and can be downloaded; it is not complete.' : ''} It can be continued from where it stopped.</div>` : ''}
+				${hasTable ? `<div class="row-actions" style="margin:12px 0" id="d-files">
+					<button class="btn primary" data-export="xlsx">Download Excel (XLSX)</button>
+					<button class="btn" data-export="inventory_csv">Interference list (CSV)</button>
+					<button class="btn" data-export="evidence_csv">Evidence table (CSV)</button>
+					${run.report ? '<button class="btn" data-export="report">Report (Markdown)</button>' : ''}
+					<span class="caption" id="d-msg">${int(run.inventory.length)} interferents · ${int(run.rows)} evidence rows · ${int(run.references)} references. Files are saved to Downloads.</span></div>` : ''}
+				${gate(run.checks.coverage, 'Coverage check', 'passed', 'gaps remain')}${gate(run.checks.table, 'Table check', 'passed', 'errors found')}
+				${table ? `<div style="margin-top:14px">${table}</div>` : ''}
+				<details class="more" data-k="log" ${open.log ? 'open' : ''}><summary>Session log</summary><pre class="live short" id="live">${esc(run.lines.join('\n\n')) || 'Nothing was written.'}</pre></details>
+				<div class="row-actions" style="margin-top:14px">
+					${run.state !== 'done' && !anyRunning ? `<button class="btn" data-cont="${esc(run.mode)}">Continue this search…</button>` : ''}
+					${run.mode === 'quick' && !anyRunning ? '<button class="btn" data-cont="deep">Continue as deep search…</button>' : ''}
+					<button class="btn" id="d-folder">Show working folder</button>
+					<button class="btn danger" id="d-delete">Delete…</button>
+					${run.result ? `<span class="caption">${esc(run.result.minutes)} min · ${esc(run.result.turns)} steps${run.result.cost_usd ? ` · about $${Number(run.result.cost_usd).toFixed(2)} of usage` : ''}</span>` : ''}
+				</div>`}</div>` : ''}
+		${anyRunning ? '' : `<div class="section"><h2>New search</h2><div class="card"><div class="form-grid">
+			<div class="field"><label for="d-an">Analyte</label><input id="d-an" data-f="analyte" placeholder="Creatinine" value="${esc(form?.analyte || '')}"></div>
+			<div class="field" id="model-box">${modelField(form?.model || '')}</div>
+			<div class="field full"><label>Search</label><div class="seg" role="radiogroup" aria-label="Search">${D_MODES.map(([v, l, t]) => `<label><input type="radio" name="d-mode" value="${v}" ${mode === v ? 'checked' : ''}><span><strong>${l}</strong><small>${t}</small></span></label>`).join('')}</div></div>
+			<div class="field full"><label for="d-no">Note for the search (optional)</label><input id="d-no" data-f="notes" placeholder="e.g. serum and plasma only; total, not free" value="${esc(form?.notes || '')}"></div>
+			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="d-start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>`}
+		${D.runs.length ? `<div class="section"><h2>Searches</h2><div class="list" id="d-runs">${D.runs.map((r) => `<div class="item click" data-run="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.analyte)}</div><div class="s">${esc(r.mode_label)} · ${when(r.created)} · ${r.rows ? `${plural(r.interferents, 'interferent')}, ${plural(r.rows, 'evidence row')}` : 'no table yet'}</div></div>${r.id === run?.id ? '<span class="chip">shown above</span>' : ''}<span class="chip ${D_STATE[r.state][0]}">${D_STATE[r.state][1]}</span></div>`).join('')}</div></div>` : ''}`;
+	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
+	const again = () => (view.name === 'discovery' ? discoveryView(true) : go({ name: 'discovery' }));
+	if ($('#d-stop')) $('#d-stop').onclick = () => review({ op: 'discovery_stop', id: run.id }, { danger: true, confirmLabel: 'Stop', after: again });
+	if ($('#d-delete')) $('#d-delete').onclick = () => review({ op: 'discovery_delete', id: run.id }, { danger: true, confirmLabel: 'Move to Trash', after: () => { view.id = null; again(); } });
+	if ($('#d-folder')) $('#d-folder').onclick = () => api('/api/discovery/reveal', { id: run.id }).catch((e) => alertSheet('The folder could not be shown', e.message));
+	for (const el of main.querySelectorAll('[data-export]')) {
+		el.onclick = async () => {
+			el.disabled = true;
+			try {
+				const r = await api('/api/discovery/export', { id: run.id, kind: el.dataset.export });
+				$('#d-msg').textContent = `Saved to ${r.folder.split('/').pop()}: ${r.name}`;
+			} catch (e) {
+				alertSheet('The file could not be saved', e.message);
+			}
+			el.disabled = false;
+		};
+	}
+	for (const el of main.querySelectorAll('[data-cont]')) el.onclick = () => review({ op: 'discovery', continue: run.id, mode: el.dataset.cont, model: $('#r-model')?.value || '' }, { confirmLabel: 'Continue', after: () => { view.id = run.id; again(); } });
+	if ($('#d-start')) $('#d-start').onclick = () => review({ op: 'discovery', analyte: $('#d-an').value.trim(), notes: $('#d-no').value.trim(), model: $('#r-model')?.value || '', mode: main.querySelector('input[name=d-mode]:checked')?.value || '' }, { confirmLabel: 'Start', after: () => { view.id = null; again(); } });
+	for (const el of main.querySelectorAll('[data-run]')) el.onclick = () => { view.id = el.dataset.run; discoveryView(); main.scrollTop = 0; scrollTo(0, 0); };
+	bindModelField();
+	if (MODELS?.checking.running) pollModels();
+	// while a search runs, the view follows it; an open sheet is never disturbed
+	if (anyRunning) discoveryTimer = setTimeout(function tick() { if (view.name !== 'discovery') return; if (sheetEl.open) discoveryTimer = setTimeout(tick, 4000); else discoveryView(); }, 4000);
+}
+
 /* ------------------------------------------------------------------ changes and settings */
 function changesView() {
 	const u = S.unpublished;
@@ -760,9 +866,9 @@ window.__selftest = async () => {
 	const wait = async (test, ms = 90000) => { const t = Date.now(); while (!test() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 200)); return test(); };
 	const seen = [];
 	await wait(() => S && db && archive);
-	for (const name of ['overview', 'research', 'archive', 'database', 'changes', 'settings', 'screening']) {
+	for (const name of ['overview', 'research', 'discovery', 'archive', 'database', 'changes', 'settings', 'screening']) {
 		go({ name });
-		const ok = await wait(() => $('h1', main) && (name !== 'screening' || !!screenAll) && (name !== 'research' || $('h1', main).textContent === 'Research'));
+		const ok = await wait(() => $('h1', main) && (name !== 'screening' || !!screenAll) && (name !== 'research' || $('h1', main).textContent === 'Research') && (name !== 'discovery' || $('h1', main).textContent === 'Literature screening'));
 		seen.push(`${name}=${ok ? $('h1', main).textContent : 'FAILED'}`);
 	}
 	if (db?.length) {
@@ -783,4 +889,4 @@ window.__selftest = async () => {
 };
 
 refresh(true);
-setInterval(() => !sheetEl.open && view.name !== 'table' && view.name !== 'research' && refresh(false), 60000);
+setInterval(() => !sheetEl.open && view.name !== 'table' && view.name !== 'research' && view.name !== 'discovery' && refresh(false), 60000);

@@ -304,5 +304,91 @@ p = await plan();
 await page.waitForFunction(() => /Last session: stopped/.test(document.querySelector('#main').textContent), null, { timeout: 30000 });
 ok(p.title === 'Done' && !!(await page.$('#start')), 'the session can be stopped, after which a new search can be started');
 
+// ---------------------------------------------------------------- literature screening: start, follow, download, continue, stop, delete
+// (Claude Code is fake_claude.py and the skill is tests/fake_skill; nothing is searched)
+const DL = process.env.MANAGER_TEST_DOWNLOADS;
+const TRASH = process.env.MANAGER_TEST_TRASH;
+const finished = (name, word) => page.waitForFunction(([n, w]) => document.querySelector('#run h2')?.textContent === `${n}: ${w}`, [name, word], { timeout: 60000 });
+await nav('discovery');
+await page.waitForFunction(() => document.querySelector('#main h1')?.textContent === 'Literature screening');
+ok((await page.$$('.checks .dot.warn')).length === 0 && (await page.$$('.checks li')).length === 3, 'the Literature screening section reports Claude Code, the two search servers and the skill as in place');
+ok((await page.inputValue('#d-an')) === '', 'what was typed in the Research form is not carried into this form');
+await page.click('#d-start'); await page.waitForSelector('#sheet-body [data-close]');
+ok(/Please give the analyte/.test(await page.textContent('#sheet-body')), 'a screening cannot start without an analyte');
+await page.click('#sheet-body [data-close]');
+await page.fill('#d-an', 'Testosterone'); await page.fill('#d-no', 'serum only');
+await page.click('#d-start'); await page.waitForSelector('#sheet-body [data-close]');
+ok(/Please choose Fast search or Deep search/.test(await page.textContent('#sheet-body')), 'the kind of search has to be chosen; neither is taken silently');
+await page.click('#sheet-body [data-close]');
+await page.check('input[name=d-mode][value=quick]');
+await page.click('#d-start');
+p = await plan({ confirm: false });
+ok(/Analyte: Testosterone/.test(p.text) && /Search: Fast search/.test(p.text) && /serum only/.test(p.text) && /uses your own Claude account/.test(p.text) && /not touched/.test(p.text), 'the plan names the analyte, the kind of search, the usage and that the database is not touched');
+ok((await page.inputValue('#d-an')) === 'Testosterone' && (await page.isChecked('input[name=d-mode][value=quick]')), 'cancelling keeps the form');
+await page.click('#d-start');
+p = await plan();
+ok(p.title === 'Done', 'confirming starts the screening');
+await finished('Testosterone', 'finished');
+let stats = await page.textContent('#d-stats');
+ok(/PubMed queries: 2/.test(stats) && /Crossref queries: 1/.test(stats) && /Round: 2/.test(stats) && /Unique works: 45/.test(stats) && /Interferents: 3/.test(stats) && /Evidence rows: 4/.test(stats), 'the progress figures come from the working files of the search');
+let inv = await page.$$eval('#inventory tbody tr', (trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent)));
+ok(inv.length === 6 && inv[0][0] === 'PRE-TUBE' && inv[3][0] === 'Hemolysis' && inv[3][2] === '↑, ↔' && inv[3][4] === '2', 'the interference list is shown by category, with directions and the number of sources');
+ok(/Coverage check: passed/.test(await page.textContent('#run')) && /Table check: passed/.test(await page.textContent('#run')), 'the two checks of the skill are run on the result and shown');
+await page.click('details[data-k=log] summary');
+ok(/pubmed-search__pubmed_search/.test(await page.textContent('#live')) && /Report ready/.test(await page.textContent('#live')), 'the steps and messages of the session can be read');
+for (const kind of ['xlsx', 'inventory_csv', 'evidence_csv', 'report']) {
+	await page.click(`[data-export=${kind}]`);
+	await page.waitForFunction(() => /^Saved to downloads: /.test(document.querySelector('#d-msg').textContent) && !document.querySelector('[data-export][disabled]'));
+}
+let files = fs.readdirSync(DL).sort();
+ok(files.length === 4 && files.every((f) => /^testosterone_interferences_fast_\d{8}/.test(f)), `the four files are saved to Downloads under telling names (${files.join(', ')})`);
+const read = (suffix) => fs.readFileSync(path.join(DL, files.find((f) => f.endsWith(suffix))));
+ok(read('.xlsx').subarray(0, 2).toString() === 'PK' && read('.xlsx').length > 3000, 'the Excel file is a workbook');
+const list = read('_list.csv').toString('utf8');
+ok(list.startsWith('﻿Interferent,Category,Testing phase,Direction(s) reported,Methods/platforms affected,No. of sources,Citations,PMIDs,DOIs') && /Hemolysis,END-HEMOLYSIS,preanalytical,"↑, ↔",/.test(list) && /Able A, Baker B\. .* \|\| Clark C\./.test(list), 'the interference list CSV has one line per interferent with its citations, PMIDs and DOIs');
+const evid = read('_evidence.csv').toString('utf8');
+ok(evid.split('\n').filter(Boolean).length === 5 && evid.includes('"immunoassay, ""Platform A"""') && evid.includes('10.1000/test.2'), 'the evidence CSV has every row of the table, quoted correctly');
+await page.click('[data-export=xlsx]');
+await page.waitForFunction(() => / \(2\)\.xlsx$/.test(document.querySelector('#d-msg').textContent));
+ok(fs.readdirSync(DL).length === 5, 'saving again never overwrites a file in Downloads');
+
+// a fast search is continued as a deep search, in the same folder
+await page.click('[data-cont=deep]');
+p = await plan();
+ok(/it was a fast search so far/.test(p.text) && /not repeated/.test(p.text) && p.title === 'Done', 'a fast search can be continued as a deep search; the plan says that nothing is repeated');
+await page.waitForFunction(() => /continued 1×/.test(document.querySelector('#run .caption')?.textContent || '') && /: finished$/.test(document.querySelector('#run h2').textContent), null, { timeout: 60000 });
+stats = await page.textContent('#d-stats');
+ok(/Deep search/.test(await page.textContent('#run .caption')) && /Interferents: 4/.test(stats) && /Evidence rows: 5/.test(stats) && /Round: 3/.test(stats), 'the continued search shows its larger result');
+ok((await page.$$('#d-runs .item')).length === 1 && !(await page.$('[data-cont]')), 'it is still one search, now finished as a deep search');
+
+// a session that ends early (as at a plan limit) keeps what it found and can be continued
+await page.fill('#d-an', 'partial'); await page.check('input[name=d-mode][value=deep]');
+await page.click('#d-start'); await plan();
+await finished('partial', 'ended without a result');
+ok(/not complete/.test(await page.textContent('#run')) && !!(await page.$('[data-export=xlsx]')) && !(await page.$('[data-export=report]')) && !!(await page.$('[data-cont=deep]')), 'a search that ended early says so, still offers what it found, and can be continued');
+await page.click('[data-cont=deep]'); await plan();
+await finished('partial', 'finished');
+ok(!!(await page.$('[data-export=report]')), 'after continuing, the search is finished and has its report');
+
+// a running search: shown, no second start, can be stopped; then deleted
+await page.fill('#d-an', 'slow'); await page.check('input[name=d-mode][value=deep]');
+await page.click('#d-start'); await plan();
+await page.waitForSelector('#d-stop', { timeout: 30000 });
+ok((await page.textContent('#n-discovery')) === '1' && !(await page.$('#d-start')) && /Searching: slow/.test(await page.textContent('#run h2')), 'while a search runs, the section shows it and offers no second start');
+await page.click('#d-runs [data-run*="testosterone"]');
+await page.waitForFunction(() => /^Testosterone/.test(document.querySelector('#run h2')?.textContent || ''));
+ok(!(await page.$('[data-cont]')) && !!(await page.$('[data-export=xlsx]')), 'an earlier search can be opened and downloaded while another one runs');
+await page.click('#d-runs [data-run*="slow"]');
+await page.waitForSelector('#d-stop');
+await page.click('#d-stop');
+p = await plan();
+await finished('slow', 'stopped');
+ok(p.title === 'Done' && !!(await page.$('#d-start')) && !!(await page.$('[data-cont=deep]')) && !(await page.$('[data-export]')), 'the search can be stopped; it offers to continue and a new search can be started');
+await page.click('#d-delete');
+p = await plan();
+await page.waitForFunction(() => document.querySelectorAll('#d-runs .item').length === 2);
+ok(p.title === 'Done' && /moved to the Trash/.test(p.text) && fs.readdirSync(TRASH).length === 1 && /slow/.test(fs.readdirSync(TRASH)[0]), 'a search is deleted by moving its folder to the Trash, after confirmation');
+ok(clean() && head() === origin('rev-parse', 'main'), 'literature screening changed nothing in the database');
+
 ok(errors.length === 0, `no JavaScript errors during the whole run (${errors.join(' | ')})`);
 await browser.close();

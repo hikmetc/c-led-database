@@ -13,6 +13,7 @@ cleanup() { [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null || true; rm -
 trap cleanup EXIT
 
 "$PY" "$REPO/manager/tests/test_screening.py" | tail -1          # the rejection rules, directly
+"$PY" "$REPO/manager/tests/test_discovery.py" | tail -1          # literature screening: tables and workbook
 
 git clone -q --bare "$REPO" "$WORK/origin.git"
 git clone -q "$WORK/origin.git" "$WORK/repo"
@@ -31,7 +32,8 @@ mkdir -p "$WORK/config" && echo "{\"archive\": \"$WORK/archive\"}" > "$WORK/conf
 start_server() {   # $1 = extra environment assignment or empty; sets SERVER_PID and URL
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; fi
   : > "$WORK/server.log"
-  env MANAGER_CONFIG_DIR="$WORK/config" MANAGER_CLAUDE="$REPO/manager/tests/fake_claude.py" ${1:-X=1} "$PY" -u manager/server.py > "$WORK/server.log" 2>&1 &
+  env MANAGER_CONFIG_DIR="$WORK/config" MANAGER_CLAUDE="$REPO/manager/tests/fake_claude.py" \
+      MANAGER_DISCOVERY_SKILL="$REPO/manager/tests/fake_skill" MANAGER_DOWNLOADS="$WORK/downloads" MANAGER_TRASH="$WORK/trash" MANAGER_NO_REVEAL=1 ${1:-X=1} "$PY" -u manager/server.py > "$WORK/server.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 50); do grep -q "^URL " "$WORK/server.log" && break; sleep 0.2; done
   URL="$(sed -n 's/^URL //p' "$WORK/server.log")"
@@ -39,6 +41,7 @@ start_server() {   # $1 = extra environment assignment or empty; sets SERVER_PID
 }
 start_server ""
 export MANAGER_TEST_URL="$URL" MANAGER_TEST_REPO="$WORK/repo" MANAGER_TEST_ORIGIN="$WORK/origin.git"
+export MANAGER_TEST_DOWNLOADS="$WORK/downloads" MANAGER_TEST_TRASH="$WORK/trash" MANAGER_TEST_CONFIG="$WORK/config"
 cd "$REPO/site" && node "$REPO/manager/tests/e2e.mjs" main
 # second pass: the build is forced to fail, and every change must be undone
 cd "$WORK/repo"; start_server "MANAGER_TEST_FAIL_BUILD=1"

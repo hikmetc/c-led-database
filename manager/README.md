@@ -13,6 +13,7 @@ lets you change it, always after a review:
 |---|---|
 | Overview | Row, analyte and table counts in the three places, whether they agree, the state of the last website build |
 | Research | Start a literature search and extraction for an analyte, an interferent and an APS, follow it, stop it, continue an unfinished run |
+| Literature screening | Give only an analyte: find everything reported to interfere with its measurement, as a fast or a deep search of PubMed and Crossref; follow, stop, continue; download the interference list as CSV and XLSX |
 | New from archive | Every run of the literature archive with its status: not in the database, newer than the database, in the database, cannot be imported. Import or update a run |
 | Database | Browse analytes, tables and rows. Change values, delete rows, add a row, delete a table. Edit an analyte (name, system, unit, kind of property, APS, synonyms), delete an analyte, rename an interference cause or move it to another concept |
 | Screening | Check the whole database, one table, or a run before import against the rejection criteria; see why each row fails; reject after confirmation |
@@ -63,6 +64,59 @@ the ones that do not answer; those cannot be chosen.
 The session uses your Claude account and its usage. It keeps running if you close the manager,
 and is shown again when you come back. Its log is kept under
 `~/Library/Application Support/EFLM-LED-Manager/research/`.
+
+## Literature screening
+
+This section answers a different question from Research: not "how large is the effect of X on
+Y?" but "what are all the X's?". You give only an analyte. Claude Code runs the maintainer's own
+skill `laboratory-interference-discovery`, which searches PubMed and Crossref through the
+`pubmed-search` and `crossref-search` MCP servers and writes an inventory in which every
+interference is backed by its sources, each with full citation, PMID and DOI. The manager starts
+that session unattended, shows its progress, and turns the result into files (`manager/discovery.py`).
+
+Two kinds of search, as the skill defines them; one has to be chosen, neither is taken silently:
+
+- **Fast search** (the skill's "quick" mode): the open sweep and the core categories in both
+  databases and one confirming round. Roughly 15 to 30 minutes. Not every category is searched
+  and saturation is not checked.
+- **Deep search**: every category of the skill's taxonomy in both databases, then a dedicated
+  search for each interferent found, repeated until a round finds nothing new. One to two hours
+  or more for a well-studied analyte, and a large share of the plan's usage.
+
+A fast search can be continued as a deep search, and a search that was stopped or that ended
+early (for example at a plan limit) can be continued; the session then loads the working files
+and does not repeat the queries already in its log.
+
+While a search runs the section shows the number of PubMed and Crossref queries, the round, the
+records screened, the unique works, the interferents and the evidence rows, read from the
+session's working files, and the session's messages. When it has a table, the interference list
+is shown by category and the skill's own two gates are run on the result and shown: the coverage
+check (was the search complete for its mode?) and the table check (is every row well formed and
+tied to a record that was actually retrieved?).
+
+Downloads, saved to the Downloads folder and shown in the Finder; an existing file is never
+overwritten:
+
+| File | Content |
+|---|---|
+| Excel (XLSX) | Sheets: Interference list, Evidence, References (with DOI links), Search log, About |
+| Interference list (CSV) | One line per interferent: category, testing phase, directions, methods, number of sources, citations, PMIDs, DOIs |
+| Evidence table (CSV) | The skill's 14-column table, one line per interferent and source |
+| Report (Markdown) | The skill's report with coverage note, tables, references and limitations |
+
+What it needs, and checks before it starts: Claude Code, the two search servers, and the skill
+(looked for in `~/.claude/skills/` and in the folders where the Claude desktop app unpacks
+skills). The skill itself is not part of this repository. The session may read and write files,
+use the two search servers and run `python3`, `sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`,
+`find`, `mkdir`, `cp`, `date`, `echo`; it has no other web access and cannot use git. With the
+`pubmed-search` server only search and single-article lookup exist, so the skill's steps that
+need related-article, id-conversion or full-text tools are skipped and named in the report.
+
+Each search has its own folder under
+`~/Library/Application Support/EFLM-LED-Manager/discovery/`; deleting a search moves that folder
+to the Trash. Nothing in this section touches the database, the archive, GitHub or the website.
+The result is a list of what the literature reports, with its sources; no literature search can
+prove that nothing was missed.
 
 ## Inclusion screening
 
@@ -137,7 +191,8 @@ manager/tests/run.sh                                   # every operation, in a t
 
 `run.sh` clones the repository with its own origin, archive and settings, drives the interface
 through every operation (edit, delete, add, screen, reject, import of a new cause and of a new
-analyte, analyte and cause changes, table and analyte deletion, publish, update, discard) and
+analyte, analyte and cause changes, table and analyte deletion, publish, update, discard, research and
+literature screening with a stand-in for Claude Code and for the skill) and
 checks the repository after each step; a second pass forces the build to fail and checks that
 everything is undone. `--selftest` opens every section of the built app in its real window and
 changes nothing; `--selftest-restart` also stops the back end on purpose and expects the app to
@@ -153,5 +208,7 @@ Without building the app, the same interface runs in a browser:
 
 - `server.py` - the local back end: Python standard library only, bound to 127.0.0.1, every
   request needs the session token. It plans, applies and publishes changes.
+- `discovery.py` - literature screening: starts and follows the discovery session, builds the
+  interference list and writes the CSV and XLSX files (standard library only).
 - `ui/` - the interface: plain HTML, CSS and JavaScript, no dependencies, no network.
 - `macos/Main.swift` - a native window (WKWebView) that starts the back end and stops it on quit.
