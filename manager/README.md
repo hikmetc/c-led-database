@@ -73,6 +73,10 @@ and is shown again when you come back. Its log is kept under
 
 ## Literature screening
 
+The page is laid out from top to bottom as: the form for a new search, the list of earlier
+searches, and under them the search you opened (the latest one when you have not chosen).
+While a search runs, the form is replaced by a line saying so.
+
 This section answers a different question from Research: not "how large is the effect of X on
 Y?" but "what are all the X's?". You give only an analyte. Claude Code runs the maintainer's own
 skill `laboratory-interference-discovery`, which searches PubMed and Crossref through the

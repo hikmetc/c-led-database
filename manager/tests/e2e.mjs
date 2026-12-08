@@ -339,6 +339,7 @@ await page.click('#d-start');
 p = await plan();
 ok(p.title === 'Done', 'confirming starts the screening');
 await finished('Testosterone', 'finished');
+ok(await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top; return y('#d-start') < y('#d-runs') && y('#d-runs') < y('#run'); }), 'the new-search form is at the top, the earlier searches under it, and the search that is shown below them');
 ok(/Started with effort low/.test(await page.textContent('#live')) && /model default · effort low/.test(await page.textContent('#run')), 'the screening session is started with the chosen effort, and the run line shows model and effort');
 let stats = await page.textContent('#d-stats');
 ok(/PubMed queries: 2/.test(stats) && /Crossref queries: 1/.test(stats) && /Round: 2/.test(stats) && /Unique works: 45/.test(stats) && /Interferents: 3/.test(stats) && /Evidence rows: 4/.test(stats), 'the progress figures come from the working files of the search');
@@ -431,7 +432,7 @@ await page.waitForFunction(() => document.querySelectorAll('#d-runs .item').leng
 await page.fill('#d-an', 'slow'); await page.check('input[name=d-mode][value=deep]');
 await page.click('#d-start'); await plan();
 await page.waitForSelector('#d-stop', { timeout: 30000 });
-ok((await page.textContent('#n-discovery')) === '1' && !(await page.$('#d-start')) && /Searching: slow/.test(await page.textContent('#run h2')), 'while a search runs, the section shows it and offers no second start');
+ok((await page.textContent('#n-discovery')) === '1' && !(await page.$('#d-start')) && (await page.$('#d-busy')) && /Searching: slow/.test(await page.textContent('#run h2')), 'while a search runs, the section shows it and offers no second start');
 await page.click('#d-runs [data-run*="testosterone"]');
 await page.waitForFunction(() => /^Testosterone/.test(document.querySelector('#run h2')?.textContent || ''));
 ok(!(await page.$('[data-cont]')) && !!(await page.$('[data-export=xlsx]')), 'an earlier search can be opened and downloaded while another one runs');

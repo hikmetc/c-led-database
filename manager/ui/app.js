@@ -831,13 +831,21 @@ async function discoveryView(keepForm = false) {
 	const hasTable = !!run?.rows;
 	const mode = form?.mode || '';
 	main.innerHTML = `<div class="head"><div><h1>Literature screening</h1><p class="muted">Give an analyte. Your Claude interference discovery skill searches PubMed and Crossref for everything reported to interfere with its measurement and lists it with its sources.</p></div></div>
+		${anyRunning ? `<div class="section" style="margin-top:0"><h2>New search</h2><p class="caption" id="d-busy">A search is running. A new one can be started when it has finished or been stopped.</p></div>` : `<div class="section" style="margin-top:0"><h2>New search</h2><div class="card"><div class="form-grid">
+			<div class="field"><label for="d-an">Analyte</label><input id="d-an" data-f="analyte" placeholder="Creatinine" value="${esc(form?.analyte || '')}"></div>
+			<div class="field" id="model-box">${modelField(form?.model || '')}</div>
+			${effortField(form?.effort || '')}
+			<div class="field full"><label>Search</label><div class="seg" role="radiogroup" aria-label="Search">${D_MODES.map(([v, l, t]) => `<label><input type="radio" name="d-mode" value="${v}" ${mode === v ? 'checked' : ''}><span><strong>${l}</strong><small>${t}</small></span></label>`).join('')}</div></div>
+			<div class="field full"><label for="d-no">Note for the search (optional)</label><input id="d-no" data-f="notes" placeholder="e.g. serum and plasma only; total, not free" value="${esc(form?.notes || '')}"></div>
+			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="d-start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>`}
+		${D.runs.length ? `<div class="section" style="margin-bottom:20px"><h2>Searches</h2><div class="list" id="d-runs">${D.runs.map((r) => `<div class="item click" data-run="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.analyte)}</div><div class="s">${esc(r.mode_label)} · ${when(r.created)} · ${r.rows ? `${plural(r.interferents, 'interferent')}, ${plural(r.rows, 'evidence row')}` : 'no table yet'}</div></div>${r.id === run?.id ? '<span class="chip">shown above</span>' : ''}<span class="chip ${D_STATE[r.state][0]}">${D_STATE[r.state][1]}</span></div>`).join('')}</div></div>` : ''}
 		<div class="card" style="margin-bottom:20px"><ul class="checks">
 			${check(rd.claude, 'Claude Code is available', 'Claude Code was not found (open the Claude desktop app once)')}
 			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(!!rd.skill, 'The interference discovery skill is installed', 'The interference discovery skill was not found on this Mac')}
 		</ul></div>
 		${usageCard(D.quota)}
-		${run ? `<div class="section" style="margin-top:0" id="run" data-id="${esc(run.id)}"><h2>${title}</h2>
+		${run ? `<div class="section" id="run" data-id="${esc(run.id)}"><h2>${title}</h2>
 			<p class="caption">${esc(run.mode_label)} · model ${esc(run.model)} · effort ${esc(effortName(run.effort))} · started ${when(run.created)}${run.attempts > 1 ? ` · continued ${run.attempts - 1}×, last ${when(run.started)}` : ''}${run.notes ? ` · note: ${esc(run.notes)}` : ''}</p>
 			<div class="steps" id="d-stats">${stat('PubMed queries', pr.pubmed)}${stat('Crossref queries', pr.crossref)}${stat('Round', pr.rounds)}${stat('Records screened', pr.screened)}${stat('Unique works', pr.works)}${stat('Interferents', run.inventory.length || pr.interferents)}${stat('Evidence rows', pr.evidence)}</div>
 			${completionBlock(run.completion)}
@@ -860,15 +868,7 @@ async function discoveryView(keepForm = false) {
 					<button class="btn" id="d-folder">Show working folder</button>
 					<button class="btn danger" id="d-delete">Delete…</button>
 					${run.result ? `<span class="caption">${esc(run.result.minutes)} min · ${esc(run.result.turns)} steps${run.result.cost_usd ? ` · about $${Number(run.result.cost_usd).toFixed(2)} of usage` : ''}</span>` : ''}
-				</div>`}</div>` : ''}
-		${anyRunning ? '' : `<div class="section"><h2>New search</h2><div class="card"><div class="form-grid">
-			<div class="field"><label for="d-an">Analyte</label><input id="d-an" data-f="analyte" placeholder="Creatinine" value="${esc(form?.analyte || '')}"></div>
-			<div class="field" id="model-box">${modelField(form?.model || '')}</div>
-			${effortField(form?.effort || '')}
-			<div class="field full"><label>Search</label><div class="seg" role="radiogroup" aria-label="Search">${D_MODES.map(([v, l, t]) => `<label><input type="radio" name="d-mode" value="${v}" ${mode === v ? 'checked' : ''}><span><strong>${l}</strong><small>${t}</small></span></label>`).join('')}</div></div>
-			<div class="field full"><label for="d-no">Note for the search (optional)</label><input id="d-no" data-f="notes" placeholder="e.g. serum and plasma only; total, not free" value="${esc(form?.notes || '')}"></div>
-			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="d-start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>`}
-		${D.runs.length ? `<div class="section"><h2>Searches</h2><div class="list" id="d-runs">${D.runs.map((r) => `<div class="item click" data-run="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.analyte)}</div><div class="s">${esc(r.mode_label)} · ${when(r.created)} · ${r.rows ? `${plural(r.interferents, 'interferent')}, ${plural(r.rows, 'evidence row')}` : 'no table yet'}</div></div>${r.id === run?.id ? '<span class="chip">shown above</span>' : ''}<span class="chip ${D_STATE[r.state][0]}">${D_STATE[r.state][1]}</span></div>`).join('')}</div></div>` : ''}`;
+				</div>`}</div>` : ''}`;
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
 	const again = () => (view.name === 'discovery' ? discoveryView(true) : go({ name: 'discovery' }));
 	if ($('#d-stop')) $('#d-stop').onclick = () => review({ op: 'discovery_stop', id: run.id }, { danger: true, confirmLabel: 'Stop', after: again });
