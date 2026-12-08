@@ -1097,6 +1097,13 @@ def plan(body):
                 if not str(body.get(k) or "").strip():
                     raise Problem(f"Please give the {k if k != 'aps' else 'analytical performance specification'}.")
             lines = [f"Analyte: {body['analyte']}", f"Interferent: {body['interferent']}", f"Analytical performance specification: {body['aps']}"]
+            src = body.get("from_discovery")
+            if isinstance(src, dict) and src.get("id"):
+                try:
+                    st = DV.load_session(DV.run_dir(src["id"]))
+                    lines.append(f"Taken from the literature screening of {st['analyte']}: \"{src.get('interferent', '')}\" in its interference list.")
+                except Problem:
+                    body = {k: v for k, v in body.items() if k != "from_discovery"}
             lines += [f"{k.replace('_', ' ').capitalize()}: {body[k]}" for k in ("sample_type", "date_range", "platforms") if body.get(k)]
         lines += [f"Model: {model or 'the default of your Claude Code settings'}", "",
                   "Claude Code runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
@@ -1439,6 +1446,9 @@ def apply_research(p):
     json.dump({"id": sid, "pid": proc.pid, "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model,
                "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "log": log_path},
               open(RESEARCH_STATE, "w", encoding="utf-8"))
+    src = p.get("from_discovery")
+    if isinstance(src, dict) and src.get("id") and not p.get("continue_run"):
+        DV.note_handoff(src["id"], src.get("interferent", ""), p.get("analyte", ""), p.get("interferent", ""))
     log("The research session has started. Its progress is shown in the Research section.")
     log("You can close the manager; the session goes on and is shown again when you come back.")
 

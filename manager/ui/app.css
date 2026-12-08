@@ -790,6 +790,18 @@ details.more > pre {
 	height: 30vh;
 }
 
+.plain td.act {
+	white-space: nowrap;
+	text-align: right;
+}
+.plain td.act .chip {
+	margin-right: 8px;
+}
+.btn.small {
+	padding: 3px 11px;
+	font-size: 12.5px;
+}
+
 /* plan usage and completion */
 .meter {
 	height: 6px;

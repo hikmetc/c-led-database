@@ -677,7 +677,11 @@ async function pollModels() {
 
 async function researchView(keepForm = false) {
 	clearTimeout(researchTimer);
-	const form = keepForm || !$('#start') ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value]));
+	let form = keepForm || !$('#start') ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value]));
+	if (view.prefill) {
+		form = { ...view.prefill };          // handed over from an interference list: taken once, then the form is the user's
+		view.prefill = null;
+	}
 	try {
 		[R, MODELS] = await Promise.all([api('/api/research'), MODELS && !MODELS.checking.running ? MODELS : api('/api/models')]);
 	} catch (e) {
@@ -722,7 +726,7 @@ async function researchView(keepForm = false) {
 				${running ? '<button class="btn danger" id="stop">Stop the session…</button>' : '<button class="btn" id="toarchive">Open “New from archive”</button>'}
 				${se.result ? `<span class="caption">${esc(se.result.minutes)} min · ${esc(se.result.turns)} steps${se.result.cost_usd ? ` · about $${Number(se.result.cost_usd).toFixed(2)} of usage` : ''}</span>` : ''}
 			</div></div>` : ''}
-		${running ? '' : `<div class="section"><h2>New search</h2><div class="card"><div class="form-grid">
+		${running ? '' : `<div class="section"><h2>New search</h2>${view.from ? `<div class="note" id="from-note" style="margin-bottom:12px;background:var(--new-bg);color:var(--text)">From the interference list of ${esc(view.from.analyte)}: ${esc(view.from.interferent)}. Check the two names (they also name the archive folder) and give the analytical performance specification. <button type="button" class="linklike" id="from-back">Back to the list</button></div>` : ''}<div class="card"><div class="form-grid">
 			${field('r-an', 'analyte', 'Analyte (English; also names the folder)', 'Carboxyhemoglobin')}
 			${field('r-in', 'interferent', 'Interferent (English)', 'methylene blue')}
 			${field('r-aps', 'aps', 'Analytical performance specification', '%1')}
@@ -735,8 +739,9 @@ async function researchView(keepForm = false) {
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
 	if ($('#stop')) $('#stop').onclick = () => review({ op: 'research_stop' }, { danger: true, confirmLabel: 'Stop', after: () => researchView(true) });
 	if ($('#toarchive')) $('#toarchive').onclick = async () => { archive = null; await refresh(true); go({ name: 'archive' }); };
-	const startOp = (op) => review(op, { confirmLabel: 'Start', after: () => (view.name === 'research' ? researchView(true) : go({ name: 'research' })) });
-	if ($('#start')) $('#start').onclick = () => startOp({ op: 'research', ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])) });
+	const startOp = (op) => review(op, { confirmLabel: 'Start', after: () => { view.from = null; return view.name === 'research' ? researchView(true) : go({ name: 'research' }); } });
+	if ($('#start')) $('#start').onclick = () => startOp({ op: 'research', ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])), ...(view.from ? { from_discovery: { id: view.from.id, interferent: view.from.name } } : {}) });
+	if ($('#from-back')) $('#from-back').onclick = () => go({ name: 'discovery', id: view.from.id });
 	for (const el of main.querySelectorAll('[data-continue]')) el.onclick = () => startOp({ op: 'research', continue_run: el.dataset.continue, model: $('#r-model')?.value || '' });
 	bindModelField();
 	if (MODELS?.checking.running) pollModels();
@@ -753,6 +758,29 @@ const D_MODES = [
 ];
 
 const clipText = (t, n) => (String(t).length > n ? `${String(t).slice(0, n - 1)}…` : String(t));
+/** What became of one interferent of a list: is there a research run for it in the archive, and
+    is that run in the database? Matched on the names: the interferent has to be the same, the
+    analyte the same or one name contained in the other ("oxygen saturation (blood)" and
+    "Oxygen saturation"). A research started from the list is found by the names it was given. */
+const plainName = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function researchMark(entry, analyte, runs) {
+	const h = entry.handoff;
+	const names = new Set([plainName(entry.interferent), h ? plainName(h.interferent) : ''].filter(Boolean));
+	const words = (t) => new Set(plainName(t).split(' ').filter(Boolean));
+	const within = (a, b) => a.size > 0 && [...a].every((w) => b.has(w));
+	const sameAnalyte = (t) => [analyte, h?.analyte].filter(Boolean).some((mine) => { const a = words(t), b = words(mine); return within(a, b) || within(b, a); });
+	const found = (runs || []).filter((r) => r.interferent && names.has(plainName(r.interferent)) && sameAnalyte(r.analyte || r.topic.split('__')[0]));
+	const rank = { imported: 0, update: 1, new: 2, no_table: 3, rejected: 4, invalid: 5 };
+	found.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
+	const r = found[0];
+	if (r) {
+		const label = { imported: ['ok', '✓ in the database'], update: ['new', 'in the archive, newer than the database'], new: ['new', 'in the archive, not imported'], no_table: ['warn', 'research unfinished'], rejected: ['warn', 'researched, every row rejected'], invalid: ['warn', 'researched, table not importable'] }[r.status] || ['', r.status];
+		return { cls: label[0], text: label[1], title: `${r.analyte || ''} · ${r.interferent} · ${r.run}`, done: r.status === 'imported' };
+	}
+	if (h) return { cls: 'new', text: `research started ${String(h.at).replace('T', ' ').slice(5, 16)}`, title: `${h.analyte} · ${h.interferent}`, done: false };
+	return null;
+}
+
 async function discoveryView(keepForm = false) {
 	clearTimeout(discoveryTimer);
 	const form = keepForm || !$('#d-start') ? null : { ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value])), mode: main.querySelector('input[name=d-mode]:checked')?.value };
@@ -780,8 +808,11 @@ async function discoveryView(keepForm = false) {
 	let table = '';
 	if (run?.inventory.length) {
 		let cat = null;
-		table = `<div class="plain-wrap"><table class="plain" id="inventory"><thead><tr><th>Interferent</th><th>Testing phase</th><th>Direction(s) reported</th><th>Methods / platforms affected</th><th class="num">Sources</th></tr></thead><tbody>${run.inventory
-			.map((e) => `${e.category !== cat ? `<tr class="cat"><td colspan="5">${esc((cat = e.category))}</td></tr>` : ''}<tr><td>${esc(e.interferent)}</td><td>${esc(e.phase)}</td><td>${esc(e.directions)}</td><td>${esc(e.methods)}</td><td class="num">${int(e.sources)}</td></tr>`)
+		const marks = run.inventory.map((e) => researchMark(e, run.analyte, archive));
+		const inDb = marks.filter((m) => m?.done).length, begun = marks.filter((m) => m && !m.done).length;
+		table = `<p class="caption" id="d-handover" style="margin:0 0 8px">This list is the starting point, not database evidence: research each interferent on its own, then import that run. ${int(inDb)} of ${int(marks.length)} are in the database${begun ? `, ${int(begun)} more researched or under way` : ''}.</p>
+			<div class="plain-wrap"><table class="plain" id="inventory"><thead><tr><th>Interferent</th><th>Testing phase</th><th>Direction(s) reported</th><th>Methods / platforms affected</th><th class="num">Sources</th><th>Research</th></tr></thead><tbody>${run.inventory
+			.map((e, i) => `${e.category !== cat ? `<tr class="cat"><td colspan="6">${esc((cat = e.category))}</td></tr>` : ''}<tr><td>${esc(e.interferent)}</td><td>${esc(e.phase)}</td><td>${esc(e.directions)}</td><td>${esc(e.methods)}</td><td class="num">${int(e.sources)}</td><td class="act">${marks[i] ? `<span class="chip ${marks[i].cls}" title="${esc(marks[i].title)}">${esc(marks[i].text)}</span>` : ''}<button class="btn small" data-research="${esc(e.interferent)}">Research…</button></td></tr>`)
 			.join('')}</tbody></table></div>`;
 	}
 	const title = !run ? '' : running ? `<span class="spin"></span>Searching: ${esc(run.analyte)}` : `${esc(run.analyte)}: ${D_STATE[run.state][1]}`;
@@ -844,6 +875,19 @@ async function discoveryView(keepForm = false) {
 	}
 	for (const el of main.querySelectorAll('[data-cont]')) el.onclick = () => review({ op: 'discovery', continue: run.id, mode: el.dataset.cont, model: $('#r-model')?.value || '' }, { confirmLabel: 'Continue', after: () => { view.id = run.id; again(); } });
 	if ($('#d-start')) $('#d-start').onclick = () => review({ op: 'discovery', analyte: $('#d-an').value.trim(), notes: $('#d-no').value.trim(), model: $('#r-model')?.value || '', mode: main.querySelector('input[name=d-mode]:checked')?.value || '' }, { confirmLabel: 'Start', after: () => { view.id = null; again(); } });
+	for (const el of main.querySelectorAll('[data-research]')) {
+		el.onclick = async () => {
+			let busy = false;
+			try {
+				busy = (await api('/api/research')).session?.state === 'running';
+			} catch (e) {
+				return alertSheet('Research cannot be opened', e.message);
+			}
+			if (busy) return alertSheet('A research session is running', 'Research works on one interferent at a time. Wait for the running session to finish or stop it in the Research section, then start this one.');
+			const name = el.dataset.research;
+			go({ name: 'research', prefill: { analyte: run.analyte, interferent: name }, from: { id: run.id, analyte: run.analyte, interferent: name, name } });
+		};
+	}
 	for (const el of main.querySelectorAll('[data-run]')) el.onclick = () => { view.id = el.dataset.run; discoveryView(); main.scrollTop = 0; scrollTo(0, 0); };
 	bindModelField();
 	if (MODELS?.checking.running) pollModels();

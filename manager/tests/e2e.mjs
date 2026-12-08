@@ -356,6 +356,39 @@ await page.click('[data-export=xlsx]');
 await page.waitForFunction(() => / \(2\)\.xlsx$/.test(document.querySelector('#d-msg').textContent));
 ok(fs.readdirSync(DL).length === 5, 'saving again never overwrites a file in Downloads');
 
+// from the list to Research: one interferent at a time; the list shows what became of each
+ok(/starting point, not database evidence/.test(await page.textContent('#d-handover')) && /0 of 3 are in the database/.test(await page.textContent('#d-handover')) && (await page.$$('[data-research]')).length === 3, 'the list says it is a starting point and offers a research for every interferent');
+const marks = await page.evaluate(() => {
+	const runs = [
+		{ analyte: 'Oxygen saturation', interferent: 'Methylene blue', status: 'imported', run: 'r1', topic: 'oxygen-saturation__methylene-blue' },
+		{ analyte: 'Oxygen saturation', interferent: 'methylene blue', status: 'new', run: 'r2', topic: 'oxygen-saturation__methylene-blue' },
+		{ analyte: 'Potassium', interferent: 'Hemolysis', status: 'imported', run: 'r3', topic: 'potassium__hemolysis' },
+		{ analyte: 'sO2', interferent: 'fetal haemoglobin', status: 'no_table', run: 'r4', topic: 'so2__fetal-haemoglobin' }
+	];
+	const m = (entry, analyte = 'oxygen saturation (blood)') => researchMark(entry, analyte, runs);
+	return [m({ interferent: 'methylene blue' }), m({ interferent: 'Hemolysis' }), m({ interferent: 'methylene' }),
+		m({ interferent: 'fetal hemoglobin (HbF)', handoff: { analyte: 'sO2', interferent: 'Fetal haemoglobin', at: '2026-12-08T10:00+03:00' } }),
+		m({ interferent: 'bilirubin', handoff: { analyte: 'Oxygen saturation', interferent: 'Bilirubin', at: '2026-12-08T10:00+03:00' } })];
+});
+ok(marks[0].text === '✓ in the database' && marks[0].done && marks[1] === null && marks[2] === null, 'a run in the archive is matched on the same interferent and the same analyte, the imported one first; another analyte or a similar name is not matched');
+ok(marks[3].text === 'research unfinished' && /^research started 12-08 10:00/.test(marks[4].text), 'a research started from the list is found by the names it was given; before its run exists the list says when it was started');
+await page.click('[data-research="Biotin"]');
+await page.waitForFunction(() => document.querySelector('#main h1')?.textContent === 'Research' && !!document.querySelector('#from-note'));
+ok((await page.inputValue('#r-an')) === 'Testosterone' && (await page.inputValue('#r-in')) === 'Biotin' && (await page.inputValue('#r-aps')) === '' && /From the interference list of Testosterone: Biotin/.test(await page.textContent('#from-note')), 'Research… opens the Research form with the analyte and the interferent filled in; the APS is left to the user');
+await page.click('#start'); await page.waitForSelector('#sheet-body [data-close]');
+ok(/analytical performance specification/.test(await page.textContent('#sheet-body')), 'the research still cannot start without an APS');
+await page.click('#sheet-body [data-close]');
+await page.fill('#r-aps', '%5');
+await page.click('#start');
+p = await plan();
+ok(/Taken from the literature screening of Testosterone: "Biotin"/.test(p.text) && p.title === 'Done', 'the plan says which list the interferent was taken from');
+await page.waitForFunction(() => /Last session: finished/.test(document.querySelector('#main').textContent) && !document.querySelector('#from-note'), null, { timeout: 60000 });
+await nav('discovery');
+await page.waitForSelector('#inventory');
+const biotin = await page.$eval('[data-research="Biotin"]', (b) => b.closest('td').textContent);
+ok(/research started \d\d-\d\d \d\d:\d\d/.test(biotin) && /1 more researched or under way/.test(await page.textContent('#d-handover')) && !/research started/.test(await page.$eval('[data-research="Hemolysis"]', (b) => b.closest('td').textContent)), 'back in the list, that interferent is marked as started; the others are not');
+ok(clean() && head() === origin('rev-parse', 'main'), 'handing an interferent over changed nothing in the database');
+
 // a fast search is continued as a deep search, in the same folder
 await page.click('[data-cont=deep]');
 p = await plan();

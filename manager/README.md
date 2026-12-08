@@ -118,6 +118,23 @@ to the Trash. Nothing in this section touches the database, the archive, GitHub 
 The result is a list of what the literature reports, with its sources; no literature search can
 prove that nothing was missed.
 
+### From the list to Research
+
+The interference list is a starting point, not database evidence, and it never enters the
+repository: it is not imported, not committed and not published. The way into the database is
+the Research section, one interferent at a time.
+
+- Every line of the list has a **Research...** button. It opens the Research form with the analyte
+  and the interferent filled in; you check the two names (they also name the archive folder), give
+  the analytical performance specification and confirm as usual. Research works on one
+  interferent at a time, so the button says so while a session is running.
+- The list shows what became of each interferent: research started (with the time), research
+  unfinished, in the archive but not imported, in the database. A run is matched on its names:
+  the interferent has to be the same, the analyte the same or one name contained in the other
+  ("oxygen saturation (blood)" and "Oxygen saturation"). A research started from the list is
+  found by the names it was given, even if you changed them in the form. A run you named
+  differently by hand is not recognised.
+
 ## Plan usage and completion
 
 Both search sections (Research and Literature screening) show two things about a session.

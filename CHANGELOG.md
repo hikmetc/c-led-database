@@ -15,6 +15,10 @@
   the time of the report. Completion counts the finished steps of the run (categories and
   interferents searched, table, checks, report; or the five pipeline stages).
 - Manager: a session that ended with an error shows the error itself.
+- Manager: from the interference list to Research. Every interferent has a "Research..." button
+  that opens the Research form with analyte and interferent filled in, and the list shows which
+  interferents have been researched, are in the archive, or are in the database. The list itself
+  never enters the repository.
 
 ## 0.4.2 - 2026-11-26
 

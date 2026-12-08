@@ -445,6 +445,9 @@ def view(rid, claude, servers):
         lines += part
     rows, problem = evidence_rows(d)
     inventory, _, refs = tables(rows, out["ready"]["skill"])
+    handed = handoffs(d)
+    for e in inventory:
+        e["handoff"] = handed.get(e["interferent"].lower())
     gates = {} if chosen["state"] == "running" else checks(d, st["mode"], out["ready"]["skill"])
     detail = dict(chosen, notes=st.get("notes", ""), folder=d, lines=lines[-400:], result=result, progress=progress(d), problem=problem,
                   inventory=inventory, references=len(refs), report=os.path.exists(os.path.join(d, "report.md")), checks=gates,
@@ -452,6 +455,32 @@ def view(rid, claude, servers):
     out["run"] = detail
     out["quota"] = quota()
     return out
+
+
+# ----------------------------------------------------------------------------- hand-over to Research
+# The list of a search is only a list: each interferent is then researched on its own in the
+# Research section, and only those results go into the database. What was handed over is noted
+# in the search's folder, so the list can show it.
+def handoffs(d):
+    try:
+        data = json.load(open(os.path.join(d, "handoffs.json"), encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def note_handoff(rid, name, analyte, interferent):
+    """Remember that a research was started for one interferent of this search."""
+    try:
+        d = run_dir(rid)
+    except Problem:
+        return                                           # the search was deleted meanwhile; the research goes on
+    data = handoffs(d)
+    data[str(name).strip().lower()] = {"analyte": analyte, "interferent": interferent,
+                                       "at": datetime.datetime.now().astimezone().isoformat(timespec="minutes")}
+    tmp = os.path.join(d, "handoffs.json.tmp")
+    json.dump(data, open(tmp, "w", encoding="utf-8"), indent=1)
+    os.replace(tmp, os.path.join(d, "handoffs.json"))
 
 
 # ----------------------------------------------------------------------------- starting and stopping
