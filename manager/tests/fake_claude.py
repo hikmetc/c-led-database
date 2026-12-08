@@ -67,6 +67,10 @@ if "laboratory-interference-discovery" in prompt:      # a literature screening:
     if analyte == "partial" and not resumed:       # the session ends without a result, as at a plan limit
         say("You have reached your usage limit.")
         sys.exit(1)
+    if analyte == "offline" and not resumed:       # the connection is lost: Claude Code reports an error result
+        emit({"type": "result", "subtype": "success", "is_error": True, "result": "API Error: Can't reach the API server (ENOTFOUND)",
+              "num_turns": 3, "total_cost_usd": 0.0, "duration_ms": 2000})
+        sys.exit(1)
     open("report.md", "w", encoding="utf-8").write(f"# Interference inventory: {analyte}\n\nPubMed and Crossref were searched ({mode}).\n")
     say(f"Report ready: {len(rows)} evidence rows.")
     emit({"type": "result", "subtype": "success", "is_error": False, "result": f"Done: {len(rows)} rows.", "num_turns": 6,

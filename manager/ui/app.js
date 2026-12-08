@@ -730,6 +730,7 @@ const D_MODES = [
 	['deep', 'Deep search', 'Every category in both databases, then each interferent on its own, repeated until nothing new turns up. One to two hours or more.']
 ];
 
+const clipText = (t, n) => (String(t).length > n ? `${String(t).slice(0, n - 1)}…` : String(t));
 async function discoveryView(keepForm = false) {
 	clearTimeout(discoveryTimer);
 	const form = keepForm || !$('#d-start') ? null : { ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value])), mode: main.querySelector('input[name=d-mode]:checked')?.value };
@@ -776,7 +777,7 @@ async function discoveryView(keepForm = false) {
 			${running ? `<pre class="live" id="live">${esc(run.lines.join('\n\n')) || 'Starting…'}</pre>
 				<div class="row-actions" style="margin-top:12px"><button class="btn danger" id="d-stop">Stop the search…</button><span class="caption">You can close the manager; the search goes on.</span></div>` : `
 				${run.problem ? `<div class="note" style="margin-bottom:12px">${esc(run.problem)}</div>` : ''}
-				${run.state !== 'done' ? `<div class="note" style="margin-bottom:12px">${run.state === 'stopped' ? 'This search was stopped before it finished.' : 'The session ended before the search was finished (see the session log; a plan limit is the usual reason).'} ${hasTable ? 'What it found so far is listed below and can be downloaded; it is not complete.' : ''} It can be continued from where it stopped.</div>` : ''}
+				${run.state !== 'done' ? `<div class="note" style="margin-bottom:12px">${run.state === 'stopped' ? 'This search was stopped before it finished.' : run.state === 'failed' && run.result?.text ? `The session ended with an error before the search was finished: ${esc(clipText(run.result.text, 300))}` : 'The session ended before the search was finished (see the session log; a plan limit is the usual reason).'} ${hasTable ? 'What it found so far is listed below and can be downloaded; it is not complete.' : ''} It can be continued from where it stopped.</div>` : ''}
 				${hasTable ? `<div class="row-actions" style="margin:12px 0" id="d-files">
 					<button class="btn primary" data-export="xlsx">Download Excel (XLSX)</button>
 					<button class="btn" data-export="inventory_csv">Interference list (CSV)</button>

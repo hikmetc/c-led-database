@@ -370,6 +370,16 @@ await page.click('[data-cont=deep]'); await plan();
 await finished('partial', 'finished');
 ok(!!(await page.$('[data-export=report]')), 'after continuing, the search is finished and has its report');
 
+// a session that loses the connection says why, and is continued the same way
+await page.fill('#d-an', 'offline'); await page.check('input[name=d-mode][value=quick]');
+await page.click('#d-start'); await plan();
+await finished('offline', 'ended with an error');
+ok(/ended with an error before the search was finished: API Error: Can.t reach the API server/.test(await page.textContent('#run')) && !!(await page.$('[data-cont=quick]')), 'a session that ended with an error shows the error and can be continued');
+await page.click('[data-cont=quick]'); await plan();
+await finished('offline', 'finished');
+await page.click('#d-delete'); await plan();
+await page.waitForFunction(() => document.querySelectorAll('#d-runs .item').length === 2);
+
 // a running search: shown, no second start, can be stopped; then deleted
 await page.fill('#d-an', 'slow'); await page.check('input[name=d-mode][value=deep]');
 await page.click('#d-start'); await plan();
@@ -387,7 +397,7 @@ ok(p.title === 'Done' && !!(await page.$('#d-start')) && !!(await page.$('[data-
 await page.click('#d-delete');
 p = await plan();
 await page.waitForFunction(() => document.querySelectorAll('#d-runs .item').length === 2);
-ok(p.title === 'Done' && /moved to the Trash/.test(p.text) && fs.readdirSync(TRASH).length === 1 && /slow/.test(fs.readdirSync(TRASH)[0]), 'a search is deleted by moving its folder to the Trash, after confirmation');
+ok(p.title === 'Done' && /moved to the Trash/.test(p.text) && fs.readdirSync(TRASH).length === 2 && fs.readdirSync(TRASH).some((f) => /slow/.test(f)), 'a search is deleted by moving its folder to the Trash, after confirmation');
 ok(clean() && head() === origin('rev-parse', 'main'), 'literature screening changed nothing in the database');
 
 ok(errors.length === 0, `no JavaScript errors during the whole run (${errors.join(' | ')})`);
