@@ -115,6 +115,67 @@ def save_session(d, st):
 _streams = {}
 _lock = threading.RLock()
 
+# ----------------------------------------------------------------------------- plan usage
+# Claude Code reports how full the account's usage windows are while a session runs. The last
+# report is kept, with the time it was made: between sessions nothing newer can be known.
+QUOTA = os.path.join(CONFIG_DIR, "quota.json")
+WINDOWS = [("five_hour", "5-hour window"), ("seven_day", "7-day window")]
+_quota = {}
+
+
+def note_quota(info, at):
+    if not isinstance(info, dict) or not isinstance(info.get("unifiedWindows"), dict) or not at:
+        return
+    if not _quota:
+        try:
+            _quota.update(json.load(open(QUOTA, encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    if str(at) <= str(_quota.get("at", "")):
+        return
+    windows = []
+    for key, label in WINDOWS:
+        w = info["unifiedWindows"].get(key)
+        if isinstance(w, dict) and isinstance(w.get("utilization"), (int, float)):
+            reset = w.get("resetsAt")
+            windows.append({"key": key, "label": label, "percent": round(w["utilization"] * 100),
+                            "resets": datetime.datetime.fromtimestamp(reset).astimezone().isoformat(timespec="minutes") if isinstance(reset, (int, float)) else None,
+                            "status": w.get("status")})
+    if not windows:
+        return
+    _quota.clear()
+    _quota.update({"at": str(at), "status": info.get("status"), "windows": windows})
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        json.dump(_quota, open(QUOTA, "w", encoding="utf-8"))
+    except OSError:
+        pass
+
+
+def quota():
+    """The last usage report: [{label, percent, resets}], when it was made, and a window that
+    has reset since then is shown as such instead of with its old figure."""
+    with _lock:
+        if not _quota:
+            try:
+                _quota.update(json.load(open(QUOTA, encoding="utf-8")))
+            except (OSError, ValueError):
+                return None
+        out = json.loads(json.dumps(_quota))
+    now = datetime.datetime.now().astimezone()
+    try:
+        at = datetime.datetime.fromisoformat(out["at"].replace("Z", "+00:00")).astimezone()
+        out["at"] = at.isoformat(timespec="minutes")
+        out["minutes_ago"] = max(0, round((now - at).total_seconds() / 60))
+    except (ValueError, KeyError):
+        out["minutes_ago"] = None
+    for w in out.get("windows", []):
+        try:
+            w["reset_passed"] = bool(w["resets"]) and datetime.datetime.fromisoformat(w["resets"]) <= now
+        except ValueError:
+            w["reset_passed"] = False
+    return out
+
 
 def read_stream(path):
     """The messages and tool calls of one Claude Code session, and how it ended."""
@@ -162,6 +223,8 @@ def _read_stream(path):
             elif ev.get("type") == "result":
                 result = {"ok": not ev.get("is_error"), "text": ev.get("result", ""), "turns": ev.get("num_turns"),
                           "cost_usd": ev.get("total_cost_usd"), "minutes": round((ev.get("duration_ms") or 0) / 60000, 1)}
+            elif ev.get("type") == "rate_limit_event":
+                note_quota(ev.get("rate_limit_info"), ev.get("written_at"))
     except OSError:
         pass
     del lines[:-600]
@@ -259,6 +322,58 @@ def tables(rows, skill=None):
     return inventory, evidence, list(refs.values())
 
 
+QUICK_CORE = ["END-HEMOLYSIS", "END-ICTERUS", "END-LIPEMIA", "END-PROTEIN", "END-ANTIBODY", "END-METABOLITE", "EXO-DRUG",
+              "EXO-BIOLOGIC", "EXO-SUPPLEMENT", "ANA-SPECIFICITY", "ANA-METHOD", "PRE-STORAGE", "PRE-TUBE"]
+
+
+def quick_core(skill):
+    """The categories a fast search must cover: read from the skill's own gate, so the two agree."""
+    try:
+        m = re.search(r"QUICK_CORE\s*=\s*\[(.*?)\]", open(os.path.join(skill, "scripts", "coverage_check.py"), encoding="utf-8").read(), re.S)
+        found = re.findall(r"\"([A-Z]{3,4}-[A-Z]+)\"", m.group(1)) if m else []
+        return found or QUICK_CORE
+    except OSError:
+        return QUICK_CORE
+
+
+def completion(d, mode, state, rows, gates, skill):
+    """How far the search is, counted in the steps the skill requires for its mode. The figure
+    is a count of finished steps, not a forecast of time: in a deep search every new interferent
+    adds a step, so the percentage can go down for a while."""
+    log = _json(os.path.join(d, "search_log.json"))
+    log = log if isinstance(log, dict) else {}
+    queries = [q for q in log.get("queries", []) if isinstance(q, dict)]
+    cats = list(category_order(skill))
+    if mode == "quick":
+        core = quick_core(skill)
+        cats = [c for c in cats if c.startswith("GEN-") or c in core]
+    na = log.get("not_applicable") if isinstance(log.get("not_applicable"), dict) else {}
+    cats = [c for c in cats if c not in na or c.startswith("GEN-")]
+    cat_db, int_db = collections.defaultdict(set), collections.defaultdict(set)
+    for q in queries:
+        db = str(q.get("db") or "").lower()
+        cat_db[q.get("category")].add(db)
+        if q.get("interferent"):
+            int_db[str(q["interferent"]).lower()].add(db)
+    need = {"pubmed", "crossref"}
+    cat_done = sum(1 for c in cats if need <= cat_db[c])
+    names = [str(i).strip().lower() for i in log.get("interferents") or []]
+    rounds = [q.get("round") for q in queries if isinstance(q.get("round"), int)]
+    steps = [{"label": "Categories searched in both databases", "done": cat_done, "total": len(cats), "weight": 40}]
+    if mode == "deep":
+        steps.append({"label": "Interferents with their own search in both databases", "done": sum(1 for i in names if need <= int_db[i]), "total": len(names), "weight": 30})
+    else:
+        steps.append({"label": "Confirming round", "done": 1 if rounds and max(rounds) >= 2 else 0, "total": 1, "weight": 30})
+    steps += [{"label": "Evidence table written", "done": 1 if rows else 0, "total": 1, "weight": 15},
+              {"label": "Checks of the skill passed", "done": sum(1 for k in ("coverage", "table") if gates.get(k, {}).get("ok")), "total": 2, "weight": 5},
+              {"label": "Report written", "done": 1 if os.path.exists(os.path.join(d, "report.md")) else 0, "total": 1, "weight": 10}]
+    percent = sum(s["weight"] * (s["done"] / s["total"] if s["total"] else 0) for s in steps)
+    if mode == "deep" and not names:
+        percent = min(percent, 40 * (cat_done / len(cats)) if cats else 0)      # nothing is known yet about the second half
+    percent = 100 if state == "done" else min(99, round(percent))
+    return {"percent": percent, "steps": [{k: s[k] for k in ("label", "done", "total")} for s in steps]}
+
+
 _checks = {}
 
 
@@ -310,7 +425,7 @@ def summary(d):
 
 def view(rid, claude, servers):
     """What the Literature screening section shows: readiness, every search, and one in detail."""
-    out = {"ready": ready(claude, servers), "runs": [], "run": None, "modes": MODES}
+    out = {"ready": ready(claude, servers), "runs": [], "run": None, "modes": MODES, "quota": quota()}
     for f in sorted(glob.glob(os.path.join(DIR, "*", "session.json")), reverse=True):
         try:
             out["runs"].append(summary(os.path.dirname(f))[1])
@@ -330,10 +445,12 @@ def view(rid, claude, servers):
         lines += part
     rows, problem = evidence_rows(d)
     inventory, _, refs = tables(rows, out["ready"]["skill"])
+    gates = {} if chosen["state"] == "running" else checks(d, st["mode"], out["ready"]["skill"])
     detail = dict(chosen, notes=st.get("notes", ""), folder=d, lines=lines[-400:], result=result, progress=progress(d), problem=problem,
-                  inventory=inventory, references=len(refs), report=os.path.exists(os.path.join(d, "report.md")),
-                  checks={} if chosen["state"] == "running" else checks(d, st["mode"], out["ready"]["skill"]))
+                  inventory=inventory, references=len(refs), report=os.path.exists(os.path.join(d, "report.md")), checks=gates,
+                  completion=completion(d, st["mode"], chosen["state"], rows, gates, out["ready"]["skill"]))
     out["run"] = detail
+    out["quota"] = quota()
     return out
 
 

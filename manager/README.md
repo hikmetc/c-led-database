@@ -118,6 +118,27 @@ to the Trash. Nothing in this section touches the database, the archive, GitHub 
 The result is a list of what the literature reports, with its sources; no literature search can
 prove that nothing was missed.
 
+## Plan usage and completion
+
+Both search sections (Research and Literature screening) show two things about a session.
+
+**Plan usage.** While it works, Claude Code reports how full the account's usage windows are
+(the 5-hour window and the 7-day window) and when each resets. The manager shows the last report
+as two bars with the time of the report. It is updated only while a session runs: between
+sessions nothing newer can be known, so an older figure is shown with its age, and a window whose
+reset time has passed is shown as reset. The last report is kept in
+`~/Library/Application Support/EFLM-LED-Manager/quota.json`.
+
+**Completion.** A count of the steps that are finished, not a forecast of the time left.
+
+- Literature screening: categories searched in both databases (the categories the chosen kind of
+  search requires, read from the skill), then for a deep search the interferents that have their
+  own search in both databases, for a fast search the confirming round; then the evidence table,
+  the skill's two checks and the report. In a deep search every newly found interferent adds a
+  step, so the percentage can go down for a while.
+- Research: the five stages of the pipeline (literature search, full texts, PDF to text,
+  extraction, report); the full-text stage counts by downloaded files.
+
 ## Inclusion screening
 
 Before a run is imported, and on demand for any table, every row is checked against the

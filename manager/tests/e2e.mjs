@@ -289,6 +289,8 @@ await page.waitForFunction(() => /Last session: finished/.test(document.querySel
 const live = await page.textContent('#live');
 ok(/pubmed_search/.test(live) && /Tablo hazır/.test(live), 'the steps and messages of the session are shown');
 ok(/Literature search: completed/.test(await page.textContent('.steps')) && /2 of 3/.test(await page.textContent('.steps')), 'the stages of the run are shown from the archive');
+ok(/5-hour window/.test(await page.textContent('#usage')) && /30 % used · resets/.test(await page.textContent('#usage')) && /87 % used/.test(await page.textContent('#usage')) && (await page.$$('#usage .meter.high')).length === 1, 'the plan usage that the session reported is shown for both windows, a nearly full one marked');
+ok(/% of the steps done/.test(await page.textContent('#completion')) && /Full texts: 2 of 3/.test(await page.textContent('#completion')) && /✓ Literature search/.test(await page.textContent('#completion')), 'the completion of the run is counted in the stages of the pipeline');
 await page.click('#toarchive');
 await page.waitForFunction(() => document.querySelector('#main h1')?.textContent === 'New from archive', null, { timeout: 60000 });
 ok((await page.$$('[data-import*="potassium__research-stub"]')).length === 1, 'the finished run appears under "New from archive", ready to import');
@@ -334,6 +336,8 @@ ok(/PubMed queries: 2/.test(stats) && /Crossref queries: 1/.test(stats) && /Roun
 let inv = await page.$$eval('#inventory tbody tr', (trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent)));
 ok(inv.length === 6 && inv[0][0] === 'PRE-TUBE' && inv[3][0] === 'Hemolysis' && inv[3][2] === '↑, ↔' && inv[3][4] === '2', 'the interference list is shown by category, with directions and the number of sources');
 ok(/Coverage check: passed/.test(await page.textContent('#run')) && /Table check: passed/.test(await page.textContent('#run')), 'the two checks of the skill are run on the result and shown');
+ok(/^100 % of the steps done/.test((await page.textContent('#completion')).trim()) && /Confirming round/.test(await page.textContent('#completion')), 'a finished search is complete; a fast search counts its confirming round');
+ok(/30 % used/.test(await page.textContent('#usage')) && /It is updated only while a session runs/.test(await page.textContent('#usage')), 'the plan usage is shown with a note on how current it is');
 await page.click('details[data-k=log] summary');
 ok(/pubmed-search__pubmed_search/.test(await page.textContent('#live')) && /Report ready/.test(await page.textContent('#live')), 'the steps and messages of the session can be read');
 for (const kind of ['xlsx', 'inventory_csv', 'evidence_csv', 'report']) {
@@ -365,6 +369,7 @@ ok((await page.$$('#d-runs .item')).length === 1 && !(await page.$('[data-cont]'
 await page.fill('#d-an', 'partial'); await page.check('input[name=d-mode][value=deep]');
 await page.click('#d-start'); await plan();
 await finished('partial', 'ended without a result');
+ok(/^20 % of the steps done/.test((await page.textContent('#completion')).trim()) && /Categories searched in both databases: 0 of 3/.test(await page.textContent('#completion')) && /Interferents with their own search in both databases: 0 of 3/.test(await page.textContent('#completion')) && /✓ Evidence table written/.test(await page.textContent('#completion')), 'an unfinished deep search shows how many of its steps are done');
 ok(/not complete/.test(await page.textContent('#run')) && !!(await page.$('[data-export=xlsx]')) && !(await page.$('[data-export=report]')) && !!(await page.$('[data-cont=deep]')), 'a search that ended early says so, still offers what it found, and can be continued');
 await page.click('[data-cont=deep]'); await plan();
 await finished('partial', 'finished');

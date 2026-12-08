@@ -29,6 +29,12 @@ def tool(name, **inp):
     emit({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}})
 
 
+# Claude Code reports the account's usage windows while it works
+emit({"type": "rate_limit_event", "written_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+      "rate_limit_info": {"status": "allowed", "unifiedWindows": {
+          "five_hour": {"utilization": 0.3, "resetsAt": int(time.time()) + 7200, "status": "allowed"},
+          "seven_day": {"utilization": 0.87, "resetsAt": int(time.time()) + 300000, "status": "allowed"}}}})
+
 if "laboratory-interference-discovery" in prompt:      # a literature screening: the run folder is the cwd
     import re
     analyte = re.search(r"^analyte: (.*)$", prompt, re.M).group(1)

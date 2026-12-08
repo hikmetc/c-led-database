@@ -10,6 +10,11 @@
   continued, and a fast search continued as a deep one. Progress and the skill's coverage and
   table checks are shown, and the result is downloaded as an Excel workbook, as CSV (interference
   list, evidence table) and as the report. It does not touch the database.
+- Manager: **plan usage** and **completion** in the Research and Literature screening sections.
+  Usage is what Claude Code reports during a session for the 5-hour and 7-day windows, shown with
+  the time of the report. Completion counts the finished steps of the run (categories and
+  interferents searched, table, checks, report; or the five pipeline stages).
+- Manager: a session that ended with an error shows the error itself.
 
 ## 0.4.2 - 2026-11-26
 

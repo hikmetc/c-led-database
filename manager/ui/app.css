@@ -789,3 +789,65 @@ details.more > pre {
 .live.short {
 	height: 30vh;
 }
+
+/* plan usage and completion */
+.meter {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--hairline);
+	overflow: hidden;
+}
+.meter > span {
+	display: block;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--accent);
+	transition: width 0.4s var(--ease);
+}
+.meter.high > span {
+	background: var(--warn);
+}
+.meter.full > span {
+	background: var(--danger);
+}
+.usage {
+	display: grid;
+	gap: 10px;
+	margin-bottom: 20px;
+}
+.usage .rows {
+	display: grid;
+	grid-template-columns: max-content 1fr max-content;
+	gap: 8px 14px;
+	align-items: center;
+	font-size: 13.5px;
+}
+.usage .rows .v {
+	color: var(--text-2);
+	font-size: 12.5px;
+	white-space: nowrap;
+}
+.completion {
+	margin: 12px 0;
+	display: grid;
+	gap: 8px;
+}
+.completion .top {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	font-size: 13.5px;
+}
+.completion ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	font-size: 12.5px;
+	color: var(--text-2);
+}
+.completion li.ok {
+	color: var(--ok);
+}

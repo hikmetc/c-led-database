@@ -758,35 +758,11 @@ def research_state():
 
 def research_view():
     """What the Research section shows: readiness, the current or last session, its progress."""
-    out = {"ready": research_ready(), "session": None}
+    out = {"ready": research_ready(), "session": None, "quota": DV.quota()}
     st = research_state()
     if not st:
         return out
-    lines, result = [], None
-    try:
-        for raw in open(st["log"], encoding="utf-8", errors="replace"):
-            raw = raw.strip()
-            if not raw:
-                continue
-            try:
-                ev = json.loads(raw)
-            except ValueError:
-                if not raw.startswith("[mcp-sdk]"):
-                    lines.append(raw[:300])
-                continue
-            if ev.get("type") == "assistant":
-                for block in ev.get("message", {}).get("content", []):
-                    if block.get("type") == "text" and block.get("text", "").strip():
-                        lines.append(block["text"].strip())
-                    elif block.get("type") == "tool_use":
-                        inp = block.get("input", {})
-                        detail = inp.get("command") or inp.get("query") or inp.get("file_path") or inp.get("skill") or inp.get("description") or ""
-                        lines.append(f"\u2192 {block.get('name', 'tool')}: {clip(str(detail).replace(chr(10), ' '), 160)}")
-            elif ev.get("type") == "result":
-                result = {"ok": not ev.get("is_error"), "text": ev.get("result", ""), "turns": ev.get("num_turns"),
-                          "cost_usd": ev.get("total_cost_usd"), "minutes": round((ev.get("duration_ms") or 0) / 60000, 1)}
-    except OSError:
-        pass
+    lines, result = DV.read_stream(st["log"])          # also notes the plan usage the session reports
     # the run folder this session created, and what the archive tool says about it
     run = None
     cfg = load_config()
@@ -819,8 +795,23 @@ def research_view():
         except Exception:
             pass
     state = "running" if st["running"] else ("stopped" if st.get("stopped") else ("done" if result and result["ok"] else "failed" if result else "ended"))
+    # how far the run is, counted in the five stages of the pipeline; the download counts by its files
+    labels = [("screening", "Literature search"), ("download", "Full texts"), ("conversion", "PDF to text"), ("extraction", "Extraction"), ("report", "Report")]
+    steps, total = [], 0.0
+    for key, label in labels:
+        status = (run or {}).get("stages", {}).get(key)
+        part = 1.0 if status == "completed" else 0.0
+        if key == "download" and run and run.get("total") and not part:
+            part = min(1.0, (run.get("downloaded") or 0) / run["total"])
+        if key == "report" and run and re.search(r"report ready", str(run.get("status") or "")):
+            part = 1.0
+        steps.append({"label": label, "done": round(part * (run.get("total") or 1)) if key == "download" and run and run.get("total") else int(part),
+                      "total": (run.get("total") or 1) if key == "download" and run else 1})
+        total += part
+    completion = {"percent": 100 if state == "done" and total == len(labels) else min(99, round(100 * total / len(labels))), "steps": steps}
+    out["quota"] = DV.quota()
     out["session"] = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "started": started,
-                      "state": state, "lines": lines[-400:], "result": result, "run": run}
+                      "state": state, "lines": lines[-400:], "result": result, "run": run, "completion": completion}
     return out
 
 

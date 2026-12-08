@@ -59,6 +59,38 @@ with tempfile.TemporaryDirectory() as tmp:
     except ImportError:
         pass
 
+# plan usage: the newest report wins, and a window that has reset is said to have reset
+import json, time
+with tempfile.TemporaryDirectory() as tmp:
+    DV.QUOTA = os.path.join(tmp, "quota.json")
+    DV._quota.clear()
+    ok(DV.quota() is None, "no usage is shown before a session has reported it")
+    win = lambda u, r: {"unifiedWindows": {"five_hour": {"utilization": u, "resetsAt": r, "status": "allowed"}, "seven_day": {"utilization": 0.5, "resetsAt": time.time() + 9e4}}}
+    DV.note_quota(win(0.42, time.time() + 3600), "2026-12-08T08:00:00.000Z")
+    DV.note_quota(win(0.10, time.time() + 3600), "2026-12-08T07:00:00.000Z")
+    q = DV.quota()
+    ok([w["percent"] for w in q["windows"]] == [42, 50] and not q["windows"][0]["reset_passed"] and q["minutes_ago"] >= 0, "an older report never replaces a newer one")
+    DV.note_quota(win(0.99, time.time() - 60), "2026-12-08T09:00:00.000Z")
+    ok(DV.quota()["windows"][0]["reset_passed"] and json.load(open(DV.QUOTA))["windows"][0]["percent"] == 99, "a window whose reset time has passed is marked; the report is kept on disk")
+    DV.note_quota({"status": "allowed"}, "2026-12-08T10:00:00.000Z")
+    ok(DV.quota()["windows"][0]["percent"] == 99, "a report without figures changes nothing")
+
+# completion: steps required by the mode, read from the search log
+with tempfile.TemporaryDirectory() as tmp:
+    log = {"interferents": ["Hemolysis", "Biotin"], "not_applicable": {"PRE-TUBE": "no tube"}, "queries": [
+        {"db": "pubmed", "category": "END-HEMOLYSIS", "round": 1}, {"db": "crossref", "category": "END-HEMOLYSIS", "round": 1},
+        {"db": "pubmed", "category": "EXO-DRUG", "round": 1}, {"db": "crossref", "category": "EXO-DRUG", "round": 1},
+        {"db": "pubmed", "category": "EXO-DRUG", "interferent": "biotin", "round": 2}, {"db": "crossref", "category": "EXO-DRUG", "interferent": "Biotin", "round": 2}]}
+    json.dump(log, open(os.path.join(tmp, "search_log.json"), "w"))
+    c = DV.completion(tmp, "deep", "running", [], {}, skill)
+    ok(c["steps"][0] == {"label": "Categories searched in both databases", "done": 2, "total": 2} and c["steps"][1]["done"] == 1 and c["steps"][1]["total"] == 2 and c["percent"] == 55,
+       "deep: a category counts when both databases were searched, one marked not applicable is not required, and each interferent needs its own search")
+    c = DV.completion(tmp, "quick", "running", [1], {"coverage": {"ok": True}, "table": {"ok": True}}, skill)
+    ok(c["steps"][1] == {"label": "Confirming round", "done": 1, "total": 1} and c["percent"] == 90, "fast: the confirming round replaces the per-interferent searches; without the report it is not complete")
+    ok(DV.completion(tmp, "quick", "done", [1], {}, skill)["percent"] == 100, "a finished search is 100 %")
+    ok(DV.completion(os.path.join(tmp, "none"), "deep", "running", [], {}, skill)["percent"] == 0, "nothing done is 0 %")
+ok("END-HEMOLYSIS" in DV.quick_core(skill) and len(DV.quick_core(skill)) == 13, "the fast search's categories fall back to the skill's documented list")
+
 ok(DV.slug("  Thyroid-stimulating hormone (TSH) ") == "thyroid-stimulating-hormone-tsh" and DV.slug("ç") == "analyte", "folder names are plain")
 ok(bool(DV.RUN_ID.fullmatch("20261207-101500_tsh")) and not DV.RUN_ID.fullmatch("../x"), "only the manager's own search ids are accepted")
 ok(DV._col(0) == "A" and DV._col(25) == "Z" and DV._col(26) == "AA", "column letters")

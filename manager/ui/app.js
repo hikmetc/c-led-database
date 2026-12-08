@@ -591,6 +591,26 @@ async function importSheet(path) {
 	draw();
 }
 
+/* ------------------------------------------------------------------ plan usage and completion (both search sections) */
+/** How full the account's usage windows are, as Claude Code last reported it during a session. */
+function usageCard(q) {
+	if (!q?.windows?.length) return `<div class="card usage" id="usage"><div class="where">Plan usage</div><p class="caption" style="margin:0">Not known yet. Claude Code reports it while a session runs; it is shown here from the first session on.</p></div>`;
+	const clock = (t) => esc(String(t || '').replace('T', ' ').slice(5, 16));
+	const age = q.minutes_ago === null ? '' : q.minutes_ago < 2 ? 'just now' : q.minutes_ago < 120 ? `${q.minutes_ago} min ago` : `${Math.round(q.minutes_ago / 60)} h ago`;
+	return `<div class="card usage" id="usage"><div class="where">Plan usage</div><div class="rows">${q.windows
+		.map((w) => (w.reset_passed
+			? `<span>${esc(w.label)}</span><div class="meter"><span style="width:0%"></span></div><span class="v">has reset since (was ${int(w.percent)} %)</span>`
+			: `<span>${esc(w.label)}</span><div class="meter ${w.percent >= 100 ? 'full' : w.percent >= 80 ? 'high' : ''}" role="img" aria-label="${int(w.percent)} percent used"><span style="width:${Math.min(100, w.percent)}%"></span></div><span class="v"><strong>${int(w.percent)} %</strong> used${w.resets ? ` · resets ${clock(w.resets)}` : ''}</span>`))
+		.join('')}</div><p class="caption" style="margin:0">As Claude Code last reported it${age ? `, ${age}` : ''}. It is updated only while a session runs.</p></div>`;
+}
+/** How many of the required steps are finished. A count of steps, not a forecast of time. */
+function completionBlock(c) {
+	if (!c) return '';
+	return `<div class="completion" id="completion"><div class="top"><strong>${int(c.percent)} % of the steps done</strong></div>
+		<div class="meter" role="img" aria-label="${int(c.percent)} percent of the steps done"><span style="width:${c.percent}%"></span></div>
+		<ul>${c.steps.map((s) => `<li class="${s.total && s.done >= s.total ? 'ok' : ''}">${s.total && s.done >= s.total ? '✓ ' : ''}${esc(s.label)}${s.total > 1 || s.done < s.total ? `: ${int(s.done)} of ${int(s.total)}` : ''}</li>`).join('')}</ul></div>`;
+}
+
 /* ------------------------------------------------------------------ research (literature pipeline) */
 let R = null; // readiness and the current or last session
 const STAGES = [['screening', 'Literature search'], ['download', 'Full texts'], ['conversion', 'PDF to text'], ['extraction', 'Extraction'], ['report', 'Report']];
@@ -692,9 +712,11 @@ async function researchView(keepForm = false) {
 			${check(rd.firefox_polling, 'Firefox is watching the download queue', rd.firefox_minutes_ago === null ? 'Firefox has not been seen: open it and sign in with university access' : `Firefox last answered ${esc(rd.firefox_minutes_ago)} min ago: open it and sign in with university access`)}
 			${check(rd.converter_ready, 'The PDF to Markdown converter is ready', 'The PDF to Markdown converter is not ready')}
 		</ul></div>
+		${usageCard(R.quota)}
 		${se ? `<div class="section" style="margin-top:0"><h2>${title}</h2>
 			<p class="caption">${what} · model ${esc(se.model)} · started ${esc(se.started.replace('T', ' ').slice(0, 16))}${se.run ? ` · folder <span class="mono">${esc(se.run.folder)}</span>` : ''}</p>
 			<div class="steps">${STAGES.map(([k, l]) => stageChip(k, l)).join('')}${se.run?.md_running ? '<span class="chip new">converting PDFs…</span>' : ''}</div>
+			${completionBlock(se.completion)}
 			<pre class="live" id="live">${esc(se.lines.join('\n\n')) || 'Starting…'}</pre>
 			<div class="row-actions" style="margin-top:12px">
 				${running ? '<button class="btn danger" id="stop">Stop the session…</button>' : '<button class="btn" id="toarchive">Open “New from archive”</button>'}
@@ -771,9 +793,11 @@ async function discoveryView(keepForm = false) {
 			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(!!rd.skill, 'The interference discovery skill is installed', 'The interference discovery skill was not found on this Mac')}
 		</ul></div>
+		${usageCard(D.quota)}
 		${run ? `<div class="section" style="margin-top:0" id="run" data-id="${esc(run.id)}"><h2>${title}</h2>
 			<p class="caption">${esc(run.mode_label)} · model ${esc(run.model)} · started ${when(run.created)}${run.attempts > 1 ? ` · continued ${run.attempts - 1}×, last ${when(run.started)}` : ''}${run.notes ? ` · note: ${esc(run.notes)}` : ''}</p>
 			<div class="steps" id="d-stats">${stat('PubMed queries', pr.pubmed)}${stat('Crossref queries', pr.crossref)}${stat('Round', pr.rounds)}${stat('Records screened', pr.screened)}${stat('Unique works', pr.works)}${stat('Interferents', run.inventory.length || pr.interferents)}${stat('Evidence rows', pr.evidence)}</div>
+			${completionBlock(run.completion)}
 			${running ? `<pre class="live" id="live">${esc(run.lines.join('\n\n')) || 'Starting…'}</pre>
 				<div class="row-actions" style="margin-top:12px"><button class="btn danger" id="d-stop">Stop the search…</button><span class="caption">You can close the manager; the search goes on.</span></div>` : `
 				${run.problem ? `<div class="note" style="margin-bottom:12px">${esc(run.problem)}</div>` : ''}
