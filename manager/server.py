@@ -687,6 +687,14 @@ def chosen_model(body):
     return model
 
 
+def chosen_effort(body):
+    """The effort level the user picked for an unattended session ('' = the default)."""
+    effort = str(body.get("effort") or "").strip()
+    if effort and effort not in DV.EFFORTS:
+        raise Problem("Please choose one of the effort levels in the list.")
+    return effort
+
+
 def research_ready():
     cfg = load_config()
     ar = cfg["archive"]
@@ -810,7 +818,7 @@ def research_view():
         total += part
     completion = {"percent": 100 if state == "done" and total == len(labels) else min(99, round(100 * total / len(labels))), "steps": steps}
     out["quota"] = DV.quota()
-    out["session"] = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "started": started,
+    out["session"] = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "effort": st.get("effort") or "default", "started": started,
                       "state": state, "lines": lines[-400:], "result": result, "run": run, "completion": completion}
     return out
 
@@ -1090,6 +1098,7 @@ def plan(body):
             if entry and entry.get("ok") is False:
                 raise Problem(f"The model {model} did not answer for your account when it was checked"
                               + (f": {entry['why']}" if entry.get("why") else ".") + " Choose another model.")
+        effort = chosen_effort(body)
         if body.get("continue_run"):
             lines = [f"Continue the archive run {body['continue_run']} with the pipeline skill, from its first unfinished phase."]
         else:
@@ -1105,7 +1114,7 @@ def plan(body):
                 except Problem:
                     body = {k: v for k, v in body.items() if k != "from_discovery"}
             lines += [f"{k.replace('_', ' ').capitalize()}: {body[k]}" for k in ("sample_type", "date_range", "platforms") if body.get(k)]
-        lines += [f"Model: {model or 'the default of your Claude Code settings'}", "",
+        lines += [f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", "",
                   "Claude Code runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
                   "queues the full texts for Firefox (Full-Text Fetcher), waits for the download and the PDF-to-Markdown",
                   "conversion, checks each PDF is the right article, extracts the 29-column table and writes the report.",
@@ -1134,6 +1143,7 @@ def plan(body):
         if not ready["skill"]:
             raise Problem(f"The skill {DV.SKILL_NAME} was not found on this Mac. Install it in the Claude desktop app, open a session that uses it once, and try again.")
         model = chosen_model(body)
+        effort = chosen_effort(body)
         mode = str(body.get("mode") or "")
         if not body.get("continue") and not str(body.get("analyte") or "").strip():
             raise Problem("Please give the analyte.")
@@ -1146,7 +1156,7 @@ def plan(body):
             analyte = st["analyte"]
             title = "Continue a literature screening"
             lines = [f"Analyte: {analyte}", f"Search: {DV.MODES[mode]}" + (f" (it was a {DV.MODES[st['mode']].lower()} so far)" if st["mode"] != mode else ""),
-                     f"Model: {model or 'the default of your Claude Code settings'}", "",
+                     f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", "",
                      "The session loads the working files of this search and goes on from where they stop;",
                      "queries that are already in its search log are not repeated."]
         else:
@@ -1160,7 +1170,7 @@ def plan(body):
             lines = [f"Analyte: {analyte}", f"Search: {DV.MODES[mode]}"]
             if str(body.get("notes") or "").strip():
                 lines.append(f"Note for the search: {str(body['notes']).strip()}")
-            lines += [f"Model: {model or 'the default of your Claude Code settings'}", ""]
+            lines += [f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", ""]
         lines += ["Claude Code runs your interference discovery skill unattended. Given only the analyte, it searches PubMed and",
                   "Crossref for everything reported to interfere with its measurement and writes an inventory in which every",
                   "interference is backed by its sources, each with full citation, PMID and DOI."]
@@ -1439,11 +1449,14 @@ def apply_research(p):
            "--mcp-config", mcp, "--add-dir", archive, "--allowed-tools", *RESEARCH_TOOLS]
     if model:
         cmd += ["--model", model]
+    effort = str(p.get("effort") or "").strip()
+    if effort in DV.EFFORTS:
+        cmd += ["--effort", effort]
     env = dict(os.environ)
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
-    json.dump({"id": sid, "pid": proc.pid, "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model,
+    json.dump({"id": sid, "pid": proc.pid, "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model, "effort": effort,
                "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "log": log_path},
               open(RESEARCH_STATE, "w", encoding="utf-8"))
     src = p.get("from_discovery")

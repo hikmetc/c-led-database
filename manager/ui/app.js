@@ -638,6 +638,17 @@ function modelField(selected) {
 		<span class="caption">${plural(m.models.length, 'model')} known to Claude Code ${esc(m.claude_version)}. ${note}
 			${c.running ? '' : '<button type="button" class="linklike" id="check-models">Check which models work…</button>'}</span>`;
 }
+/* The effort levels are those of Claude Code's own --effort option. */
+const EFFORTS = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Maximum']];
+const effortName = (v) => (EFFORTS.find(([k]) => k === v) || [])[1]?.toLowerCase() || v;
+function effortField(selected) {
+	return `<div class="field"><label for="r-effort">Effort</label>
+		<select id="r-effort" data-f="effort">
+			<option value="">Default of your Claude Code settings</option>
+			${EFFORTS.map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${l}</option>`).join('')}
+		</select>
+		<span class="caption">How much the model reasons at each step. A higher level is more careful, takes longer and uses more of your plan.</span></div>`;
+}
 function bindModelField() {
 	const b = $('#check-models');
 	if (!b) return;
@@ -718,7 +729,7 @@ async function researchView(keepForm = false) {
 		</ul></div>
 		${usageCard(R.quota)}
 		${se ? `<div class="section" style="margin-top:0"><h2>${title}</h2>
-			<p class="caption">${what} · model ${esc(se.model)} · started ${esc(se.started.replace('T', ' ').slice(0, 16))}${se.run ? ` · folder <span class="mono">${esc(se.run.folder)}</span>` : ''}</p>
+			<p class="caption">${what} · model ${esc(se.model)} · effort ${esc(effortName(se.effort))} · started ${esc(se.started.replace('T', ' ').slice(0, 16))}${se.run ? ` · folder <span class="mono">${esc(se.run.folder)}</span>` : ''}</p>
 			<div class="steps">${STAGES.map(([k, l]) => stageChip(k, l)).join('')}${se.run?.md_running ? '<span class="chip new">converting PDFs…</span>' : ''}</div>
 			${completionBlock(se.completion)}
 			<pre class="live" id="live">${esc(se.lines.join('\n\n')) || 'Starting…'}</pre>
@@ -731,6 +742,7 @@ async function researchView(keepForm = false) {
 			${field('r-in', 'interferent', 'Interferent (English)', 'methylene blue')}
 			${field('r-aps', 'aps', 'Analytical performance specification', '%1')}
 			<div class="field" id="model-box">${modelField(form?.model || '')}</div>
+			${effortField(form?.effort || '')}
 			${field('r-st', 'sample_type', 'Sample type (optional)', 'blood')}
 			${field('r-dr', 'date_range', 'Date range (optional)', '2000-2026')}
 			${field('r-pl', 'platforms', 'Platforms (optional)', '', 'full')}
@@ -742,7 +754,7 @@ async function researchView(keepForm = false) {
 	const startOp = (op) => review(op, { confirmLabel: 'Start', after: () => { view.from = null; return view.name === 'research' ? researchView(true) : go({ name: 'research' }); } });
 	if ($('#start')) $('#start').onclick = () => startOp({ op: 'research', ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])), ...(view.from ? { from_discovery: { id: view.from.id, interferent: view.from.name } } : {}) });
 	if ($('#from-back')) $('#from-back').onclick = () => go({ name: 'discovery', id: view.from.id });
-	for (const el of main.querySelectorAll('[data-continue]')) el.onclick = () => startOp({ op: 'research', continue_run: el.dataset.continue, model: $('#r-model')?.value || '' });
+	for (const el of main.querySelectorAll('[data-continue]')) el.onclick = () => startOp({ op: 'research', continue_run: el.dataset.continue, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' });
 	bindModelField();
 	if (MODELS?.checking.running) pollModels();
 	// while a session runs, the view follows it; an open sheet is never disturbed
@@ -826,7 +838,7 @@ async function discoveryView(keepForm = false) {
 		</ul></div>
 		${usageCard(D.quota)}
 		${run ? `<div class="section" style="margin-top:0" id="run" data-id="${esc(run.id)}"><h2>${title}</h2>
-			<p class="caption">${esc(run.mode_label)} · model ${esc(run.model)} · started ${when(run.created)}${run.attempts > 1 ? ` · continued ${run.attempts - 1}×, last ${when(run.started)}` : ''}${run.notes ? ` · note: ${esc(run.notes)}` : ''}</p>
+			<p class="caption">${esc(run.mode_label)} · model ${esc(run.model)} · effort ${esc(effortName(run.effort))} · started ${when(run.created)}${run.attempts > 1 ? ` · continued ${run.attempts - 1}×, last ${when(run.started)}` : ''}${run.notes ? ` · note: ${esc(run.notes)}` : ''}</p>
 			<div class="steps" id="d-stats">${stat('PubMed queries', pr.pubmed)}${stat('Crossref queries', pr.crossref)}${stat('Round', pr.rounds)}${stat('Records screened', pr.screened)}${stat('Unique works', pr.works)}${stat('Interferents', run.inventory.length || pr.interferents)}${stat('Evidence rows', pr.evidence)}</div>
 			${completionBlock(run.completion)}
 			${running ? `<pre class="live" id="live">${esc(run.lines.join('\n\n')) || 'Starting…'}</pre>
@@ -852,6 +864,7 @@ async function discoveryView(keepForm = false) {
 		${anyRunning ? '' : `<div class="section"><h2>New search</h2><div class="card"><div class="form-grid">
 			<div class="field"><label for="d-an">Analyte</label><input id="d-an" data-f="analyte" placeholder="Creatinine" value="${esc(form?.analyte || '')}"></div>
 			<div class="field" id="model-box">${modelField(form?.model || '')}</div>
+			${effortField(form?.effort || '')}
 			<div class="field full"><label>Search</label><div class="seg" role="radiogroup" aria-label="Search">${D_MODES.map(([v, l, t]) => `<label><input type="radio" name="d-mode" value="${v}" ${mode === v ? 'checked' : ''}><span><strong>${l}</strong><small>${t}</small></span></label>`).join('')}</div></div>
 			<div class="field full"><label for="d-no">Note for the search (optional)</label><input id="d-no" data-f="notes" placeholder="e.g. serum and plasma only; total, not free" value="${esc(form?.notes || '')}"></div>
 			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="d-start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>`}
@@ -873,8 +886,8 @@ async function discoveryView(keepForm = false) {
 			el.disabled = false;
 		};
 	}
-	for (const el of main.querySelectorAll('[data-cont]')) el.onclick = () => review({ op: 'discovery', continue: run.id, mode: el.dataset.cont, model: $('#r-model')?.value || '' }, { confirmLabel: 'Continue', after: () => { view.id = run.id; again(); } });
-	if ($('#d-start')) $('#d-start').onclick = () => review({ op: 'discovery', analyte: $('#d-an').value.trim(), notes: $('#d-no').value.trim(), model: $('#r-model')?.value || '', mode: main.querySelector('input[name=d-mode]:checked')?.value || '' }, { confirmLabel: 'Start', after: () => { view.id = null; again(); } });
+	for (const el of main.querySelectorAll('[data-cont]')) el.onclick = () => review({ op: 'discovery', continue: run.id, mode: el.dataset.cont, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' }, { confirmLabel: 'Continue', after: () => { view.id = run.id; again(); } });
+	if ($('#d-start')) $('#d-start').onclick = () => review({ op: 'discovery', analyte: $('#d-an').value.trim(), notes: $('#d-no').value.trim(), model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '', mode: main.querySelector('input[name=d-mode]:checked')?.value || '' }, { confirmLabel: 'Start', after: () => { view.id = null; again(); } });
 	for (const el of main.querySelectorAll('[data-research]')) {
 		el.onclick = async () => {
 			let busy = false;

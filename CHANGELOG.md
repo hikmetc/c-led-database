@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Manager: an **Effort** choice next to the model in the Research form and in the Literature
+  screening form (default, low, medium, high, extra high, maximum), passed to Claude Code as
+  `--effort`. The confirmation plan and the session line name the model and the effort.
 - Manager: a **Literature screening** section. Given only an analyte, it starts the maintainer's
   `laboratory-interference-discovery` skill as an unattended Claude Code session that searches
   PubMed and Crossref (through their MCP servers) for everything reported to interfere with the

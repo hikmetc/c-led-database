@@ -8,6 +8,7 @@ args = sys.argv[1:]
 prompt = args[args.index("-p") + 1]
 archive = os.getcwd()
 model = args[args.index("--model") + 1] if "--model" in args else ""
+effort = args[args.index("--effort") + 1] if "--effort" in args else ""
 
 if prompt.startswith("Reply with"):          # the manager asking whether a model works
     if model == "claude-bad-1":
@@ -34,6 +35,9 @@ emit({"type": "rate_limit_event", "written_at": datetime.datetime.now(datetime.t
       "rate_limit_info": {"status": "allowed", "unifiedWindows": {
           "five_hour": {"utilization": 0.3, "resetsAt": int(time.time()) + 7200, "status": "allowed"},
           "seven_day": {"utilization": 0.87, "resetsAt": int(time.time()) + 300000, "status": "allowed"}}}})
+
+if effort:
+    say(f"Started with effort {effort}.")
 
 if "laboratory-interference-discovery" in prompt:      # a literature screening: the run folder is the cwd
     import re

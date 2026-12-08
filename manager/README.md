@@ -61,6 +61,12 @@ Code program, which names every model it knows, so it follows the Claude desktop
 "Check which models work" asks each model for a one-word answer through your account and marks
 the ones that do not answer; those cannot be chosen.
 
+The effort is chosen next to the model, in the Research form and in the Literature screening
+form alike: the default of your Claude Code settings, or low, medium, high, extra high or
+maximum. It is passed to Claude Code as its `--effort` option. A higher level reasons more at
+each step, takes longer and uses more of your plan. The plan you confirm names both the model
+and the effort, and the session line shows them afterwards.
+
 The session uses your Claude account and its usage. It keeps running if you close the manager,
 and is shown again when you come back. Its log is kept under
 `~/Library/Application Support/EFLM-LED-Manager/research/`.

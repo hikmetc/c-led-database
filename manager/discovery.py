@@ -16,6 +16,7 @@ CONFIG_DIR = os.environ.get("MANAGER_CONFIG_DIR") or os.path.expanduser("~/Libra
 DIR = os.path.join(CONFIG_DIR, "discovery")
 SKILL_NAME = "laboratory-interference-discovery"
 MODES = {"quick": "Fast search", "deep": "Deep search"}
+EFFORTS = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Maximum"}   # Claude Code's --effort levels
 COLUMNS = ["Interferent", "Category", "Testing phase", "Mechanism", "Direction of effect", "Affected method/platform",
            "Reported effect", "Sample type", "Evidence type", "Citation", "PMID", "DOI", "Found in", "Data source"]
 RUN_ID = re.compile(r"\d{8}-\d{6}_[a-z0-9-]+")
@@ -419,7 +420,7 @@ def summary(d):
     else:
         state = "ended"
     return st, {"id": st["id"], "analyte": st["analyte"], "mode": st["mode"], "mode_label": MODES.get(st["mode"], st["mode"]),
-                "model": st.get("model") or "default", "created": st["created"], "started": last["started"], "attempts": len(st["attempts"]),
+                "model": st.get("model") or "default", "effort": st.get("effort") or "default", "created": st["created"], "started": last["started"], "attempts": len(st["attempts"]),
                 "state": state, "rows": len(rows), "interferents": len({(r["Category"], r["Interferent"].lower()) for r in rows})}
 
 
@@ -544,6 +545,8 @@ def start(p, claude, servers):
     os.makedirs(DIR, exist_ok=True)
     now = datetime.datetime.now()
     model = str(p.get("model") or "").strip()
+    effort = str(p.get("effort") or "").strip()
+    effort = effort if effort in EFFORTS else ""
     if p.get("continue"):
         d = run_dir(p["continue"])
         st = load_session(d)
@@ -552,6 +555,7 @@ def start(p, claude, servers):
         if p.get("mode") in MODES:
             st["mode"] = p["mode"]
         st["model"] = model
+        st["effort"] = effort
         st["stopped"] = False
         resumed = True
     else:
@@ -562,7 +566,7 @@ def start(p, claude, servers):
             d = os.path.join(DIR, f"{rid}-{n}")
         rid = os.path.basename(d)
         os.makedirs(d)
-        st = {"id": rid, "analyte": p["analyte"].strip(), "mode": p["mode"], "model": model, "notes": str(p.get("notes") or "").strip(),
+        st = {"id": rid, "analyte": p["analyte"].strip(), "mode": p["mode"], "model": model, "effort": effort, "notes": str(p.get("notes") or "").strip(),
               "created": now.astimezone().isoformat(timespec="seconds"), "attempts": []}
         resumed = False
     mcp = os.path.join(d, "mcp.json")
@@ -572,12 +576,14 @@ def start(p, claude, servers):
            "--mcp-config", mcp, "--add-dir", skill, "--allowed-tools", *TOOLS]
     if model:
         cmd += ["--model", model]
+    if effort:
+        cmd += ["--effort", effort]
     env = dict(os.environ)
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
     st["attempts"].append({"started": now.astimezone().isoformat(timespec="seconds"), "pid": proc.pid, "log": log_path,
-                           "mode": st["mode"], "model": model})
+                           "mode": st["mode"], "model": model, "effort": effort})
     save_session(d, st)
     return st["id"]
 
@@ -751,7 +757,7 @@ def export(rid, kind):
         ch = checks(d, st["mode"], skill)
         pr = progress(d)
         about = [["Analyte", st["analyte"]], ["Search", MODES.get(st["mode"], st["mode"])], ["Started", st["created"].replace("T", " ")[:16]],
-                 ["Model", st.get("model") or "default of Claude Code"], ["Databases", "PubMed and Crossref (searched through their MCP servers)"],
+                 ["Model", st.get("model") or "default of Claude Code"], ["Effort", EFFORTS.get(st.get("effort")) or "default of Claude Code"], ["Databases", "PubMed and Crossref (searched through their MCP servers)"],
                  ["PubMed queries", pr["pubmed"] if pr["pubmed"] is not None else "not recorded"],
                  ["Crossref queries", pr["crossref"] if pr["crossref"] is not None else "not recorded"],
                  ["Search rounds", pr["rounds"] if pr["rounds"] is not None else "not recorded"],
