@@ -48,6 +48,11 @@ ANALYTES = {
     kind_of_property="Mass concentration", unit="ng/L (pg/mL)",
     aps_percent=13.6, aps_note="",
     synonyms="cTnI; cTnT; hs-cTnI; hs-cTnT; high-sensitivity cardiac troponin"),
+ "oxygen_saturation_blood": dict(
+    prefix="so2", component="oxygen saturation (blood)", system="Blood",
+    kind_of_property="%", unit="%",
+    aps_percent=1.5, aps_note="",
+    synonyms=""),
 }
 
 # canonical interferent id -> (name, cross-analyte concept)
@@ -204,6 +209,9 @@ CANON = {
  "macrotroponin": ("Macrotroponin", "protein_complex"),
  "skeletal_tnt": ("Skeletal muscle troponin T isoform cross-reactivity", "cross_reactivity"),
 },
+"oxygen_saturation_blood": {
+ "air_bubbles_in_sample": ("Air bubbles in sample", "air_contamination"),
+},
 }
 
 # evidence table -> default canonical interferent id
@@ -340,6 +348,9 @@ TABLE_MAP = {
  "troponin_macrotroponin_interference_table.csv": "macrotroponin",
  "troponin_skeletalTnT_crossreactivity_extraction.csv": "skeletal_tnt",
 },
+"oxygen_saturation_blood": {
+ "oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv": "air_bubbles_in_sample",
+},
 }
 
 # wording-level overrides, applied in order, only inside multi-cause tables
@@ -424,4 +435,5 @@ OVERRIDES = {
    (r"asfotase", "asfotase_alfa"),
  ],
 },
+"oxygen_saturation_blood": {},
 }

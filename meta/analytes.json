@@ -45,6 +45,21 @@
     "evidence_rows": 3669
   },
   {
+    "analyte_id": "so2",
+    "analyte_folder": "oxygen_saturation_blood",
+    "component": "oxygen saturation (blood)",
+    "system": "Blood",
+    "kind_of_property": "%",
+    "unit": "%",
+    "aps_percent": 1.5,
+    "aps_type": "allowable bias (relative), user-selected",
+    "aps_note": "",
+    "synonyms": "",
+    "interferent_count": 1,
+    "evidence_tables": 1,
+    "evidence_rows": 10
+  },
+  {
     "analyte_id": "pco2",
     "analyte_folder": "pco2_blood",
     "component": "Carbon dioxide partial pressure",
