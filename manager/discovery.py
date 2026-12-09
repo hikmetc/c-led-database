@@ -22,7 +22,7 @@ COLUMNS = ["Interferent", "Category", "Testing phase", "Mechanism", "Direction o
 RUN_ID = re.compile(r"\d{8}-\d{6}_[a-z0-9-]+")
 # what the unattended session may use: files, the two search servers and a list of shell commands
 # the skill's scripts need. This is a list of tools, not a sandbox: python3 can run any code.
-TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Skill", "Agent", "Task", "TodoWrite",
+TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Task", "TodoWrite",          # writing is granted per folder, see edit_rule()
          "mcp__pubmed-search__pubmed_search", "mcp__pubmed-search__pubmed_get_article",
          "mcp__crossref-search__crossref_search", "mcp__crossref-search__crossref_get_work"] + [
          f"Bash({c}:*)" for c in ("python3", "sleep", "ls", "cat", "head", "tail", "grep", "wc", "find", "mkdir", "cp", "date", "echo")]
@@ -347,17 +347,36 @@ def end_process(pid, started="", patience=6.0):
     return not proc_alive(pid, started)
 
 
-def sandbox_settings(writable=(), unsandboxed=()):
-    """Settings for one unattended session that confine its shell commands with Claude Code's own
-    sandbox (on macOS the system's Seatbelt): they can write only into the session's working
-    folder, the folders given with --add-dir, the temporary folder and `writable`; they have no
-    network access. `unsandboxed` are command patterns that run outside it (a trusted local
-    program that has to reach other folders). The file tools are confined to the working folders
-    by Claude Code itself; the search servers are separate processes and are not affected."""
+SECRET_PLACES = ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh", "~/.netrc", "~/Library/Keychains",
+                 "~/Library/Application Support/Claude/claude_desktop_config.json"]
+
+
+def sandbox_settings(writable=(), unsandboxed=(), protected=(), unreadable=()):
+    """Settings that confine one unattended session (passed with --settings).
+
+    Shell commands run in Claude Code's own sandbox (on macOS the system's Seatbelt): they can
+    write only into the working folder, the folders given with --add-dir, the temporary folder
+    and `writable`, never into `protected`; they have no network access. `unsandboxed` are
+    command patterns that run outside it (a trusted local program that has to reach elsewhere).
+    The same `protected` folders are closed to the file-editing tools, and `unreadable` paths
+    (keys, the search servers' definitions) to the reading tool and to shell commands alike.
+    The search servers are separate processes and are not affected."""
+    ab = lambda p: os.path.expanduser(p)
+    rule = lambda tool, p, tree: f"{tool}(/{ab(p)}{'/**' if tree else ''})"          # "//abs/path/**"
+    unreadable = list(unreadable) + SECRET_PLACES
     return {"sandbox": {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
                         "excludedCommands": list(unsandboxed),
-                        "filesystem": {"allowWrite": list(writable)},
-                        "network": {"allowedDomains": []}}}
+                        "filesystem": {"allowWrite": list(writable), "denyWrite": [ab(p) for p in protected],
+                                       "denyRead": [ab(p) for p in unreadable]},
+                        "network": {"allowedDomains": []}},
+            "permissions": {"deny": [rule("Edit", p, True) for p in protected]
+                            + [r for p in unreadable for r in (rule("Read", p, False), rule("Read", p, True))]}}
+
+
+def edit_rule(folder):
+    """The --allowed-tools entry that lets the file-editing tools (Write, Edit) work inside one
+    folder and nowhere else. A bare "Write" would let them write anywhere on the Mac."""
+    return f"Edit(/{os.path.abspath(folder)}/**)"
 
 
 def evidence_rows(d):
@@ -688,13 +707,13 @@ def start(p, claude, servers, sandbox=True):
     os.chmod(mcp, 0o600)                               # the server definitions may hold keys
     log_path = os.path.join(d, f"session-{len(st['attempts']) + 1}.jsonl")
     cmd = [claude, "-p", prompt(st, d, skill, resumed), "--output-format", "stream-json", "--verbose",
-           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", skill, "--allowed-tools", *TOOLS]
+           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", skill, "--allowed-tools", *TOOLS, edit_rule(d)]
     if model:
         cmd += ["--model", model]
     if effort:
         cmd += ["--effort", effort]
     if sandbox:                                        # the search writes only into its own folder
-        cmd += ["--settings", json.dumps(sandbox_settings())]
+        cmd += ["--settings", json.dumps(sandbox_settings(unreadable=[mcp]))]
     env = dict(os.environ)
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),

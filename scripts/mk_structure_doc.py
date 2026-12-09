@@ -159,6 +159,8 @@ w("| `file_index.csv` | one row per evidence table with its analyte, default int
 w("| `data_dictionary.csv` / `.json` | the definition of every source column; checked against the real header by the build |")
 w("| `references.csv` | every distinct reference, with DOI and PubMed ID |")
 w("| `references_enriched.csv` | identifiers recovered outside the source tables, each with its resolution method and what it was verified against |")
+w("| `identifier_corrections.csv` | DOIs and PubMed IDs that the public record corrects (a printed DOI that is not registered, a DOI broken by the PDF text layer, a source file name carrying another article's PubMed ID), each with the article, the method and the check. Applied to the derived `doi` and `pmid` only; the tables keep what the source prints |")
+w("| `row_ids.csv` | the ledger of permanent row ids: every id ever given, active or retired (see `scripts/rowids.py`). Read and updated by the build; not regenerated from scratch; never edited by hand |")
 w("| `known_gaps.csv` | rows whose source carries no usable identifier (empty when there are none) |")
 w("| `pdf_issues.csv` | PDFs that hold the wrong document, or are duplicates |")
 w("| `removed_rows.csv` | every row removed by the evidence rule, in full, with the reason |")

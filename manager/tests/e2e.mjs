@@ -123,7 +123,7 @@ await page.click('#add'); await page.check('#copy'); await page.fill(`#f${notes}
 let h0 = head();
 await page.click('#save');
 let p = await plan({ confirm: false });
-ok(/\.0150\b/.test(p.text) && /\.0160\b/.test(p.text) && /Add a row at the end/.test(p.text) && /never used again/.test(p.text) && /No other row id changes/.test(p.text), 'the plan names the edited row, the deleted row, the added row, and says that only the deleted id is retired');
+ok(/\.0150\b/.test(p.text) && /\.0160\b/.test(p.text) && /Add a row at the end/.test(p.text) && /never used again/.test(p.text) && /other rows keep their ids/.test(p.text), 'the plan names the edited row, the deleted row, the added row, and says that only the deleted id is retired');
 ok(head() === h0 && clean(), 'cancelling the plan changes nothing');
 await page.click('#save');
 p = await plan();
@@ -132,6 +132,16 @@ ok(p.title === 'Done' && git('rev-list', '--count', `${h0}..HEAD`) === '1', 'con
 ok(rows1.length === rows0.length && rows1[150][notes] === 'edited by the manager test, "quoted", with a comma', 'the edited value is stored exactly, quotes and comma included');
 ok(JSON.stringify(rows1[160]) === JSON.stringify(rows0[161]) && rows1[rows1.length - 1][notes] === 'row added by the manager test', 'row 160 is gone, the next row moved up, the new row is last');
 ok(JSON.stringify(rows1.slice(0, 150)) === JSON.stringify(rows0.slice(0, 150)), 'every other row is untouched');
+{
+	// permanent ids: the corrected row keeps its id, the deleted id is retired, the row after it keeps its own, the added row gets a number never used
+	const stem = path.basename(bigFile).replace(/\.csv$/, '');
+	const led = fs.readFileSync(path.join(REPO, 'meta/row_ids.csv'), 'utf8').split('\n').filter((l) => l.includes(`.${stem}.`)).map((l) => l.split(','));
+	const status = (n) => led.find((e) => e[0].endsWith(`.${String(n).padStart(4, '0')}`))?.[1];
+	const active = led.filter((e) => e[1] === 'active').map((e) => Number(e[0].slice(-4)));
+	const before = Math.max(...led.filter((e) => e !== led.filter((x) => x[1] === 'active').at(-1)).map((e) => Number(e[0].slice(-4))));
+	ok(status(150) === 'active' && status(160) === 'retired' && status(161) === 'active' && active.length === rows1.length - 1 && active.at(-1) > before && active[159] === 161,
+		'the corrected row keeps its id, the deleted id is retired, the next row keeps its own, and the added row gets a number that was never used');
+}
 ok(clean(), 'the working tree is clean after the operation');
 
 // ---------------------------------------------------------------- a foreign uncommitted change blocks operations

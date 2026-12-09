@@ -31,7 +31,7 @@
 		doi: 'DOI of the source, where one is recorded.',
 		pmid: 'PubMed ID of the source, where one is recorded.',
 		reference_status: 'How the row identifies its source: doi, pmid, reference_only, citation_only or unidentified.',
-		reference_origin: 'source_table, or enriched when the identifier was recovered outside the source table.',
+		reference_origin: 'source_table; enriched when the identifier was recovered outside the source table; corrected when the DOI or PubMed ID printed in the source is not the registered one (the table keeps what the source prints).',
 		source_file: 'The evidence table the row comes from.',
 		source_row: 'Row number in that table.'
 	};

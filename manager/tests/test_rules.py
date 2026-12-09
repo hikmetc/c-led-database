@@ -33,7 +33,8 @@ for cell, want in [
     ok(T.absolute_change(cell) == want, f"{cell!r} is read as {want}, got {T.absolute_change(cell)}")
 for cell in ["-11 mm Hg to -44 mm Hg", "-0.2 to 0.4 mmol/L", "0.05-1.57% (median 0.67%)", "-0.35 s per degree C at 37 C",
              "3.2 mmol/L per 1.0 mmol/L K3EDTA", "-0.01 (30m) / -0.02 (60m)", "1.5e-3 pH", "1,234 ng/L",
-             "not reported in the information source", "", "COHb"]:
+             "not reported in the information source", "", "COHb", "+0.9 mEq/4 h", "0.01 pH units/10 min", "0.5 mmol/L/h",
+             "1.54 % (abstract); 1.5 % (Results)", "0.2 mmol/L at the lower limit; 0.4 mmol/L at the upper limit", "1 234 ng/L"]:
     ok(T.absolute_change(cell) == (None, None), f"{cell!r} holds no single change and is not read, got {T.absolute_change(cell)}")
 for cell in ["0.5 s.d.", "2 % of baseline", "0.5 %/h", "-35.0 percentage points of PT activity", "0.08"]:
     ok(T.absolute_change(cell)[1] is None, f"{cell!r} has no unit that may be judged, got {T.absolute_change(cell)}")
@@ -41,6 +42,7 @@ for cell in ["0.5 s.d.", "2 % of baseline", "0.5 %/h", "-35.0 percentage points 
 ok(T.absolute_change("+0.2 mmol/L at lower RI limit; +0.4 mmol/L at upper RI limit") == (None, None), "two values in two clauses are not one change")
 ok(T.absolute_change("0.08") == (0.08, None) and T.absolute_change("0.08", "pH") == (0.08, "pH") and T.absolute_change("0.03 (arterial - venous)", "pH") == (0.03, "pH"),
    "a bare number has a unit only for an analyte that has a single unit")
+ok(T.absolute_change("0.05, 0.07", "pH") == (None, None), "a list of bare numbers is not one change")
 ok(T.absolute_change("0.5 s.d.", "pH") == (0.5, None) and T.absolute_change("0.59 s", "pH") == (0.59, "s"), "...and never when other words or another unit follow")
 
 # ---- the verdict that was written
@@ -52,6 +54,10 @@ for text, want in [
     ("not reported in the information source", "not_reported"), ("No call", "other"), ("", "other"),
     ("Significant per the study's own limit; user APS 3% cannot be applied numerically", "not_computable"),
     ("Not significant up to 50 ul per study; user APS 3%", "other"),
+    ("Significant - relative error not <10% per study criterion, therefore exceeds user APS 3%", "exceeds"),
+    ("Not significant - 1.0% (calculated) within user APS 3% (change also non-significant per study)", "within"),
+    ("Significant effect cannot be confirmed or excluded vs user APS 3% - all changes within the RiliBAK TEa", "other"),
+    ("Not determinable - the change would exceed user APS 1% only if the baseline were lower", "not_computable"),
 ]:
     ok(T.aps_verdict(text) == want, f"{text!r} is a verdict of {want}, got {T.aps_verdict(text)}")
 

@@ -99,12 +99,15 @@ servers (and no other MCP server: `--strict-mcp-config`), and a list of shell co
 `sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`, `find`, `mkdir`, `cp`, `date`, `echo`,
 `pdftotext`, `pdftoppm`, `pdfinfo`). The list of tools is not what confines the session: `python3` can run any code. What confines it is
 Claude Code's own sandbox, which the manager switches on for every session it starts
-(`--settings`, on macOS the system's Seatbelt): shell commands can write only into the archive,
-`~/Downloads`, the Full-Text Fetcher's own folders and the temporary folder, and have no network
-access. The file tools reach only the session's working folders. One program runs outside the
-sandbox, the archive tool (`_system/tools/literature_archive.py`), because it moves downloaded
-files and starts the PDF converter; it is exempt only when called alone, without a pipe or a
-second command. To switch the sandbox off (for example if a step of your pipeline needs
+(`--settings`, on macOS the system's Seatbelt): shell commands can write only into the archive and the temporary folder and have no network
+access. The file-editing tools are allowed for the archive only (`Edit(//<archive>/**)`; a bare
+"Write" would let them write anywhere). The archive's `_system` folder and the Full-Text
+Fetcher's settings are closed to both, so the session cannot change the one program that runs
+outside the sandbox: the archive tool (`_system/tools/literature_archive.py`), which moves
+downloaded files and starts the PDF converter. It is exempt only when called alone, for this
+archive, in the form the session is told to use. The session can read files elsewhere on the
+Mac, except your keys (`~/.ssh` and similar) and the search servers' settings; its only way to
+the network is the PubMed and Crossref tools. To switch the sandbox off (for example if a step of your pipeline needs
 something it blocks), set `"sandbox": false` in
 `~/Library/Application Support/EFLM-LED-Manager/config.json`; the plan then says so. The session
 never touches the database:

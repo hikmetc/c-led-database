@@ -88,6 +88,24 @@ if os.path.exists(db):
         if active != built:
             fail.append(f"the ids of the build and the active ids of meta/row_ids.csv differ ({len(built - active)} not in the ledger, "
                         f"{len(active - built)} active without a row)")
+        # against the last commit: an id never disappears from the ledger and a retired id never
+        # comes back (a truncated or replaced ledger would otherwise renumber rows unnoticed)
+        import subprocess as _sp
+        try:
+            _head = _sp.run(["git", "-C", ROOT, "show", "HEAD:meta/row_ids.csv"], capture_output=True, text=True, timeout=30)
+        except (OSError, _sp.SubprocessError):
+            _head = None
+        if _head is not None and _head.returncode == 0 and _head.stdout.strip():
+            import io as _io
+            prev = {e["row_id"]: e["status"] for e in csv.DictReader(_io.StringIO(_head.stdout, newline=""))}
+            now = {e["row_id"]: e["status"] for e in led}
+            gone = [i for i in prev if i not in now]
+            back = [i for i, st in prev.items() if st == "retired" and now.get(i) == "active"]
+            if gone:
+                fail.append(f"{len(gone)} row ids of the last commit are missing from meta/row_ids.csv (e.g. {gone[0]}): the ledger was "
+                            "truncated or replaced; restore it with git checkout -- meta/row_ids.csv")
+            if back:
+                fail.append(f"{len(back)} retired row ids are active again (e.g. {back[0]}); a retired id is never used again")
         bad = [i for i in built if not re.fullmatch(r"[a-z0-9]+\.[^.].*\.\d{4,}", i)]
         if bad:
             fail.append(f"{len(bad)} row ids do not have the form <prefix>.<table stem>.<NNNN>, e.g. {bad[0]}")

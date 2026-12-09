@@ -66,6 +66,47 @@ got = nums(ids(L, [a, g, z, e2, f, h]))
 ok(got[-1] == "0009", "a new measurement of the same study, added elsewhere, never inherits a retired id")
 ok(len({x["row_id"] for x in L["x.table."]}) == len(L["x.table."]) == 9, "no number was ever given twice")
 
+# rows of one study resemble each other: resemblance alone must never pass an id on
+def study(k, **changed):
+    """Row k of one study: 26 of its 29 cells are the same in every row of the study."""
+    cells = [f"same-{i}" for i in range(29)]
+    cells[8], cells[9], cells[15] = f"base-{k}", f"final-{k}", f"pct-{k}"
+    for key, v in changed.items():
+        cells[int(key[1:])] = v
+    return tuple(cells)
+
+
+S = {}
+s1, s2, s3, s4 = (study(k) for k in range(1, 5))
+ok(nums(R.assign(S, "x", "s", [s1, s2, s3, s4], "d")) == ["0001", "0002", "0003", "0004"], "four rows of one study")
+# the manager deletes the last row and adds another row of the same study in one step
+R.retire(S, ["x.s.0004"], "d")
+s5 = study(5)
+ok(nums(R.assign(S, "x", "s", [s1, s2, s3, s5], "d")) == ["0001", "0002", "0003", "0005"], "a row added in the step that deletes its look-alike does not get the deleted id")
+# the manager deletes the second-last row, corrects the last one and adds a row
+S = {}
+R.assign(S, "x", "s", [s1, s2, s3, s4], "d")
+R.retire(S, ["x.s.0003"], "d")
+s4c = study(4, c20="corrected")
+R.correct(S, "x.s.0004", s4c)
+ok(nums(R.assign(S, "x", "s", [s1, s2, s4c, s5], "d")) == ["0001", "0002", "0004", "0005"], "delete, correct and add in one step: the corrected row keeps its id, nobody takes the deleted one")
+ok(R.correct(S, "x.s.0003", s3) is False, "a retired id cannot be corrected back to life")
+# by hand, with no help from the manager: two candidates that are equally close get new ids, not each other's
+S = {}
+R.assign(S, "x", "s", [s1, s2, s3, s4], "d")
+a2, a3 = study(2, c20="typo fixed"), study(3, c20="typo fixed")
+ok(nums(R.assign(S, "x", "s", [s1, a2, a3, s4], "d")) == ["0001", "0002", "0003", "0004"], "two neighbouring rows corrected by hand keep their ids: each is closest to its own")
+twin_a, twin_b = study(7, c20="x"), study(7, c20="y")          # equally close to a missing row study(7)
+S = {}
+R.assign(S, "x", "s", [s1, study(7), s4], "d")
+got2 = nums(R.assign(S, "x", "s", [s1, twin_a, twin_b, s4], "d"))
+ok(got2[0] == "0001" and got2[3] == "0003" and "0002" not in got2, "when two rows are equally close to a missing one, neither inherits its id")
+# one heavily rewritten row does not cost its neighbours their ids
+S = {}
+R.assign(S, "x", "s", [s1, s2, s3, s4], "d")
+heavy = tuple(f"rewritten-{i}" for i in range(29))
+ok(nums(R.assign(S, "x", "s", [s1, study(2, c20="fix"), heavy, s4], "d")) == ["0001", "0002", "0005", "0004"], "a rewritten row gets a new id; the corrected row beside it keeps its own")
+
 # identical rows are two rows
 L2 = {}
 ok(nums(R.assign(L2, "x", "t", [a, a, b], "d")) == ["0001", "0002", "0003"] and nums(R.assign(L2, "x", "t", [a, b, a], "d")) == ["0001", "0003", "0002"],

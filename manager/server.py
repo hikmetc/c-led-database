@@ -117,6 +117,24 @@ def table_row_ids(prefix, file, rows):
     return [next(ids) if any((v or "").strip() for v in r) else "" for r in rows[1:]]
 
 
+def record_in_ledger(prefix, file, before, deleted=(), corrected=()):
+    """Tell the ledger of permanent row ids exactly what an operation does, instead of leaving it
+    to the build to recognise: the ids of the deleted rows are retired (never offered again, so
+    a row added in the same step cannot take one over), and a corrected row keeps its id.
+    before: the table as it was (rows[0] the header); deleted: 1-based data rows; corrected:
+    {1-based data row: its new cells}."""
+    ids = table_row_ids(prefix, file, before)
+    path = os.path.join(ROOT, "meta", "row_ids.csv")
+    ledger = RIDS.load(path)
+    n = len(before[0])
+    gone = [ids[i - 1] for i in deleted if 1 <= i <= len(ids) and ids[i - 1]]
+    RIDS.retire(ledger, gone, datetime.date.today().isoformat())
+    for i, cells in dict(corrected).items():
+        if 1 <= i <= len(ids) and ids[i - 1] and ids[i - 1] not in gone:
+            RIDS.correct(ledger, ids[i - 1], tuple((list(cells) + [""] * n)[:n]))
+    RIDS.save(path, ledger)
+
+
 def write_table_file(path, rows):
     with open(path, "w", encoding="utf-8", newline="") as fh:
         csv.writer(fh).writerows(rows)
@@ -566,7 +584,7 @@ RESEARCH_STATE = os.path.join(RESEARCH_DIR, "current.json")
 SKILL = "anthropic-skills:laboratory-interference-pipeline"
 # what the unattended session may use: files, the two search servers, and a list of shell
 # commands the skills need. This is a list of tools, not a sandbox: python3 can run any code.
-RESEARCH_TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Skill", "Agent", "Task", "TodoWrite",
+RESEARCH_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Task", "TodoWrite",   # writing is granted for the archive only, see DV.edit_rule()
                   "mcp__pubmed-search__pubmed_search", "mcp__pubmed-search__pubmed_get_article",
                   "mcp__crossref-search__crossref_search", "mcp__crossref-search__crossref_get_work"] + [
                   f"Bash({c}:*)" for c in ("python3", "sleep", "ls", "cat", "head", "tail", "grep", "wc", "find", "mkdir",
@@ -735,30 +753,37 @@ def sandbox_on():
     return load_config().get("sandbox", True) is not False
 
 
-def research_sandbox(archive):
-    """The sandbox of a research session. The archive tool is a trusted local program that moves
-    downloads out of ~/Downloads and starts the PDF converter, so it runs outside the sandbox;
-    every other shell command (python3 with any code, find, cp ...) runs inside it."""
+def research_sandbox(archive, mcp=None):
+    """How a research session is confined. The archive tool is a trusted local program that moves
+    downloads out of ~/Downloads and starts the PDF converter, so it runs outside the sandbox,
+    and only when called for this archive in the form the session is told to use. Everything
+    else runs inside: python3 with any code, find, cp. The tool's own folder (_system) is closed
+    to the session, so it cannot change the program that is allowed to run outside."""
     tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
     return DV.sandbox_settings(
-        writable=[archive, "~/Downloads", "~/Library/Logs/FullTextFetcher", "~/Library/Application Support/FullTextFetcher"],
-        unsandboxed=[f'python3 "{tool}" *', f"python3 {tool} *"])
+        writable=[archive, "~/Library/Logs/FullTextFetcher"],
+        unsandboxed=[f'python3 "{tool}" --archive "{archive}" *'],
+        protected=[os.path.join(archive, "_system"), "~/Library/Application Support/FullTextFetcher"],
+        unreadable=[mcp] if mcp else [])
 
 
 def session_confinement(kind):
-    """The sentence of a plan that says what an unattended session can and cannot do."""
+    """The sentence of a plan that says what an unattended session can and cannot do. It states
+    what is enforced, no more."""
     if not sandbox_on():
-        return ("The session works on its own with a list of allowed tools: reading and writing files, the PubMed and Crossref tools, "
+        return ("The session works on its own with a list of allowed tools: reading files, writing files in "
+                + ("the literature archive" if kind == "research" else "its own folder") + ", the PubMed and Crossref tools, "
                 "and a list of shell commands (python3, ls, cat, find, cp and similar). The sandbox is switched off in the settings "
-                "(\"sandbox\": false), so this list is all that holds it: python3 can run any code with your user's rights, and the "
-                "session reads text that comes from publishers.")
+                "(\"sandbox\": false), so nothing confines those shell commands: python3 can run any code with your user's rights, "
+                "and the session reads text that comes from publishers.")
     where = ("the literature archive" if kind == "research" else "its own folder")
-    return ("The session works on its own and is confined: its shell commands run in a sandbox, where they can write only into "
-            f"{where} and the temporary folder and have no network access; the file tools reach only its working folders; the only "
-            "network access is the PubMed and Crossref tools. "
-            + ("The archive tool itself runs outside the sandbox, because it moves the downloaded files and starts the PDF converter. "
-               if kind == "research" else "")
-            + "The session reads text that comes from publishers; the sandbox is what limits what such text could make it do.")
+    return ("The session works on its own and is confined. It can write only into " + where + " and the temporary folder, with the "
+            "file tools and with shell commands alike; its shell commands run in a sandbox and have no network access. It can read "
+            "files elsewhere on this Mac, except your keys and the search servers' settings. Its only way out to the network is the "
+            "PubMed and Crossref tools, which receive the search terms it sends. "
+            + ("The archive tool itself runs outside the sandbox, because it moves the downloaded files and starts the PDF "
+               "converter; the session cannot change that tool. " if kind == "research" else "")
+            + "The session reads text that comes from publishers; these limits are what bound what such text could make it do.")
 
 
 def chosen_effort(body):
@@ -796,35 +821,29 @@ def research_ready():
 def research_rules(p):
     """What the research session is told about the analyte it works on: its specimen, when the
     analyte is already in the database, and how to call the pre-check."""
-    folder = None
-    core = lambda t: re.sub(r"[^a-z0-9]+", " ", re.sub(r"\([^)]*\)", " ", str(t or "").lower())).strip()
     try:
         R = IA.load_registry()
-        want = core(p.get("analyte"))
-        for f, d in R.ANALYTES.items():
-            names = [d.get("component"), f.replace("_", " ")] + (d.get("synonyms") or "").split(";")
-            if want and any(core(n) == want for n in names if n):
-                folder = f
-                break
+        folder = SC.find_analyte(R.ANALYTES, str(p.get("analyte") or ""))
     except Exception:
-        R = None
+        R, folder = None, None
     specimen, extra = "", ""
     if folder:
         specimen = (f"\n- The analyte is defined in this specimen: \"{R.ANALYTES[folder]['system']}\". A row measured in another matrix or vessel "
                     "is extracted only when that difference is itself the interference studied.")
     else:
-        aps = re.search(r"\d+(?:[.,]\d+)?", str(p.get("aps") or ""))
-        extra = (f" --aps {aps.group(0).replace(',', '.')}" if aps and "%" in str(p.get("aps")) else "") \
-            + (f" --system \"{str(p.get('sample_type')).strip()}\"" if str(p.get("sample_type") or "").strip() else "")
-    return specimen, extra
+        extra = f" --system \"{str(p.get('sample_type')).strip().replace(chr(34), chr(39))}\"" if str(p.get("sample_type") or "").strip() else ""
+    aps = re.search(r"\d+(?:[.,]\d+)?", str(p.get("aps") or ""))
+    if aps and "%" in str(p.get("aps")):             # the pre-check judges the verdicts against the APS of this run
+        extra += f" --aps {aps.group(0).replace(',', '.')}"
+    return specimen, extra, folder
 
 
 def research_prompt(p, archive, skill=None):
     skill = skill or SKILL
     tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
-    specimen, precheck_extra = research_rules(p)
+    specimen, precheck_extra, known_folder = research_rules(p)
     precheck = os.path.join(SCRIPTS, "screen_table.py")
-    analyte = str(p.get("analyte") or "").replace('"', "'")
+    analyte = known_folder or str(p.get("analyte") or "").replace('"', "'")     # the database's own name when it has the analyte
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     note = f"""
 Environment note from the program that started this session (the EFLM Database Manager): you are
@@ -878,7 +897,8 @@ skills; where a skill says otherwise, these rules win.
     python3 "{precheck}" "<path of the extraction table>" --analyte "{analyte}"{precheck_extra}
   It changes nothing. For every row it lists, go back to the source document: correct the row
   if the source supports a correction, remove it if it breaks a rule above, and otherwise leave
-  it. Never change a value to make the list shorter. Run the pre-check again after your
+  it. Never change a value to make the list shorter. Rows listed as "already in the database"
+  (criteria 8 and 12) are information when this run repeats an earlier one: do not remove them. Run the pre-check again after your
   corrections, and put its final summary, with the rows that remain and why, into the report
   under the heading "Pre-check against the inclusion criteria"."""
     if p.get("continue_run"):
@@ -1084,8 +1104,8 @@ def plan(body):
             raise Problem("This would delete every row. Use \"Delete table\" instead.")
         if deletes:
             warnings.append("The ids of the deleted rows are retired and never used again; their permalinks stop working after "
-                            "publishing. No other row id changes. Deleted rows cannot be restored from the app once published "
-                            "(they remain in the git history).")
+                            "publishing. The other rows keep their ids, the corrected ones included. Deleted rows cannot be restored "
+                            "from the app once published (they remain in the git history).")
         if not stable:
             warnings.append("This file is stored with unusual quoting; saving rewrites it in the standard CSV form. No other value changes.")
         return new_plan(op, body, "Change evidence rows", lines, warnings, LOCAL_ONLY)
@@ -1130,7 +1150,7 @@ def plan(body):
         lines.append("")
         lines.append("Every rejected row is archived in full, with its reasons, in meta/rejected_rows.csv.")
         first = min(int(r["row"]) for r in rejects)
-        warnings = ["The ids of the rejected rows are retired and never used again; no other row id changes."]
+        warnings = ["The ids of the rejected rows are retired and never used again; the other rows keep their ids."]
         if not stable:
             warnings.append("This file is stored with unusual quoting; saving rewrites it in the standard CSV form. No other value changes.")
         return new_plan(op, body, "Reject rows that fail the inclusion criteria", lines, warnings, LOCAL_ONLY)
@@ -1550,7 +1570,12 @@ def interrupted(during_job=False):
 
 # what the build writes: meta/, the two top-level documents, and the per-analyte documents beside
 # the database folders. An evidence table, a script or any other file is never one of these.
-GENERATED = re.compile(r"^(?:meta/.+|README\.md|STRUCTURE\.md|[^/]+/[^/]+\.(?:md|csv))$")
+GENERATED = re.compile(r"^(?:meta/(?:analytes\.(?:csv|json)|data_dictionary\.(?:csv|json)|file_index\.csv|interferent_synonyms\.csv|"
+                       r"interferents\.(?:csv|json)|known_gaps\.csv|references\.csv|table_index\.csv)"
+                       r"|README\.md|STRUCTURE\.md|(?P<a>[^/]+)/(?P=a)(?:\.md|_analyte\.csv|_interferent_list\.csv))$")
+# Not in that list on purpose: meta/row_ids.csv (the ledger of permanent ids is data, committed with
+# the tables), meta/rejected_rows.csv, removed_rows.csv, references_enriched.csv,
+# identifier_corrections.csv, pdf_issues.csv, rename_map.csv, zenodo.json (kept by hand or by the manager).
 
 
 def restore_to_last_commit(keep=()):
@@ -1672,7 +1697,9 @@ def still_clean():
 def foreign_files(mine):
     """Files that differ from the last commit and are neither the operation's own (`mine`) nor
     written by the build: something else changed them while the operation ran."""
-    return sorted(f for f in IA.changed_files() if f not in mine and not GENERATED.match(f))
+    # the build also brings the ledger of row ids up to date (new ids, retired ids): that is the
+    # operation's own change, though not a regenerated document
+    return sorted(f for f in IA.changed_files() if f not in mine and not GENERATED.match(f) and f != "meta/row_ids.csv")
 
 
 def transaction(mutate, message):
@@ -1710,8 +1737,11 @@ def apply_change_table(p):
         data[i - 1][hdr.index(e["column"])] = e["value"]
     kept = [r for i, r in enumerate(data, 1) if i not in deletes]
     kept += [[(a.get(c) or "") for c in hdr] for a in adds]
+    prefix = IA.load_registry().ANALYTES[analyte]["prefix"]
+    corrected = {int(e["row"]): data[int(e["row"]) - 1] for e in edits if int(e["row"]) not in deletes}
 
     def mutate():
+        record_in_ledger(prefix, file, rows, deleted=sorted(deletes), corrected=corrected)
         write_table_file(path, [hdr] + kept)
         if read_table_file(path)[0] != [hdr] + kept:      # what is on disk must be exactly the plan
             raise Problem("the rewritten table does not match the plan; nothing was saved")
@@ -1744,6 +1774,9 @@ def apply_reject_rows(p):
     rows, _ = read_table_file(path)
     hdr = rows[0]
     drop = {int(r["row"]) for r in p["rejects"]}
+    if any(not (1 <= i < len(rows)) for i in drop):
+        raise Problem("a row to reject does not exist; screen the table again")
+    prefix = IA.load_registry().ANALYTES[analyte]["prefix"]
     today = datetime.date.today().isoformat()
     entries = [{"source_file": f"{analyte}/database/{file}", "original_row": int(r["row"]), "criteria": r["criteria"],
                 "reason": r["reason"], "decided": r.get("decided", "manual"), "date": today,
@@ -1751,6 +1784,7 @@ def apply_reject_rows(p):
     kept = [hdr] + [r for i, r in enumerate(rows[1:], 1) if i not in drop]
 
     def mutate():
+        record_in_ledger(prefix, file, rows, deleted=sorted(drop))
         write_table_file(path, kept)
         if read_table_file(path)[0] != kept:
             raise Problem("the rewritten table does not match the plan; nothing was saved")
@@ -1827,19 +1861,23 @@ def apply_research(p):
     except OSError as e:
         prepared = []
         log(f"The skills could not be copied ({e}); the session uses the skills of your account as they are.")
-    if SKR.PIPELINE in prepared:
+    blocking = [n for n in (SKR.PIPELINE, SKR.SCREENING, SKR.EXTRACTION) if SKR.personal_copy(n)]
+    if blocking:
+        log("You have your own copy of " + ", ".join(blocking) + " in ~/.claude/skills; it takes the place of the manager's copy, so the "
+            "session uses your skills as they are. The inclusion rules are still given to the session in its instructions.")
+    elif len(prepared) == 3:                         # all three, or none: a pipeline that calls an unprepared skill by name would not find it
         skill = SKR.PIPELINE
         log("The session uses the manager's copy of your skills (" + ", ".join(prepared) + "), with the inclusion rules of the database added.")
     cmd = [claude_binary(), "-p", research_prompt(p, archive, skill), "--output-format", "stream-json", "--verbose",
            "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, *(["--add-dir", skills_dir] if skill else []),
-           "--allowed-tools", *RESEARCH_TOOLS]
+           "--allowed-tools", *RESEARCH_TOOLS, DV.edit_rule(archive)]
     if model:
         cmd += ["--model", model]
     effort = str(p.get("effort") or "").strip()
     if effort in DV.EFFORTS:
         cmd += ["--effort", effort]
     if sandbox_on():
-        cmd += ["--settings", json.dumps(research_sandbox(archive))]
+        cmd += ["--settings", json.dumps(research_sandbox(archive, mcp))]
     env = dict(os.environ)
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
@@ -1888,6 +1926,13 @@ def apply_publish(_):
     build_and_check()                                # what is sent has passed the checks as it is now
     stale = drop_regenerated()
     other = IA.changed_files()
+    if "meta/row_ids.csv" in other:
+        # the committed ledger does not hold the ids of the committed tables (a table was changed
+        # outside the manager and committed without a build). Publishing would show ids the
+        # repository does not record.
+        raise Problem("The ledger of permanent row ids (meta/row_ids.csv) is not up to date with the tables that are committed: "
+                      "a table was changed and committed without rebuilding. Nothing was sent. The rebuilt ledger is in the working "
+                      "folder now; commit it (git add meta/row_ids.csv; git commit) and publish again.")
     if other:                                        # something else changed while the build ran: not ours to send or to undo
         raise Problem("A file changed while the data layer was being rebuilt (for example " + other[0] + "). Nothing was sent. "
                       "Commit or discard that change, then publish again.")

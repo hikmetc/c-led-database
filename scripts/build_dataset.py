@@ -74,6 +74,11 @@ def find_pdf(a, name):
 
 
 # ---- reference enrichment: identifiers recovered outside the source tables ----
+CORRECT = {}
+_cp = os.path.join(META, "identifier_corrections.csv")
+if os.path.exists(_cp):
+    for _r in csv.DictReader(open(_cp, encoding="utf-8", newline="")):
+        CORRECT[_r["printed_doi"].strip().lower()] = _r
 ENRICH = {}
 _ep = os.path.join(META, "references_enriched.csv")
 if os.path.exists(_ep):
@@ -88,6 +93,11 @@ stats = collections.Counter()
 # Row ids are permanent: they come from the ledger meta/row_ids.csv (see rowids.py), which is
 # read here, brought up to date with the tables and written back.
 LEDGER_PATH = os.path.join(META, "row_ids.csv")
+if not os.path.exists(LEDGER_PATH) and os.environ.get("CLED_NEW_LEDGER") != "1":
+    # without the ledger every row would be numbered afresh by position, and every published id
+    # that had shifted or been retired would silently change
+    sys.exit("\nBUILD STOPPED: meta/row_ids.csv (the ledger of permanent row ids) is missing.\n"
+             "Restore it from git (git checkout -- meta/row_ids.csv). Only for a database that never had one: CLED_NEW_LEDGER=1.\n")
 LEDGER = RID.load(LEDGER_PATH)
 import datetime as _dt
 TODAY = os.environ.get("CLED_BUILD_DATE") or _dt.date.today().isoformat()
@@ -101,7 +111,7 @@ for a in sorted(R.TABLE_MAP):
         with open(path, newline="", encoding="utf-8") as fh:
             rd = csv.DictReader(fh)
             if HDR is None: HDR = rd.fieldnames
-            table_rows = [raw for raw in rd if any((v or "").strip() for v in raw.values())]
+            table_rows = [raw for raw in rd if RID.has_content(raw)]
             row_ids = RID.assign(LEDGER, d["prefix"], stem, [tuple((raw.get(c) or "") for c in rd.fieldnames) for raw in table_rows], TODAY)
             _tables_present.add(RID.table_key(d["prefix"], stem))
             seq = 0
@@ -136,6 +146,14 @@ for a in sorted(R.TABLE_MAP):
                         pmid = _e["pmid"] or None
                         ref_full = ref_full or (_e["reference_full"] or None)
                         origin = "enriched"
+                # identifiers the public record corrects (meta/identifier_corrections.csv): the cell
+                # of the table stays as printed; the derived DOI and PubMed ID are the registered ones
+                _c = CORRECT.get((doi or "").lower())
+                if _c:
+                    if _c["doi"] and _c["doi"] != doi:
+                        doi, origin = _c["doi"], "corrected"
+                    if _c["pmid"] and _c["pmid"] != pmid:
+                        pmid, origin = _c["pmid"], "corrected"
                 if doi:        rstat = "doi"
                 elif pmid:     rstat = "pmid"
                 elif ref_full: rstat = "reference_only"

@@ -264,9 +264,27 @@ def existing_keys(root, analyte_folder, exclude_file=None):
     return out
 
 
+_CORRECTIONS = {}
+
+
+def identifier_corrections(root):
+    """{printed DOI (lower case): its row of meta/identifier_corrections.csv}."""
+    path = os.path.join(root, "meta", "identifier_corrections.csv")
+    if path not in _CORRECTIONS:
+        out = {}
+        if os.path.exists(path):
+            for r in csv.DictReader(open(path, encoding="utf-8", newline="")):
+                out[r["printed_doi"].strip().lower()] = r
+        _CORRECTIONS[path] = out
+    return _CORRECTIONS[path]
+
+
 def source_key(row):
     """What identifies the source of a row: its DOI, else its full reference."""
-    return (row_doi(row) or "").lower() or TR.plain(row.get("Full reference (from PDF)"))[:160]
+    ref = row.get("Full reference (from PDF)") or ""
+    if _empty(ref):                                  # "not reported ..." is not a source two rows can share
+        ref = ""
+    return (row_doi(row) or "").lower() or TR.plain(ref)[:160]
 
 
 def row_pmid(row):
@@ -309,8 +327,10 @@ def check_retractions(dois, cache_path=None, timeout=10):
     if cache_path and os.path.exists(cache_path):
         try:
             cache = json.load(open(cache_path, encoding="utf-8"))
-        except ValueError:
+        except (ValueError, OSError):
             cache = {}
+    if not isinstance(cache, dict):
+        cache = {}
     out, now = {}, time.time()
     for doi in sorted(set(dois)):
         c = cache.get(doi)
@@ -323,14 +343,42 @@ def check_retractions(dois, cache_path=None, timeout=10):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 msg = json.load(r).get("message", {})
             notices = msg.get("updated-by") if isinstance(msg.get("updated-by"), list) else []
-            out[doi] = any(isinstance(u, dict) and str(u.get("type", "")).lower() == "retraction" for u in notices)
+            out[doi] = any(isinstance(u, dict) and str(u.get("type", "")).lower() in ("retraction", "withdrawal", "removal") for u in notices)
             cache[doi] = {"retracted": out[doi], "at": now}
         except Exception:
             out[doi] = None                      # Crossref does not know the DOI, or could not be reached
     if cache_path:
-        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-        json.dump(cache, open(cache_path, "w", encoding="utf-8"))
+        try:
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+            json.dump(cache, open(cache_path, "w", encoding="utf-8"))
+        except OSError:
+            pass                                 # a cache that cannot be written is no reason to fail
     return out
+
+
+def find_analyte(analytes, name):
+    """The registry folder an analyte name means, or None. Tried in this order: the folder name
+    itself; a name of the analyte (component, a synonym, the folder's words) with any bracketed
+    qualifier left out ("oxygen saturation (blood)" is "Oxygen saturation"); the id prefix or the
+    first word of the folder ("troponin"); and, when only one analyte fits, a name whose words
+    all occur in the analyte's own names ("cardiac troponin", "prothrombin time")."""
+    if name in analytes:
+        return name
+    core = lambda t: TR.plain(re.sub(r"\([^)]*\)", " ", t or ""))
+    want = core(name) or TR.plain(name)
+    if not want:
+        return None
+    for folder, d in analytes.items():
+        names = [d.get("component"), folder.replace("_", " ")] + (d.get("synonyms") or "").split(";")
+        if any(core(n) == want or TR.plain(n) == want for n in names if n):
+            return folder
+    for folder, d in analytes.items():
+        if want in (TR.plain(d.get("prefix")), folder.split("_")[0]):
+            return folder
+    words = set(want.split())
+    hits = [folder for folder, d in analytes.items()
+            if words <= set(TR.plain(" ".join([d.get("component") or "", folder.replace("_", " "), d.get("synonyms") or ""])).split())]
+    return hits[0] if len(hits) == 1 else None
 
 
 def _enriched(root):
@@ -391,6 +439,7 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
     aps = None if analyte.get("aps_absolute") not in (None, "") else analyte.get("aps_percent")
     seen_here = {}
     out = []
+    corrections = identifier_corrections(root)
     results_elsewhere, pmid_dois = existing_results(root, analyte["folder"], exclude_file)
     for r in rows:                                   # this table's own identifiers count too
         pm, d = row_pmid(r), row_doi(r)
@@ -409,6 +458,9 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
         blob = " ".join([doif, cit, full])
         doi = row_doi(r)
         pmid = (PMID_RE.search(blob) or [None, None])[1] if PMID_RE.search(blob) else None
+        fix = corrections.get((doi or "").lower())       # an identifier the public record corrects is judged as corrected
+        if fix:
+            doi, pmid = fix["doi"] or doi, fix["pmid"] or pmid
         ref_full = full if full and not full.lower().startswith("not reported") else None
         has_citation = bool(cit) and not cit.lower().startswith("not reported")
         cit_ident = bool(re.search(r"\b(18|19|20)\d{2}\b", cit)) and bool(
@@ -456,7 +508,11 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
         if pct is None:
             pct = number(r.get("Percentage change (as reported)"))
         v = verdict(r.get("Clinical significance vs user APS"))
-        if pct is not None and v and aps is not None and abs(abs(pct) - aps) > 1e-9 and (abs(pct) > aps) != (v == "exceeds") \
+        # the sentence may speak of the calculated or of the reported change: it contradicts the
+        # row only when it agrees with neither (two numbers that disagree are criterion 15)
+        _both = [x for x in (TR.percent(r.get("Percentage change (calculated)")), TR.percent(r.get("Percentage change (as reported)"))) if x is not None]
+        _agrees = any(abs(abs(x) - aps) <= 1e-9 or (abs(x) > aps) == (v == "exceeds") for x in _both) if (aps is not None and v) else True
+        if pct is not None and v and aps is not None and not _agrees \
                 and not TR.verdict_not_about_aps(r.get("Clinical significance vs user APS")):
             reject.append(entry("verdict_inconsistent",
                                 f"The row says \"{v} APS\" but the change is {pct:g} % against an APS of {aps:g} %, which is "

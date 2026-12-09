@@ -115,13 +115,21 @@ Put its final summary into the extraction summary.
 def find_skill(name):
     """The folder of the account's (or the user's own) skill of this name on this Mac, newest first."""
     home = os.path.expanduser("~")
-    found = [p for pat in (os.path.join(home, ".claude", "skills", name),
-                           os.path.join(home, ".claude", "skills", "synced", "*", name),
-                           os.path.join(home, ".claude", "plugins", "synced", "*", name, "skills", name),
-                           os.path.join(home, "Library", "Application Support", "Claude", "local-agent-mode-sessions", "*", "*", "rpm", "*", "skills", name))
-             for p in glob.glob(pat) if os.path.isfile(os.path.join(p, "SKILL.md"))]
-    found.sort(key=lambda p: os.path.getmtime(os.path.join(p, "SKILL.md")), reverse=True)
-    return found[0] if found else None
+    # in this order: the copies Claude Code keeps in step with the account, then copies that
+    # desktop sessions unpacked; within one kind the newest
+    for pat in (os.path.join(home, ".claude", "skills", "synced", "*", name),
+                os.path.join(home, ".claude", "plugins", "synced", "*", name, "skills", name),
+                os.path.join(home, "Library", "Application Support", "Claude", "local-agent-mode-sessions", "*", "*", "rpm", "*", "skills", name)):
+        found = [p for p in glob.glob(pat) if os.path.isfile(os.path.join(p, "SKILL.md"))]
+        if found:
+            return max(found, key=lambda p: os.path.getmtime(os.path.join(p, "SKILL.md")))
+    return None
+
+
+def personal_copy(name):
+    """A skill of the same name in the user's own ~/.claude/skills: Claude Code would load that
+    one under the plain name, not the manager's copy."""
+    return os.path.isfile(os.path.join(os.path.expanduser("~"), ".claude", "skills", name, "SKILL.md"))
 
 
 def patched(name, text):
@@ -140,12 +148,12 @@ def prepare(dest):
     done = []
     base = os.path.join(dest, ".claude", "skills")
     for name in (PIPELINE, SCREENING, EXTRACTION):
-        src = find_skill(name)
-        if not src:
-            continue
         out = os.path.join(base, name)
-        if os.path.isdir(out):
-            shutil.rmtree(out)
+        if os.path.isdir(out) and not os.path.islink(out):
+            shutil.rmtree(out)                       # never leave the copy of an earlier start behind
+        src = find_skill(name)
+        if not src or os.path.realpath(src) == os.path.realpath(out):
+            continue
         shutil.copytree(src, out, ignore=shutil.ignore_patterns(".DS_Store", "__pycache__"))
         path = os.path.join(out, "SKILL.md")
         text = open(path, encoding="utf-8").read()
@@ -157,11 +165,15 @@ def prepare(dest):
 if __name__ == "__main__":
     import sys
     target = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Desktop/EFLM skills with inclusion rules")
+    if os.path.exists(os.path.join(target, ".claude")):
+        sys.exit(f"{target} already holds a .claude folder; choose an empty folder, nothing was written")
     names = prepare(target)
     for name in names:                       # for uploading by hand: plain folders, not the hidden layout Claude Code loads
         final = os.path.join(target, name)
         if os.path.isdir(final):
             shutil.rmtree(final)
         shutil.move(os.path.join(target, ".claude", "skills", name), final)
-    shutil.rmtree(os.path.join(target, ".claude"), ignore_errors=True)
+    for d in (os.path.join(target, ".claude", "skills"), os.path.join(target, ".claude")):
+        if os.path.isdir(d) and not os.listdir(d):
+            os.rmdir(d)                      # only the two folders made above, and only when empty
     print("prepared in", target, ":", ", ".join(names) or "no skill found on this Mac")

@@ -31,6 +31,12 @@ jobs:
       - name: Build the derived data layer and validate it
         run: python3 scripts/build_all.py
 
+      # Row ids are permanent and recorded in meta/row_ids.csv. If the build has to change that
+      # file, a table was committed without its ids: the site would show ids the repository
+      # does not record.
+      - name: The committed ledger of row ids matches the tables
+        run: git diff --exit-code -- meta/row_ids.csv
+
       - name: Audit evidence and references
         run: python3 scripts/audit_evidence.py .
 

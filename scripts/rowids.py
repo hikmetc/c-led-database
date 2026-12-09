@@ -19,11 +19,11 @@ evidence tables. Never edit it by hand.
 
 How a table's rows get their ids
   1. A row whose 29 cells are exactly those of an active id keeps that id, wherever it stands.
-  2. Rows left over are corrections only if they stand exactly where rows of the ledger are
-     missing (between the same neighbours). When as many rows stand there as are missing, and
-     they still agree in most cells, they keep those ids in order. When rows were also added or
-     removed at that place, a row keeps an id only if it is nearly the same row (24 of 29 cells)
-     and no other row is as close.
+  2. A row left over keeps the id of a missing ledger row only if it stands at the same place
+     (between the same neighbours), is nearly the same row (24 of 29 cells), and no other row or
+     id there is as close. This recognises a correction typed into the file by hand. The manager
+     does not depend on it: it writes its corrections and deletions into the ledger itself
+     (correct, retire), so an id is never passed on by resemblance.
   3. Every other row is new and gets the next number of its table that was never used.
   4. Ids whose row is gone are retired. A retired id is never given again.
 
@@ -37,8 +37,7 @@ Command line (maintenance; the build does not need it)
 import csv, hashlib, os, re, subprocess, sys
 
 FIELDS = ["row_id", "status", "sha", "cols", "added", "retired"]
-MIN_SAME_CELLS = 15              # of 29: below this a row is not a correction of another
-NEARLY_SAME = 24                 # of 29: needed when rows were also added or removed at the same place
+NEARLY_SAME = 24                 # of 29 cells: below this a row is not a hand-made correction of another
 
 
 def _sha(cells):
@@ -103,7 +102,11 @@ def assign(ledger, prefix, stem, rows, today, write=True):
     used = {id(e) for e in got if e is not None}
     lost = [e for e in active if id(e) not in used]
 
-    # 2. corrections: leftover rows standing exactly where ledger rows are missing
+    # 2. corrections made by hand in the file: a leftover row keeps the id of a missing ledger row
+    #    only when it stands at the same place (between the same neighbours), is nearly the same
+    #    row, and nothing else there is as close - neither another row to that id nor another id
+    #    to that row. Anything less certain is a new row. (The manager does not rely on this: it
+    #    records its own corrections and deletions in the ledger, see correct() and retire().)
     if lost and any(g is None for g in got):
         def gaps(sequence, is_anchor, name):
             out, prev, run = {}, None, []
@@ -124,20 +127,11 @@ def assign(ledger, prefix, stem, rows, today, write=True):
             if not olds:
                 continue
             sim = {(i, n): _same_cells(_cols(rows[i]), e.get("cols") or "") for i in idxs for n, e in enumerate(olds)}
-            if len(olds) == len(idxs):
-                # as many rows as are missing: the same rows, corrected, in the same order
-                pairs = [(i, n) for n, i in enumerate(idxs)] if all(sim[(i, n)] >= MIN_SAME_CELLS for n, i in enumerate(idxs)) else []
-            else:
-                # a correction next to a deletion or an addition: a row keeps an id only when it is
-                # nearly the same row and no other candidate is as close
-                pairs = []
-                for (i, n), v in sorted(sim.items(), key=lambda kv: -kv[1]):
-                    if v < NEARLY_SAME or any(i == a or n == b for a, b in pairs):
-                        continue
-                    rivals = [w for (a, b), w in sim.items() if (a == i) != (b == n) and w >= v]
-                    if not rivals:
-                        pairs.append((i, n))
-            for i, n in pairs:
+            for (i, n), v in sim.items():
+                if v < NEARLY_SAME:
+                    continue
+                if any(w >= v for (a, b), w in sim.items() if (a == i) != (b == n)):
+                    continue                             # a rival is as close: not certain enough
                 e = olds[n]
                 got[i] = e
                 used.add(id(e))
@@ -167,6 +161,27 @@ def assign(ledger, prefix, stem, rows, today, write=True):
     return [e["row_id"] for e in got]
 
 
+def retire(ledger, row_ids, today):
+    """Retire these ids now (their rows are being deleted). A retired id is never offered again,
+    so a row added in the same step cannot inherit it, however much it resembles the old row."""
+    wanted = set(row_ids)
+    for entries in ledger.values():
+        for e in entries:
+            if e["row_id"] in wanted and e["status"] == "active":
+                e.update(status="retired", cols="", retired=today)
+
+
+def correct(ledger, row_id, cells):
+    """Record that the row with this id now has these cells (a correction of the row). Returns
+    False when the id is not an active one."""
+    for entries in ledger.values():
+        for e in entries:
+            if e["row_id"] == row_id and e["status"] == "active":
+                e["sha"], e["cols"] = _sha(cells), _cols(cells)
+                return True
+    return False
+
+
 def retire_missing_tables(ledger, present_keys, today):
     """Ids of tables that no longer exist are retired too."""
     for key, entries in ledger.items():
@@ -181,7 +196,12 @@ def read_table(text):
     import io
     rd = csv.DictReader(io.StringIO(text, newline=""))
     hdr = rd.fieldnames or []
-    return hdr, [tuple((r.get(c) or "") for c in hdr) for r in rd if any((v or "").strip() for v in r.values())]
+    return hdr, [tuple((r.get(c) or "") for c in hdr) for r in rd if has_content(r)]
+
+
+def has_content(row):
+    """A line of a table is a row when any cell holds something (cells beyond the header count too)."""
+    return any((" ".join(v) if isinstance(v, list) else (v or "")).strip() for v in row.values())
 
 
 # ------------------------------------------------------------------------------ command line

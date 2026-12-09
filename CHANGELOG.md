@@ -3,6 +3,24 @@
 ## Unreleased
 
 ### Changed
+- Identifiers corrected from the public record, without changing the tables: the four DOIs
+  that did not resolve (118 rows) now carry the registered DOI in the derived data, nine DOIs
+  whose rows carried another article's PubMed ID (taken from a source file name) carry their own,
+  and two sources whose PDF prints no DOI have theirs. Each correction is recorded with the
+  article, the method and the check in `meta/identifier_corrections.csv` (or, for the two
+  recovered DOIs, `meta/references_enriched.csv`); `reference_origin` is `corrected` for them.
+- Row ids: the manager records its own deletions and corrections in the ledger, so an id is
+  never passed on by resemblance; a hand-made correction keeps an id only when no other row is
+  as close. The build refuses to run without the ledger, the validator refuses a ledger from
+  which ids of the last commit have vanished, and CI fails when a table was committed without
+  its ids.
+- Sessions: the file-editing tools are allowed for the session's own folder only (a bare
+  "Write" allowed any path); the archive tool's folder and the Full-Text Fetcher's settings are
+  closed to the session; keys and the search servers' settings cannot be read.
+- Screening: criterion 17 is a contradiction only when the verdict agrees with neither the
+  calculated nor the reported change. The pre-check judges verdicts against the APS of the run,
+  recognises analytes by their common names, and says that rows already in the database are
+  information for a repeated run.
 - Manager: unattended sessions are confined by Claude Code's own sandbox. Their shell commands
   can write only into the session's folders and have no network access; in a Research session
   the archive tool alone runs outside it. `"sandbox": false` in the manager's config switches it

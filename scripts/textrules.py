@@ -58,11 +58,18 @@ def aps_verdict(t):
     if lead:
         # the opening is the author's call, but it is a verdict against the APS only when the
         # sentence does not say that no change could be computed, or that it is the study's own call
+        # ... unless it goes on to state the APS verdict in so many words ("therefore exceeds user APS")
+        if re.search(r"(?:exceed\w*|within)\s+(?:the\s+)?user\s+aps", t, re.I):
+            return "within" if lead.group(1) else "exceeds"
         if re.search(r"cannot be applied|no quantitative|not (?:comput|calculable|quantifiable|derivable)", t, re.I):
             return "not_computable"
         if re.search(r"\bper (?:the )?study\b|\bstudy'?s own\b|\bby (?:the )?study\b|\(qualitative\)", t, re.I):
             return "other"
         return "within" if lead.group(1) else "exceeds"
+    if re.match(r"\s*(?:not\s+)?significant\s+effect\s+cannot", t, re.I):
+        return "other"                               # "Significant effect cannot be confirmed or excluded"
+    if re.match(r"\s*(?:not determinable|undetermined|indeterminate|cannot be judged|cannot apply|no call)", t, re.I):
+        return "not_computable" if not re.match(r"\s*no call", t, re.I) else "other"
     if re.match(r"\s*(?:not comput|cannot be calc|not calculable|no quantitative)", t, re.I):
         return "not_computable"
     plain = _NEGATED.sub(" ", t)
@@ -86,7 +93,7 @@ def aps_verdict(t):
 # nothing is converted. A unit that is not listed stays unrecognised (None), and such a row
 # cannot be judged against an absolute APS. The names are parquet_export.ABS_UNIT_NAMES.
 ABS_UNITS = [
-    (r"ph(?:\s*units?)?", "pH"),
+    (r"ph(?:\s*units?)?+", "pH"),
     # a percentage that is itself the quantity (COHb, saturation), never "% of baseline" or "%/h"
     (r"(?:co-?hb\s*)?%\s*(?:-?\s*points?|co-?hb|hbco|of\s+t(?:otal\s+)?hb)?(?:\s*points?)?(?=\s*(?:$|[(\[;,.]|decrease|increase|lower|higher|fall|rise|co\b|saturation))|(?:co-?hb\s*)?%\s*(?:co-?hb|hbco)\b|percentage\s*points?(?!\s+of\b)", "%"),
     (r"(?:mm\s*hg|torr)", "mmHg"),
@@ -95,7 +102,7 @@ ABS_UNITS = [
     (r"nmol\s*/\s*l(?:iter|itre)?|pmol(?:e)?\s*/\s*ml", "nmol/L"),
     (r"(?:ng\s*/\s*ml|ng\s*ml\s*-1|(?:ug|µg|μg|mcg|microgram)\s*/\s*l(?:iter|itre)?)", "ng/mL"),
     (r"(?:ng\s*/\s*l(?:iter|itre)?|pg\s*/\s*ml)", "ng/L"),
-    (r"inr(?:\s*units?)?", "INR"),
+    (r"inr(?:\s*units?)?+", "INR"),
     (r"(?:seconds|second|secs|sec|s)", "s"),
 ]
 _ABS = re.compile(r"\s*([-+]?)\s*(\d+(?:[.,]\d+)?)(.*)", re.S)
@@ -125,7 +132,7 @@ def absolute_change(v, unitless=None):
     sign, digits, rest = m.groups()
     if "," in digits and len(digits.split(",")[1]) == 3:        # 1,234: thousands or decimal, cannot be told
         return None, None
-    if re.match(r"\s*(?:[eE][-+]?\d|[.,]\d|\s*(?:to|-|/)\s*[-+]?\d)", rest):   # exponent, 1,234.5, a range, several values
+    if re.match(r"\s*(?:[eE][-+]?\d|[.,]\d|\s*(?:to|-|/)\s*[-+]?\d|,\s*[-+]?\d|\s+\d)", rest):   # exponent, 1,234.5, a range, a list, "1 234"
         return None, None
     try:
         n = float(sign + digits.replace(",", "."))
@@ -147,13 +154,16 @@ def absolute_change(v, unitless=None):
         if unit:
             break
     # judged on what stands outside brackets, up to the next clause
+    if re.match(r"\s*/", tail) or (unit is None and (re.match(r"[a-z\u00b5\u03bc%][a-z\u00b5\u03bc% ]{0,20}/\s*\d", text)
+                                                       or re.match(r"[a-z\u00b5\u03bc%]+\s*/\s*[a-z\u00b5\u03bc]+\s*/", text))):
+        return None, None                            # a rate: "0.01 pH units/10 min", "0.9 mEq/4 h"
     outside = re.sub(r"[(\[][^)\]]*[)\]]", " ", tail)
     clause, _, more = outside.partition(";")
     head = clause[:40] if len(clause) <= 40 else re.sub(r"\w+$", "", clause[:40])
     # a rate ("per degree"), a range, or a second value after a slash ("/ -0.02"); "after 30/60 min" is neither
     if re.search(r"\bper\b|/\s*[-+]\s*\d|\s/\s+\d", head) or re.match(r"\s*(?:/|(?:to|-)\s*[-+]?\d)", head):
         return None, None
-    if re.match(r"\s*[-+]\s*\d", more):                                          # "...; +0.4 mmol/L at the upper limit"
+    if re.match(r"\s*[-+]?\s*\d", more):                                         # "...; 0.4 mmol/L at the upper limit": a second value
         return None, None
     if not sign and _DOWN.match(head.strip()) and not _UP.search(head):
         n = -n

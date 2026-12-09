@@ -12,8 +12,8 @@ Usage
   options:
     --system TEXT     the specimen the analyte is defined for, for an analyte that is not in the
                       database yet (criterion 22 needs it)
-    --aps NUMBER      the APS in percent, for an analyte that is not in the database yet
-                      (criterion 17 needs it)
+    --aps NUMBER      the APS in percent that the table was extracted against. Criterion 17
+                      (verdict against the number) uses it; without it the database's APS is used
     --online          also ask doi.org whether each DOI exists and Crossref whether the article
                       was retracted (only the DOIs are sent)
     --json            print the result as JSON instead of text
@@ -32,26 +32,12 @@ import textrules as TR  # noqa: E402
 csv.field_size_limit(10 ** 7)
 
 
-def find_analyte(name):
-    """The registry folder for a folder name, a component name or a synonym; None when unknown.
-    A qualifier in brackets is ignored: "oxygen saturation (blood)" is "Oxygen saturation"."""
-    core = lambda t: TR.plain(re.sub(r"\([^)]*\)", " ", t or ""))
-    want = core(name)
-    if name in R.ANALYTES:
-        return name
-    for folder, d in R.ANALYTES.items():
-        names = [d.get("component"), folder.replace("_", " ")] + (d.get("synonyms") or "").split(";")
-        if want and any(core(n) == want for n in names if n):
-            return folder
-    return None
-
-
 def main():
     ap = argparse.ArgumentParser(description="Pre-check an extraction table against the inclusion criteria. Changes nothing.")
     ap.add_argument("table")
     ap.add_argument("--analyte", required=True)
     ap.add_argument("--system", default="")
-    ap.add_argument("--aps", type=float, default=None)
+    ap.add_argument("--aps", type=float, default=None, help="the APS the table was extracted against, in percent")
     ap.add_argument("--online", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -62,10 +48,16 @@ def main():
     except (OSError, UnicodeDecodeError, csv.Error) as e:
         print(f"The table could not be read: {e}")
         return 2
-    folder = find_analyte(args.analyte)
+    folder = S.find_analyte(R.ANALYTES, args.analyte)
+    notes = []
     if folder:
         info = dict(R.ANALYTES[folder], folder=folder)
         known = f"{info['component']} ({folder}), defined in: {info['system']}; APS {info['aps_percent']} %"
+        if args.aps and abs(args.aps - float(info["aps_percent"])) > 1e-9:
+            # the table was written against the APS of its run: judge its verdict sentences against that one
+            notes.append(f"The verdicts of this table are checked against the APS of its run ({args.aps:g} %), not the database's "
+                         f"({info['aps_percent']} %). On import the database recomputes every verdict from the numbers with its own APS.")
+            info["aps_percent"] = args.aps
     else:
         slug = re.sub(r"[^a-z0-9]+", "_", args.analyte.lower()).strip("_") or "analyte"
         info = {"folder": slug, "component": args.analyte, "prefix": "", "synonyms": "", "system": args.system, "aps_percent": args.aps}
@@ -78,6 +70,9 @@ def main():
         cache = os.path.join(ROOT, "build")
         doi_status = S.check_dois(dois, os.path.join(cache, "doi_cache.json") if os.path.isdir(cache) else None)
         retracted = S.check_retractions(dois, os.path.join(cache, "retraction_cache.json") if os.path.isdir(cache) else None)
+        unknown = sum(1 for v in list(doi_status.values()) + list(retracted.values()) if v is None)
+        if unknown:
+            notes.append(f"{unknown} online answers could not be obtained (no connection, or the DOI is unknown to the service); those rows are not judged on criteria 9 and 16.")
     exclude = os.path.basename(args.table) if folder and os.path.exists(os.path.join(ROOT, folder, "database", os.path.basename(args.table))) else None
     result = S.screen(rows, info, ROOT, exclude_file=exclude, doi_status=doi_status, retracted=retracted)
     sm = S.summary(result)
@@ -92,7 +87,13 @@ def main():
     print(f"Pre-check against the inclusion criteria of the database (nothing is changed)\nTable: {args.table}\nAnalyte: {known}")
     if missing:
         print("\nColumns the criteria read are missing from this table, so some rules could not be applied:\n  " + "; ".join(missing))
+    for line in notes:
+        print(line)
     print(f"\n{sm['rows']} rows: {sm['rejected']} would be rejected on import, {sm['to_check']} more would be pointed out for a decision.")
+    if any(e["code"] in ("duplicate", "same_result_elsewhere") and "database" in e["detail"] or e["code"] == "same_result_elsewhere"
+           for r in result for e in r["reject"] + r["check"]):
+        print("Rows listed as already in the database (criteria 8 and 12) are expected when this run repeats an interferent that was "
+              "imported before: they are information, not something to correct or remove in this table.")
     if not args.online:
         print("DOIs were not checked online and retractions were not asked (criteria 9 and 16); add --online for that.")
     for label, key in (("WOULD BE REJECTED", "reject"), ("POINTED OUT (a person decides)", "check")):
