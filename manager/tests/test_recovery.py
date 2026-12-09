@@ -74,7 +74,15 @@ def finish():
         time.sleep(0.5)
 
 
-journal = os.path.join(CONFIG, "journal.json")
+import glob
+
+
+class _Journal:                      # the journal is named after the repository; there is one in this test's config
+    def __fspath__(self):
+        return (glob.glob(os.path.join(CONFIG, "journal-*.json")) or [os.path.join(CONFIG, "journal-none.json")])[0]
+
+
+journal = _Journal()
 head0 = git("rev-parse", "HEAD").strip()
 assert not dirty(), "the test needs a clean clone"
 
@@ -178,14 +186,17 @@ con.close()
 ok(job["status"] == "done" and "aps_absolute=0.03, aps_absolute_unit=\"pH\"" in reg and rec["aps_kind"] == "absolute" and rec["aps_absolute"] == 0.03 and rec["aps_absolute_unit"] == "pH",
    "the registry and the analyte record carry the absolute default")
 ok((judged, exceed) == tuple(want) and judged > 0 and exceed > 0, f"every pH row is judged by its absolute change in pH ({exceed} of {judged} exceed), the others not at all")
-shown = next(a for a in call("/api/database")[1] if a["folder"] == "ph_blood") if call("/api/database")[0] == 200 else None
-ok(shown is None or (shown["aps_text"] == "0.03 pH" and shown["aps_kind"] == "absolute"), "the manager shows the absolute default")
+code, listing = call("/api/database")
+shown = next((a for a in listing if a["folder"] == "ph_blood"), None) if code == 200 else None
+ok(shown is not None and shown["aps_text"] == "0.03 pH" and shown["aps_kind"] == "absolute", "the manager shows the absolute default")
+ok("default APS -> 0.03 pH" in git("log", "-1", "--format=%s"), "the commit says what the default APS became")
 code, plan = call("/api/plan", {"op": "edit_analyte", "analyte": "ph_blood", "aps_kind": "percent"})
 ok(code == 200 and any("0.03 pH" in l and "1.5 %" in l for l in plan["lines"]), "going back to a percentage is planned with both values named")
 call("/api/apply", {"token": plan["token"]})
 job = finish()
 reg = open(os.path.join(REPO, "scripts", "registry.py"), encoding="utf-8").read()
 rec = next(a for a in json.load(open(os.path.join(REPO, "meta", "analytes.json"), encoding="utf-8")) if a["analyte_folder"] == "ph_blood")
-ok(job["status"] == "done" and "aps_absolute" not in reg and rec["aps_kind"] == "percent" and not dirty(), "back at a percentage, the registry holds no absolute value")
+ok(job["status"] == "done" and "aps_absolute" not in reg and rec["aps_kind"] == "percent" and not dirty() and "default APS -> 1.5 %" in git("log", "-1", "--format=%s"),
+   "back at a percentage, the registry holds no absolute value and the commit says so")
 stop()
 print(f"recovery checks: all {n} passed")

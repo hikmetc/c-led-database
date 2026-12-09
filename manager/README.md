@@ -45,7 +45,7 @@ Importing uses `scripts/import_archive.py`, so the same rules apply as on the co
 - **You quit the app while an operation runs:** the back end finishes the operation (or its
   rollback) first and then ends by itself. The window closes at once; the work is not cut off.
 - **The back end is killed, or the Mac loses power:** a journal
-  (`~/Library/Application Support/EFLM-LED-Manager/journal.json`) records which operation was
+  (`~/Library/Application Support/EFLM-LED-Manager/journal-<repository>.json`) records which operation was
   running. At the next start the Overview names it and the files it left, and offers
   "Restore…", which puts them back to the last commit after you confirm. Until then nothing else
   can be changed.

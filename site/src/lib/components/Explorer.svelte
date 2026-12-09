@@ -69,6 +69,7 @@
 	// The APS is a percentage or an absolute value in a unit, as the reader chooses. The units
 	// offered are those in which the rows of this analyte report an absolute change.
 	let allUnits = $state<{ unit: string; n: number }[]>([]);
+	let unitsReady = $state(false);
 	// The analyte's default may itself be a percentage or an absolute value; the URL holds only
 	// what differs from it.
 	const fallback = $derived(defaultSpec(analyte));
@@ -79,6 +80,9 @@
 	);
 	const spec = $derived<ApsSpec>({ kind, value: aps, unit });
 	const isCustom = $derived(!sameSpec(spec, fallback));
+	$effect(() => {
+		if (hydrated && kind === 'absolute' && view.apsUnit === null && unit && !(fallback.kind === 'absolute' && unit === fallback.unit)) view.apsUnit = unit;
+	});
 	function setAps(v: { kind: 'percent' | 'absolute'; value: number | null; unit: string | null }) {
 		const def = fallback;
 		view.apsKind = v.kind === def.kind ? null : v.kind;
@@ -142,7 +146,7 @@
 		const manifest = site.data.manifest;
 		if (!hydrated || !manifest) return;
 		void attempt;
-		analyteRows(manifest, analyte.analyte_id, emptyFilters(), fixed).then((r) => (allUnits = unitCounts(r))).catch(() => {});
+		analyteRows(manifest, analyte.analyte_id, emptyFilters(), fixed).then((r) => { allUnits = unitCounts(r); unitsReady = true; }).catch(() => { unitsReady = true; });
 	});
 
 	function labelOf(key: FilterKey, value: string): string {
@@ -192,10 +196,10 @@
 	const stripGroups = $derived.by(() => {
 		const a = Number.isFinite(chartAps) ? chartAps : aps;
 		return groups
-			.map((g) => ({ g, s: summarizeValues(g.rows.map((r) => r.value), a) }))
-			.filter((x) => x.s.plottable > 0)
+			.map((g) => ({ g, s: summarizeValues(g.rows.map((r) => r.value), a), n: g.rows.filter((r) => r.value !== null).length }))
+			.filter((x) => x.n > 0)
 			.sort((x, y) => (y.s.share ?? 0) - (x.s.share ?? 0) || y.s.plottable - x.s.plottable || x.g.label.localeCompare(y.g.label))
-			.map(({ g, s }) => ({ key: g.key, label: `${g.label}  ·  ${s.exceeds}/${s.plottable}`, aps: a }));
+			.map(({ g, s, n }) => ({ key: g.key, label: Number.isFinite(a) ? `${g.label}  ·  ${s.exceeds}/${s.plottable}` : `${g.label}  ·  ${n}`, aps: a }));
 	});
 	const cut = (s: string | null, n = 70) => (f.isNotReported(s) ? f.NOT_REPORTED : s!.length > n ? s!.slice(0, n - 1) + '…' : s!);
 	const stripPoints: StripPoint[] = $derived(
@@ -277,7 +281,7 @@
 
 <div class="toolbar">
 	<div class="wrap bar">
-		<ApsControl {spec} {fallback} max={apsCeiling || 20} units={allUnits} onchange={setAps} />
+		<ApsControl {spec} {fallback} max={apsCeiling || 20} units={allUnits} unitsReady={unitsReady} onchange={setAps} />
 		<details class="filters" open bind:this={filtersEl}>
 			<summary class="btn">Filters{#if activeFilterCount(view.filters)}<span class="n">{activeFilterCount(view.filters)}</span>{/if}</summary>
 			<div class="menus">
@@ -372,8 +376,8 @@
 				<div class="eactions">
 					<div class="seg" role="group" aria-label="Rows to list">
 						<button class="btn" type="button" aria-pressed={numeric === 'all'} onclick={() => (numeric = 'all')}>All</button>
-						<button class="btn" type="button" aria-pressed={numeric === 'with'} onclick={() => (numeric = 'with')}>Numeric</button>
-						<button class="btn" type="button" aria-pressed={numeric === 'without'} onclick={() => (numeric = 'without')} data-testid="only-not-plottable">Not plottable</button>
+						<button class="btn" type="button" aria-pressed={numeric === 'with'} onclick={() => (numeric = 'with')}>{kind === 'absolute' ? `In ${unit ?? 'the unit'}` : 'Numeric'}</button>
+						<button class="btn" type="button" aria-pressed={numeric === 'without'} onclick={() => (numeric = 'without')} data-testid="only-not-plottable">{kind === 'absolute' ? 'Not judged' : 'Not plottable'}</button>
 					</div>
 					<button class="btn" type="button" onclick={download} disabled={downloading} data-testid="download-csv">{downloading ? 'Preparing…' : 'Download CSV'}</button>
 				</div>

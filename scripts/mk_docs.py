@@ -215,7 +215,7 @@ def gen(root, distributed):
      "`detail/<analyte_id>.parquet` joined on `row_id`. `manifest.json` lists every file, so the "
      "site never hard-codes analyte ids.",
      "- **Facets.** Filter on `analyte_id`, `interferent_id`, `concept`, `direction`, "
-     "`aps_verdict`, and the four appraisal fields. Never filter on the verbatim `Analyte` or "
+     "and the four appraisal fields. Never filter on the verbatim `Analyte` or "
      "`Interferent` text: the same cause is worded many different ways across papers, which is "
      "exactly what `interferent_synonyms.csv` resolves.",
      "- **Cross-analyte view.** `concept` is shared across analytes, so \"show every analyte "
@@ -226,7 +226,8 @@ def gen(root, distributed):
      "- **Custom APS.** Each row carries `pct_change` (percent, signed) and the analyte's "
      "`aps_percent`, plus `exceeds_aps` precomputed for the selected APS. To honour a user-supplied "
      "APS, recompute `abs(pct_change) > user_aps` client-side. A row whose `pct_change` is null cannot be judged against any "
-     "APS; do not substitute the `aps_verdict` string, which is the wording of the extraction and not a calculation.",
+     "APS; do not substitute the `aps_verdict` string, which is the wording of the extraction and not a calculation. "
+     "For an absolute APS, compare `abs(abs_change)` with it for rows whose `abs_unit` is the unit of that APS; units are never converted.",
      f"- **Charts.** Only {plott:,} of {rows:,} rows ({plott*100//rows}%) carry a numeric effect "
      "size, because many sources report an effect only in words or only in absolute units. Use the "
      "`plottable` flag to decide whether to draw: render a chart from the plottable subset and show "

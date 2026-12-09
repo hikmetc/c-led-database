@@ -313,7 +313,7 @@ Current deploy set: **2.60 MB** in 23 files. GitHub Pages sites may not exceed 1
 | `pct_change_source` | `calculated` or `as_reported` |
 | `plottable` | true when `pct_change` is numeric |
 | `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the prose written during extraction; kept as a record, never used to decide or count what exceeds |
-| `exceeds_aps` | `abs(pct_change) > aps_percent`, or null |
+| `exceeds_aps` | the row against its analyte's default APS: `abs(pct_change) > aps_percent`, or, for an analyte whose default is an absolute value, `abs(abs_change) > aps_absolute` for rows whose `abs_unit` is that unit; null when the row cannot be judged |
 | `abs_change` | signed absolute change: the leading number of *Absolute change (calculated)*, else of *(as reported)*; or null |
 | `abs_unit` | its unit in one spelling per unit (`pH`, `%`, `mmHg`, `kPa`, `mmol/L`, `nmol/L`, `ng/mL`, `ng/L`, `INR`, `s`); identical units are merged, nothing is converted; null when not recognised |
 | `abs_change_source` | `calculated` or `as_reported` |
@@ -523,7 +523,7 @@ Drop the CSV into that analyte's `database/`, add one line to its `TABLE_MAP` en
 - **Engine.** Any Parquet reader. This site uses hyparquet, a small JavaScript reader, and filters and aggregates in memory: DuckDB-WASM is a download of about 8 MB before the first query, which delayed the first chart by a minute or more on a slow connection. DuckDB-WASM remains a good choice for ad-hoc SQL over the same files.
 - **Never hard-code analytes.** Read `parquet/manifest.json` and `analytes.json` at start-up; every analyte, file and row count is listed there.
 - **Which file for which view.** Home and cross-analyte views: `slim_all.parquet`. Analyte page: `slim/<id>.parquet`. Row drawer and permalink `/row/<row_id>`: `detail/<id>.parquet WHERE row_id = ...` - the analyte id is the part of `row_id` before the first dot.
-- **Filter** on `analyte_id`, `interferent_id`, `concept`, `direction`, `aps_verdict` and the four appraisal fields - never on verbatim text.
+- **Filter** on `analyte_id`, `interferent_id`, `concept`, `direction` and the four appraisal fields - never on verbatim text.
 - **Search** the short text columns of `slim_all.parquet` (`interferent_canonical`, `interferent_verbatim`, `platform`, `analyzer`, `sample_type`); search long verbatim text in `detail/` only within the analyte in view.
 - **Custom APS.** Every row carries `pct_change` and the analyte's `aps_percent`, with `exceeds_aps` precomputed for the database APS. For a user-supplied APS, recompute `abs(pct_change) > user_aps` in the browser. Where `pct_change` is null the row cannot be judged against any APS: show it as not computable. `aps_verdict` is the wording of the extraction, not a calculation, and is not used to decide or count what exceeds.
 - **Charts.** Only 6,470 of 11,583 rows (55%) carry a numeric effect size. Draw from the `plottable` subset and present the rest as an evidence list; never read a missing value as zero and never let a missing value break the page. Effect sizes span orders of magnitude, so use a scale that keeps both small and extreme values readable.

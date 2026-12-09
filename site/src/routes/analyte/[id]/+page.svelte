@@ -25,7 +25,7 @@
 <svelte:head>{#if file}<link rel="preload" as="fetch" crossorigin="anonymous" href={dataHref(file)} />{/if}</svelte:head>
 
 {#if analyte}
-	<Seo title={analyteTitle(analyte)} description="Interference evidence for {analyte.component} in {analyte.system}: {f.int(analyte.rows)} source-cited evidence rows across {refs} interference causes, judged against a {f.aps(analyte.aps_percent)} analytical performance specification." />
+	<Seo title={analyteTitle(analyte)} description="Interference evidence for {analyte.component} in {analyte.system}: {f.int(analyte.rows)} source-cited evidence rows across {refs} interference causes, judged against a {f.apsSpec(defaultSpec(analyte))} analytical performance specification." />
 	<header class="wrap head">
 		<p class="eyebrow">Analyte</p>
 		<h1>{analyte.component}</h1>

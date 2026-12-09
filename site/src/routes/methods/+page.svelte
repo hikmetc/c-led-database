@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { defaultSpec } from '$lib/aps';
 	import { base } from '$app/paths';
 	import { getSite } from '$lib/context';
 	import * as f from '$lib/format';
@@ -45,7 +46,7 @@
 	<p>The first eight are decided automatically from the row; the last three need a person. The screening is applied when a table is imported; tables that were in the database before it was introduced have not all been screened again. Animal studies are excluded altogether. Rejected rows are kept, in full, in the repository (<code>meta/rejected_rows.csv</code>).</p>
 
 	<h2>The analytical performance specification</h2>
-	<p>Each analyte carries one default APS: a relative allowable bias, in percent. A row with a numeric percent change exceeds the APS when the absolute value of that change is greater than it. The APS is data, so this site can re-judge every row against an APS you choose, and you choose its kind: a percentage, or an absolute value in a unit (for example 0.03 pH, 1 percentage point of COHb, 0.2 INR, 0.5 kPa). An absolute APS is compared with the absolute change of a row, and only with rows that report that change in the same unit; units are never converted, so a row in another unit, or with no absolute change, is "not computable" under it. Nothing else decides it: a row that reports no numeric change cannot be judged against any APS and is marked "not computable". The wording written during extraction is kept in the data as a record and is never used to decide or count what exceeds.</p>
+	<p>Each analyte carries one default APS. Today every default is a relative allowable bias, in percent; a default may also be an absolute value in a unit, and the table below shows which it is. A row with a numeric percent change exceeds a percentage APS when the absolute value of that change is greater than it. The APS is data, so this site can re-judge every row against an APS you choose, and you choose its kind: a percentage, or an absolute value in a unit (for example 0.03 pH, 1 percentage point of COHb, 0.2 INR, 0.5 kPa). An absolute APS is compared with the absolute change of a row, and only with rows that report that change in the same unit; units are never converted, so a row in another unit, or with no absolute change, is "not computable" under it. Nothing else decides it: a row that reports no numeric change cannot be judged against any APS and is marked "not computable". The wording written during extraction is kept in the data as a record and is never used to decide or count what exceeds.</p>
 	{#if index}
 		<div class="table-scroll">
 			<table class="plain-table">
@@ -55,7 +56,7 @@
 						<tr>
 							<th scope="row"><a href="{base}/analyte/{a.analyte_id}/">{a.component}</a></th>
 							<td>{a.system}</td>
-							<td class="num">{Number.isFinite(a.aps_percent) ? f.aps(a.aps_percent) : 'n/a'}</td>
+							<td class="num">{Number.isFinite(defaultSpec(a).value) ? f.apsSpec(defaultSpec(a)) : 'n/a'}</td>
 							<td>{a.aps_type}{a.aps_note ? `. ${a.aps_note}` : ''}</td>
 						</tr>
 					{/each}
@@ -66,7 +67,7 @@
 	<p>The <em>significant-bias threshold</em> column is something else: it is the criterion the source study itself used, often a statistical test and often not reported. The two are never conflated.</p>
 
 	<h2>Effect size</h2>
-	<p>The primary effect size is the percent change derived from the baseline and final values printed in the source; where that is absent, the percent change printed by the paper itself is used. Concentrations and absolute changes keep their units inside the text, because sources report in incompatible units, and are not plotted.</p>
+	<p>The primary effect size is the percent change derived from the baseline and final values printed in the source; where that is absent, the percent change printed by the paper itself is used. Where a row states an absolute change, its number and unit are also read, so that the rows can be judged against an absolute APS; units are never converted. Concentrations keep their units inside the text, because sources report in incompatible units, and are not plotted.</p>
 	{#if stats}
 		<p>{f.int(plottable)} of {f.int(stats.generated_rows)} rows ({Math.round((plottable / stats.generated_rows) * 100)} %) carry a numeric percent change. Many sources report an effect only in words or only in absolute units. Charts on this site draw only rows with a numeric value and always say how many rows were left out; a missing value is never read as zero.</p>
 	{/if}

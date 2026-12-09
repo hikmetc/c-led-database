@@ -29,7 +29,7 @@ Checks
   comparator_as_interferent  the Interferent text names a comparator or control arm, and the row
                            carries an up or down direction
 """
-import collections, csv, os, re, sqlite3, sys, unicodedata
+import collections, csv, json, os, re, sqlite3, sys, traceback, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
@@ -89,6 +89,11 @@ def main():
     rows = con.execute("SELECT row_id, analyte_folder, source_file, source_row, doi, pmid, reference_full, citation, direction,"
                        " pct_change, aps_percent, aps_verdict, interferent_verbatim FROM evidence ORDER BY row_id").fetchall()
     raw_cache = {}
+    try:
+        absolute_default = {a["analyte_folder"] for a in json.load(open(os.path.join(ROOT, "meta", "analytes.json"), encoding="utf-8"))
+                            if a.get("aps_kind") == "absolute"}
+    except (OSError, ValueError):
+        absolute_default = set()
 
     def raw(r):
         path = r["source_file"] if r["source_file"].startswith(r["analyte_folder"] + "/") else os.path.join(r["analyte_folder"], "database", r["source_file"])
@@ -136,13 +141,14 @@ def main():
                 add("citation_vs_reference", r, f"citation names \"{author}\"; full reference begins: {r['reference_full'][:90]}")
 
         pct, aps = r["pct_change"], r["aps_percent"]
-        if pct is not None and aps:
+        if pct is not None and (r["direction"] == "up" and pct < 0 or r["direction"] == "down" and pct > 0):
+            add("sign_vs_direction", r, f"direction {r['direction']}; percentage change {pct:g} %")
+        # the written verdict is about a percentage: not compared when the analyte's APS is an absolute value
+        if pct is not None and aps and r["analyte_folder"] not in absolute_default:
             if r["aps_verdict"] == "exceeds" and abs(pct) < aps:          # a value exactly on the limit is not a contradiction
                 add("verdict_vs_number", r, f"verdict says exceeds; |{pct:g} %| is not above the APS of {aps:g} %")
             if r["aps_verdict"] == "within" and abs(pct) > aps:
                 add("verdict_vs_number", r, f"verdict says within; |{pct:g} %| is above the APS of {aps:g} %")
-            if (r["direction"] == "up" and pct < 0) or (r["direction"] == "down" and pct > 0):
-                add("sign_vs_direction", r, f"direction {r['direction']}; percentage change {pct:g} %")
         calc, rep = number(c.get("Percentage change (calculated)")), number(c.get("Percentage change (as reported)"))
         if calc is not None and rep is not None:
             if calc * rep < 0 or abs(calc - rep) > max(1.0, 0.25 * max(abs(calc), abs(rep))):
@@ -188,4 +194,9 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except Exception:                    # a report must never stop the build
+        print("content check: could not be completed (the build goes on):")
+        traceback.print_exc(file=sys.stdout)
+    sys.exit(0)

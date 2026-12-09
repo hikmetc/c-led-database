@@ -21,7 +21,7 @@
 		plottable: 'True when pct_change is numeric.',
 		aps_percent: 'The analyte’s analytical performance specification, in percent.',
 		aps_verdict: 'exceeds, within, not_computable, not_reported or other, parsed from the prose written during extraction. A record only: the site never uses it to decide or count what exceeds.',
-		exceeds_aps: 'abs(pct_change) > aps_percent, or null when there is no numeric percent change. The only rule that decides whether a row exceeds the APS.',
+		exceeds_aps: 'The row against its analyte’s default APS: abs(pct_change) > aps_percent, or, where the default is an absolute value, abs(abs_change) > that value for rows in its unit. Null when the row cannot be judged.',
 		abs_change: 'Signed absolute change, numeric or null: the leading number of "Absolute change (calculated)", or of "Absolute change (as reported)" when the first is empty.',
 		abs_unit: 'The unit written after that number, in one spelling per unit (pH, %, mmHg, kPa, mmol/L, nmol/L, ng/mL, ng/L, INR, s). Only identical units are merged; nothing is converted. Null when the unit is not one of these: such a row cannot be judged against an absolute APS.',
 		abs_change_source: 'Where abs_change comes from: calculated or as_reported.',

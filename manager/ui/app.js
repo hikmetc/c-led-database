@@ -210,7 +210,8 @@ function overview() {
 			</div>
 		</div>
 		${S.interrupted ? `<div class="note" id="interrupted" style="margin-bottom:20px">The last operation was interrupted before it finished: ${esc(S.interrupted.title)}. It left ${plural(S.interrupted.files.length, 'changed file')} behind (for example ${esc(S.interrupted.files[0])}), and nothing else can be changed until they are put back. <button class="btn small" id="recover" style="margin-left:8px">Restore…</button></div>` : ''}
-		${S.uncommitted.length && !S.interrupted ? `<div class="note" style="margin-bottom:20px">There are ${S.uncommitted.length} changed files in the repository that this app did not make (for example ${esc(S.uncommitted[0])}). Commit or discard them before making changes here.</div>` : ''}
+		${S.busy_elsewhere ? `<div class="note" id="busy-elsewhere" style="margin-bottom:20px">Another copy of the manager is still finishing an operation on this repository (for example one that was running when the app was closed). It ends by itself; nothing can be changed here until then. Use Refresh in a moment.</div>` : ''}
+		${S.uncommitted.length && !S.interrupted && !S.busy_elsewhere ? `<div class="note" style="margin-bottom:20px">There are ${S.uncommitted.length} changed files in the repository that this app did not make (for example ${esc(S.uncommitted[0])}). Commit or discard them before making changes here.</div>` : ''}
 		<div class="section"><h2>New in the archive</h2>
 			${pending.length ? `<div class="list">${pending.slice(0, 6).map(runItem).join('')}</div>${pending.length > 6 ? `<p class="caption" style="margin-top:8px">and ${pending.length - 6} more in “New from archive”.</p>` : ''}` : `<div class="empty">Every run of the archive that can be imported is already in the database.</div>`}
 		</div>
@@ -306,7 +307,7 @@ function editAnalyteSheet(a) {
 			</div></div>
 		<div class="two" id="e-abs" ${a.aps_kind === 'absolute' ? '' : 'hidden'}>
 			${f('e-abs-value', 'Absolute APS (value)', a.aps_absolute ?? '', 'For example 0.03 for pH, 1 for COHb percentage points, 0.2 for INR.')}
-			<div class="field"><label for="e-abs-unit">Unit</label><select id="e-abs-unit">${a.abs_units.map((u) => `<option value="${esc(u)}" ${u === a.aps_absolute_unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
+			<div class="field"><label for="e-abs-unit">Unit</label><select id="e-abs-unit">${a.aps_absolute_unit ? '' : '<option value="">Choose a unit…</option>'}${a.abs_units.map((u) => `<option value="${esc(u)}" ${u === a.aps_absolute_unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
 				<span class="caption">Only rows that report an absolute change in this unit can be judged; units are never converted.</span></div>
 		</div>
 		${f('e-note', 'APS note', a.aps_note)}

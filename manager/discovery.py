@@ -208,11 +208,14 @@ def _read_stream(path):
             if not isinstance(ev, dict):
                 continue
             if ev.get("type") == "assistant":
-                for block in ev.get("message", {}).get("content", []):
-                    if block.get("type") == "text" and block.get("text", "").strip():
-                        lines.append(block["text"].strip())
+                content = (ev.get("message") or {}).get("content") if isinstance(ev.get("message"), dict) else None
+                for block in content if isinstance(content, list) else []:
+                    if not isinstance(block, dict):
+                        continue
+                    if block.get("type") == "text" and str(block.get("text") or "").strip():
+                        lines.append(str(block["text"]).strip())
                     elif block.get("type") == "tool_use":
-                        inp = block.get("input", {})
+                        inp = block.get("input") if isinstance(block.get("input"), dict) else {}
                         detail = inp.get("command") or inp.get("query") or inp.get("pmid") or inp.get("doi") or inp.get("file_path") or inp.get("description") or ""
                         lines.append(f"→ {str(block.get('name', 'tool')).replace('mcp__', '')}: {clip(str(detail).replace(chr(10), ' '))}")
             elif ev.get("type") == "result":
@@ -274,13 +277,21 @@ def pipeline_completion(run, state):
     return {"percent": 100 if state == "done" and total == len(PIPELINE) else min(99, round(100 * total / len(PIPELINE))), "steps": steps}
 
 
+SPAWNED = set()                    # pids of sessions this manager process started (its own children)
+PS_ENV = dict(os.environ, LC_ALL="C", LANG="C", TZ="UTC")       # the same text whatever the locale or time zone
+
+
+def _ps(pid, field):
+    try:
+        return subprocess.run(["ps", "-o", field + "=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5, env=PS_ENV).stdout.strip()
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return ""
+
+
 def proc_started(pid):
     """When the process with this pid started, as ps prints it ('' when there is none). A pid is
     reused by the system, so a pid alone does not identify a session; pid and start time do."""
-    try:
-        return subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout.strip()
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return ""
+    return _ps(pid, "lstart")
 
 
 def proc_alive(pid, started=""):
@@ -288,16 +299,25 @@ def proc_alive(pid, started=""):
     sessions recorded before that was kept are judged by the pid alone."""
     if not pid:
         return False
-    try:
-        os.waitpid(pid, os.WNOHANG)                # a child of this manager that has ended is released here
-    except OSError:
-        pass                                       # started by an earlier launch of the manager: not ours to release
+    if pid in SPAWNED:                             # only our own children: a reused pid may be another child of ours
+        try:
+            if os.waitpid(pid, os.WNOHANG)[0] == pid:
+                SPAWNED.discard(pid)               # it has ended and is released
+                return False
+        except OSError:
+            SPAWNED.discard(pid)
     try:
         os.kill(pid, 0)
     except OSError:
         return False
     now = proc_started(pid)
-    return bool(now) and (not started or now == started)
+    if not now:
+        return False
+    if started:
+        return now == started
+    # recorded without a start time (an older manager, or ps gave nothing): it is our session only
+    # if that pid is a Claude Code process
+    return "claude" in _ps(pid, "command").lower()
 
 
 def end_process(pid, started="", patience=6.0):
@@ -340,12 +360,12 @@ def progress(d):
     out = {"pubmed": None, "crossref": None, "rounds": None, "interferents": None, "screened": None, "works": None, "evidence": None}
     log = _json(os.path.join(d, "search_log.json"))
     if isinstance(log, dict):
-        qs = [q for q in log.get("queries", []) if isinstance(q, dict)]
+        qs = [q for q in (log.get("queries") if isinstance(log.get("queries"), list) else []) if isinstance(q, dict)]
         out["pubmed"] = sum(1 for q in qs if str(q.get("db", "")).lower() == "pubmed")
         out["crossref"] = sum(1 for q in qs if str(q.get("db", "")).lower() == "crossref")
         rounds = [q.get("round") for q in qs if isinstance(q.get("round"), int)]
         out["rounds"] = max(rounds) if rounds else None
-        out["interferents"] = len(log.get("interferents") or [])
+        out["interferents"] = len(log["interferents"]) if isinstance(log.get("interferents"), (list, dict)) else None
         out["screened"] = sum(q.get("screened") or 0 for q in qs if isinstance(q.get("screened"), (int, float)))
     merged = _json(os.path.join(d, "merged.json"))
     if isinstance(merged, dict) and isinstance(merged.get("summary"), dict):
@@ -416,7 +436,7 @@ def completion(d, mode, state, rows, gates, skill):
     adds a step, so the percentage can go down for a while."""
     log = _json(os.path.join(d, "search_log.json"))
     log = log if isinstance(log, dict) else {}
-    queries = [q for q in log.get("queries", []) if isinstance(q, dict)]
+    queries = [q for q in (log.get("queries") if isinstance(log.get("queries"), list) else []) if isinstance(q, dict)]
     cats = list(category_order(skill))
     if mode == "quick":
         core = quick_core(skill)
@@ -426,7 +446,7 @@ def completion(d, mode, state, rows, gates, skill):
     cat_db, int_db = collections.defaultdict(set), collections.defaultdict(set)
     for q in queries:
         db = str(q.get("db") or "").lower()
-        cat_db[q.get("category")].add(db)
+        cat_db[str(q.get("category"))].add(db)             # the log is written by the session: never trust its types
         if q.get("interferent"):
             int_db[str(q["interferent"]).lower()].add(db)
     need = {"pubmed", "crossref"}
@@ -656,6 +676,7 @@ def start(p, claude, servers):
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
+    SPAWNED.add(proc.pid)
     st["attempts"].append({"started": now.astimezone().isoformat(timespec="seconds"), "pid": proc.pid, "pstart": proc_started(proc.pid), "log": log_path,
                            "mode": st["mode"], "model": model, "effort": effort})
     save_session(d, st)

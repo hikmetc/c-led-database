@@ -21,11 +21,12 @@
 - Web data layer, schema 1.1: the slim files carry `abs_change`, `abs_unit` and
   `abs_change_source`, read from the "Absolute change" columns of the evidence tables. The
   evidence tables themselves are unchanged.
-- "Exceeds the APS" is decided in one way everywhere: the absolute value of the numeric percent
-  change is greater than the APS. The per-analyte documents counted rows by the wording written
-  during extraction; they now count by this rule and add the number of rows that cannot be
-  judged (no numeric percent change). The website no longer shows a "recorded verdict" for such
-  rows; they are "not computable". `aps_verdict` stays in the data as a record only.
+- "Exceeds the APS" is decided by calculation only: the absolute value of the row's change is
+  greater than the APS (the percent change for a percentage, the absolute change in the same unit
+  for an absolute APS). The per-analyte documents counted rows by the wording written during
+  extraction; they now count by this rule and add the number of rows that cannot be judged. The
+  website no longer shows a "recorded verdict"; such rows are "not computable". `aps_verdict`
+  stays in the data as a record only.
 - Manager: Publish works from `main` only, rebuilds and validates before sending, and says when
   program changes go out with the data. Discard keeps a backup reference first.
 - Manager: the plan and the README now say plainly that the tool list of an unattended session
@@ -45,9 +46,23 @@
 - Build: a DOI that contains parentheses is no longer cut at the first closing parenthesis
   (`10.1016/S0379-0738(03)00011-2` was published as `10.1016/S0379-0738(03`). 149 rows of two
   sources now carry their whole DOI. The evidence tables are unchanged.
-- Build: `aps_verdict` no longer reads "does not exceed" as `exceeds`. In a text that states both
-  "exceeds" and "within", the opening "Significant" / "Not significant" decides. 57 rows, all
-  opening with "Not significant", move to `within` (27 from `exceeds`, 30 from `other`).
+- Build: `aps_verdict` is read from the opening of the text, "Significant" or "Not significant",
+  which is the verdict the extraction wrote; the rest of the sentence often names another limit.
+  Only a text without that opening is read by its words, where "does not exceed" is not
+  `exceeds`. The record now holds 6,055 `exceeds`, 3,036 `within` and 689 `other` (it held 5,791,
+  1,995 and 1,274). The inclusion screening reads the verdict with the same rule.
+- Build: the rules that read a DOI, the written verdict and an absolute change out of a cell
+  live in one module, `scripts/textrules.py`, used by the build and the screening alike. An
+  absolute change is not read from a range, several values, a rate, a thousands separator or an
+  exponent; an unsigned number followed by "decrease" is negative; a decimal comma is read.
+- Website, absolute APS: the chart is drawn before a value is entered; a row reported in another
+  unit shows its own change instead of "Not reported"; an unusable entry is refused in words;
+  changing the unit asks for a new value; a link without a unit is completed with the unit used.
+- Manager: Publish, Discard and Update re-check the repository when they start and never remove
+  a file they did not make; a rebuild no longer leaves regenerated documents behind as
+  "uncommitted changes"; a job still running in another copy of the manager is reported as such,
+  not as interrupted; quitting during the wait for the website build ends at once; session
+  identity no longer depends on locale or time zone.
 - Manager: a rollback now restores staged changes too (it used to leave them when the commit
   itself failed, while reporting "Restored"), and reports a restore only after verifying it.
 - Manager: an operation stops before touching anything when the repository changed between the

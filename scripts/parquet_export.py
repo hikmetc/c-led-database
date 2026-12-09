@@ -33,8 +33,8 @@ def default_aps(analyte):
     ("absolute", value, unit) when aps_absolute and aps_absolute_unit are set, else
     ("percent", aps_percent, None)."""
     value, unit = analyte.get("aps_absolute"), analyte.get("aps_absolute_unit")
-    if value not in (None, "") and unit:
-        return "absolute", float(value), str(unit)
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < float("inf") and unit in ABS_UNIT_NAMES:
+        return "absolute", float(value), str(unit)             # the website applies the same conditions
     return "percent", float(analyte["aps_percent"]), None
 
 

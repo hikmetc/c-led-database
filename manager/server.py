@@ -17,7 +17,7 @@ Rules it enforces
 Run:  .venv/bin/python manager/server.py            (prints the address to open)
 """
 import argparse, collections, csv, datetime, difflib, glob, http.server, importlib.util, io, json, os, re, secrets, shutil
-import fcntl, signal, subprocess, sys, threading, time, urllib.parse, urllib.request
+import fcntl, hashlib, signal, subprocess, sys, threading, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -213,6 +213,7 @@ def _state():
         "behind": behind,
         "uncommitted": IA.changed_files(),
         "interrupted": interrupted(),
+        "busy_elsewhere": busy_elsewhere(),
         "busy": JOB["id"] if JOB["status"] == "running" else None,
     }
 
@@ -659,7 +660,7 @@ def check_models():
                 why = clip(re.sub(r"\s+", " ", out), 160)
                 # a usage limit, a dropped connection or an expired sign-in says nothing about the
                 # model: only an answer that the model is unknown or not permitted disables it
-                if not re.search(r"not_found|not found|unknown model|invalid model|does not exist|not available|permission|not have access|\b40[34]\b", out, re.I):
+                if not re.search(r"not_found_error|permission_error|unknown model|invalid model|model[^.]{0,40}(does not exist|not found|not available)|not have access to", out, re.I):
                     ok = None
         except subprocess.TimeoutExpired:
             ok, why = None, "no answer within two minutes"
@@ -1314,6 +1315,8 @@ def plan(body):
                          "Website: GitHub rebuilds the data and the site and runs the tests; the change is visible a few minutes later.",
                          "This cannot be undone from the app. A published change stays in the public history."])
 
+    if op in ("discard", "pull"):
+        on_main()
     if op == "discard":
         commits = git("log", "--format=%h  %s", "origin/main..HEAD").strip().splitlines()
         if not commits:
@@ -1353,7 +1356,33 @@ def log(msg=""):
         JOB["log"].append(line)
 
 
-JOURNAL = os.path.join(CONFIG_DIR, "journal.json")      # present while an operation is changing the repository
+# present while an operation is changing the repository; one per repository, so two clones do not share it
+JOURNAL = os.path.join(CONFIG_DIR, "journal-" + hashlib.sha1(ROOT.encode("utf-8")).hexdigest()[:10] + ".json")
+
+
+def lock_path():
+    """The lock that says a manager is changing this repository. It lives in the git directory,
+    wherever that is (a worktree's .git is a file); without one, in the manager's own folder."""
+    r = sh(["git", "rev-parse", "--absolute-git-dir"], check=False)
+    d = r.stdout.strip() if r.returncode == 0 and os.path.isdir(r.stdout.strip()) else CONFIG_DIR
+    return os.path.join(d, "manager.lock")
+
+
+def busy_elsewhere():
+    """True when another manager process holds the repository lock (for example the back end of
+    an app that was quit while an operation ran, and is finishing it)."""
+    if JOB["status"] == "running":
+        return False
+    try:
+        with open(lock_path(), "a") as fh:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return True
+            fcntl.flock(fh, fcntl.LOCK_UN)
+    except OSError:
+        return False                                 # the lock file cannot be opened: nothing to conclude
+    return False
 STOPPING = threading.Event()                            # the app asked the back end to quit while a job runs
 
 
@@ -1379,6 +1408,8 @@ def interrupted(during_job=False):
     While a job runs the journal belongs to that job, so nothing is reported (the restore job
     itself asks with during_job)."""
     if JOB["status"] == "running" and not during_job:
+        return None
+    if not during_job and busy_elsewhere():          # its journal belongs to a job that is still running
         return None
     try:
         j = json.load(open(JOURNAL, encoding="utf-8"))
@@ -1406,22 +1437,45 @@ def restore_to_last_commit():
         except OSError:
             continue
         d = os.path.dirname(p)
-        while d != ROOT and os.path.isdir(d) and not os.listdir(d):      # folders the operation created
-            os.rmdir(d)
-            d = os.path.dirname(d)
+        try:
+            while d != ROOT and os.path.isdir(d) and not os.listdir(d):  # folders the operation created
+                os.rmdir(d)
+                d = os.path.dirname(d)
+        except OSError:
+            pass
     return IA.changed_files()
+
+
+def drop_regenerated():
+    """After a rebuild on a clean tree, tracked documents may differ from their committed copy
+    (a generator changed since they were committed). Those copies are put back: they are not
+    part of any operation, and left as they are they would block every later one. Files that
+    are not tracked are never touched. Returns the names that were put back."""
+    tracked = set(git("ls-files", "-z").split("\0"))
+    stale = [f for f in IA.changed_files() if f in tracked]
+    if stale:
+        git("checkout", "--", *stale)
+    return stale
 
 
 def rollback():
     log("Restoring every file to the last commit ...")
-    left = restore_to_last_commit()
-    r = sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
-    left = left or IA.changed_files()
+    try:
+        left = restore_to_last_commit()
+    except Problem as e:
+        log(f"NOT restored: git could not reset the repository ({str(e)[:300]}). Look at it with git status before doing anything else.")
+        return False
+    if left:
+        r = None
+    else:
+        r = sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
+        drop_regenerated()                           # the rebuild must not leave the tree dirty again
+        left = IA.changed_files()
     if left:
         log("NOT fully restored. These files still differ from the last commit: " + ", ".join(left[:8])
             + (f" and {len(left) - 8} more" if len(left) > 8 else "") + ". Look at them with git status before doing anything else.")
         return False
-    if r.returncode != 0 or "all checks passed" not in r.stdout:
+    if r is None or r.returncode != 0 or "all checks passed" not in r.stdout:
         log("Restored: every file is back at the last commit. The data layer could not be rebuilt afterwards; use Refresh, and if the overview looks wrong run the build by hand.")
         return True
     log("Restored. Nothing was changed.")
@@ -1559,7 +1613,10 @@ def apply_edit_analyte(p):
         if N.ANALYTES != expected or N.CANON != R.CANON or N.TABLE_MAP != R.TABLE_MAP or N.OVERRIDES != R.OVERRIDES:
             raise Problem("the edit of scripts/registry.py did not produce the expected registry")
 
-    transaction(mutate, f"Change analyte {folder}: " + ", ".join(f"{k} -> {v}" for k, v in p["changes"].items()) + "\n\n(through the manager app)")
+    parts = [f"{k} -> {v}" for k, v in p["changes"].items() if not k.startswith("aps_absolute")]
+    if any(k.startswith("aps_absolute") for k in p["changes"]):
+        parts.append(f"default APS -> {aps_text(expected[folder])}")
+    transaction(mutate, f"Change analyte {folder}: " + ", ".join(parts) + "\n\n(through the manager app)")
 
 
 def apply_delete_analyte(p):
@@ -1614,6 +1671,7 @@ def apply_research(p):
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
+    DV.SPAWNED.add(proc.pid)
     json.dump({"id": sid, "pid": proc.pid, "pstart": DV.proc_started(proc.pid), "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model, "effort": effort,
                "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "log": log_path},
               open(RESEARCH_STATE, "w", encoding="utf-8"))
@@ -1653,10 +1711,10 @@ def apply_discovery_delete(p):
 def apply_publish(_):
     if git("rev-parse", "--abbrev-ref", "HEAD", check=False).strip() != "main":
         raise Problem("This repository is not on the branch main. Nothing was sent.")
+    still_clean()
     build_and_check()                                # what is sent has passed the checks as it is now
-    stale = IA.changed_files()
+    stale = drop_regenerated()
     if stale:                                        # generated documents differ from the committed ones: not sent, not kept
-        restore_to_last_commit()
         log("  note: the build regenerates " + ", ".join(stale[:4]) + (" ..." if len(stale) > 4 else "")
             + " differently from the committed copy; the committed copy is sent as it is.")
     log("Sending to GitHub ...")
@@ -1674,6 +1732,9 @@ def apply_publish(_):
     deadline = time.time() + 900
     seen = False
     while time.time() < deadline:
+        if STOPPING.is_set():                        # the app was quit: the push is done, nothing here needs the wait
+            log("The app was closed; the website build goes on at GitHub.")
+            return
         time.sleep(10)
         r = sh(["gh", "run", "list", "--workflow", "pages.yml", "--limit", "5", "--json", "status,conclusion,headSha,url"], check=False, timeout=30)
         try:
@@ -1697,22 +1758,34 @@ def apply_publish(_):
     log("Still building after 15 minutes; check the Actions page on GitHub.")
 
 
+def on_main():
+    branch = git("rev-parse", "--abbrev-ref", "HEAD", check=False).strip()
+    if branch != "main":
+        raise Problem(f"This repository is on the branch \"{branch}\", not on main. This works from main only.")
+
+
 def apply_discard(_):
+    on_main()
+    still_clean()
     ref = "refs/manager-backup/" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     git("update-ref", ref, "HEAD")
     log(f"Backup of what is discarded: {ref} (bring it back with: git reset --hard {ref})")
     git("reset", "--hard", "origin/main")
     log("Local changes discarded. Rebuilding ...")
     sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
+    drop_regenerated()
     log("This Mac now matches GitHub.")
 
 
 def apply_pull(_):
+    on_main()
+    still_clean()
     r = sh(["git", "pull", "--ff-only", "-q"], check=False, timeout=180)
     if r.returncode != 0:
         raise Problem("Could not update from GitHub:\n" + r.stderr.strip()[-600:])
     log("Updated. Rebuilding ...")
     sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
+    drop_regenerated()
     log("This Mac now has everything that is on GitHub.")
 
 
@@ -1758,18 +1831,25 @@ def start(token):
     p = PLANS.pop(token, None)
     if not p:
         raise Problem("This plan is no longer valid (the data changed or another plan was made). Review the operation again.")
-    if p.get("head") and git("rev-parse", "HEAD", check=False).strip() != p["head"]:
+    session_op = p["op"] in ("research", "research_stop", "discovery", "discovery_stop", "discovery_delete")
+    if not session_op and p.get("head") and git("rev-parse", "HEAD", check=False).strip() != p["head"]:
         raise Problem("The repository moved to another commit since this plan was made, so its row numbers and files may no longer "
                       "be the ones you reviewed. Nothing was done. Review the operation again.")
     if not LOCK.acquire(blocking=False):
         raise Problem("Another operation is still running.")
     try:                                             # a second manager working on the same repository
         global REPO_LOCK
-        REPO_LOCK = open(os.path.join(ROOT, ".git", "manager.lock"), "w")
+        REPO_LOCK = open(lock_path(), "a")
+    except OSError as e:
+        LOCK.release()
+        raise Problem(f"The lock file of this repository could not be opened ({e}). Nothing was done.")
+    try:
         fcntl.flock(REPO_LOCK, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
+        REPO_LOCK.close()
         LOCK.release()
-        raise Problem("Another copy of the manager is working on this repository. Wait for it to finish, or close it.")
+        raise Problem("Another copy of the manager is still working on this repository (for example an operation that was running "
+                      "when the app was closed). It finishes by itself; try again in a moment.")
     JOB.update(id=secrets.token_hex(6), status="running", log=[], result=None, title=p["op"])
 
     def work():
@@ -1913,7 +1993,8 @@ def main():
         # allowed to finish (or to roll back) first; the back end then ends by itself.
         if JOB["status"] == "running":
             STOPPING.set()
-            return
+            if JOB["status"] == "running":           # still running: its worker ends the process when it is done
+                return
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, on_term)

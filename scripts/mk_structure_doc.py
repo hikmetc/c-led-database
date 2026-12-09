@@ -116,7 +116,8 @@ w("| Folder | Component | System | Unit | APS | Causes | Tables | Rows |")
 w("|---|---|---|---|---|---|---|---|")
 for a in an:
     w(f"| `{a['analyte_folder']}` | {a['component']} | {a['system']} | {a['unit']} | "
-      f"{a['aps_percent']}% | {a['interferent_count']} | {a['evidence_tables']} | {a['evidence_rows']:,} |")
+      f"{(str(a['aps_absolute']) + ' ' + a['aps_absolute_unit']) if a.get('aps_kind') == 'absolute' else str(a['aps_percent']) + '%'} | "
+      f"{a['interferent_count']} | {a['evidence_tables']} | {a['evidence_rows']:,} |")
 w("")
 w("## 5. The evidence table")
 w("")
@@ -304,7 +305,7 @@ w("| `pct_change` | signed percent, numeric or null |")
 w("| `pct_change_source` | `calculated` or `as_reported` |")
 w("| `plottable` | true when `pct_change` is numeric |")
 w("| `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the prose written during extraction; kept as a record, never used to decide or count what exceeds |")
-w("| `exceeds_aps` | `abs(pct_change) > aps_percent`, or null |")
+w("| `exceeds_aps` | the row against its analyte's default APS: `abs(pct_change) > aps_percent`, or, for an analyte whose default is an absolute value, `abs(abs_change) > aps_absolute` for rows whose `abs_unit` is that unit; null when the row cannot be judged |")
 w("| `abs_change` | signed absolute change: the leading number of *Absolute change (calculated)*, else of *(as reported)*; or null |")
 w("| `abs_unit` | its unit in one spelling per unit (`pH`, `%`, `mmHg`, `kPa`, `mmol/L`, `nmol/L`, `ng/mL`, `ng/L`, `INR`, `s`); identical units are merged, nothing is converted; null when not recognised |")
 w("| `abs_change_source` | `calculated` or `as_reported` |")
@@ -568,7 +569,7 @@ w("- **Which file for which view.** Home and cross-analyte views: `slim_all.parq
   "page: `slim/<id>.parquet`. Row drawer and permalink `/row/<row_id>`: "
   "`detail/<id>.parquet WHERE row_id = ...` - the analyte id is the part of `row_id` before the "
   "first dot.")
-w("- **Filter** on `analyte_id`, `interferent_id`, `concept`, `direction`, `aps_verdict` and the "
+w("- **Filter** on `analyte_id`, `interferent_id`, `concept`, `direction` and the "
   "four appraisal fields - never on verbatim text.")
 w("- **Search** the short text columns of `slim_all.parquet` (`interferent_canonical`, "
   "`interferent_verbatim`, `platform`, `analyzer`, `sample_type`); search long verbatim text in "

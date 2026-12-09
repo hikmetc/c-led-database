@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { defaultSpec } from '$lib/aps';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import { getSite } from '$lib/context';
@@ -30,7 +31,7 @@
 		<h1>{interferent.interferent_canonical}</h1>
 		<dl>
 			<div><dt>Analyte</dt><dd><a href="{base}/analyte/{analyte.analyte_id}/">{analyte.component}</a></dd></div>
-			<div><dt>Default APS</dt><dd>{f.aps(analyte.aps_percent)}</dd></div>
+			<div><dt>Default APS</dt><dd>{f.apsSpec(defaultSpec(analyte))}</dd></div>
 			<div><dt>Evidence rows</dt><dd>{f.int(interferent.evidence_rows)}</dd></div>
 			<div><dt>Wordings in the sources</dt><dd>{f.int(interferent.wording_variants)}</dd></div>
 		</dl>

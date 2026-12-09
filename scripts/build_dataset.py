@@ -9,6 +9,7 @@ ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import registry as R
 import parquet_export as PX
+from textrules import find_doi, aps_verdict, absolute_change
 
 DST   = ROOT
 META  = os.path.join(DST, "meta")
@@ -17,22 +18,7 @@ os.makedirs(BUILD, exist_ok=True)
 os.makedirs(os.path.join(BUILD, "evidence"), exist_ok=True)
 
 csv.field_size_limit(10 ** 7)
-DOI_RE  = re.compile(r"10\.\d{4,9}/[^\s,;\"'\]]+")
 PMID_RE = re.compile(r"PMID[\s_:]*(\d{6,8})", re.I)
-
-
-def find_doi(*texts):
-    """The first DOI in the texts, whole. A DOI may itself contain parentheses, as in
-    10.1016/S0379-0738(03)00011-2, so a closing parenthesis ends it only when it has no opening
-    partner inside the DOI (the one that closes "(doi: ...)" around it)."""
-    for t in texts:
-        m = DOI_RE.search(t or "")
-        if m:
-            doi = m.group(0)
-            while doi and (doi[-1] in ".,;" or (doi[-1] == ")" and doi.count(")") > doi.count("("))):
-                doi = doi[:-1]
-            return doi or None
-    return None
 PDF_RE  = re.compile(r"([A-Za-z0-9][\w\.\-\+\(\)]*\.pdf)")
 ARROW   = {"↑": "up", "↓": "down", "↔": "none"}
 
@@ -58,72 +44,6 @@ def number(v):
     except ValueError:
         return None
     return f if -1e6 < f < 1e6 else None
-
-# The unit written after an absolute change, read into one spelling per unit. Only identities
-# are merged (ug/L is ng/mL, pg/mL is ng/L, mEq/L of a monovalent ion is mmol/L, torr is mmHg);
-# nothing is converted. A unit that is not listed here stays unrecognised (None), and such a row
-# cannot be judged against an absolute APS.
-ABS_UNITS = [
-    (r"ph(\s*units?)?", "pH"),
-    (r"(co-?hb\s*)?%.*|percentage\s*points?", "%"),
-    (r"(mm\s*hg|torr)", "mmHg"),
-    (r"kpa", "kPa"),
-    (r"(mmol|meq)\s*/\s*l(iter|itre)?", "mmol/L"),
-    (r"nmol\s*/\s*l(iter|itre)?|pmol(e)?\s*/\s*ml", "nmol/L"),
-    (r"(ng\s*/\s*ml|ng\s*ml\s*-1|(ug|\u00b5g|\u03bcg|mcg|microgram)\s*/\s*l(iter|itre)?)", "ng/mL"),
-    (r"(ng\s*/\s*l(iter|itre)?|pg\s*/\s*ml)", "ng/L"),
-    (r"inr", "INR"),
-    (r"(s|sec|secs|second|seconds)", "s"),
-]
-ABS_RE = re.compile(r"\s*([-+]?\d+(?:\.\d+)?)\s*(.*)", re.S)
-
-
-def absolute_change(v):
-    """(number, unit) from a cell such as "+0.12 INR", "-0.05 pH units (venous - arterial)" or
-    "+2.40 % (COHb percentage points)"; (None, None) when the cell holds no leading number,
-    (number, None) when its unit is not one of the recognised ones."""
-    v = (v or "").strip().replace("\u2212", "-")
-    if not v or re.match(r"(?i)not (reported|comput|calcul|applic|stated)", v):
-        return None, None
-    m = ABS_RE.match(v)
-    if not m:
-        return None, None
-    try:
-        n = float(m.group(1))
-    except ValueError:
-        return None, None
-    if not -1e9 < n < 1e9:
-        return None, None
-    rest = m.group(2).strip().lower()
-    rest = re.sub(r"^(?:\+/-|\u00b1)\s*\d+(?:\.\d+)?\s*", "", rest)      # "-3 +/- 5 mm Hg": the unit follows the spread
-    rest = rest.lstrip("( ")                                            # "+0.12 (INR)", "-0.02 (pH units; ...)"
-    for pattern, unit in ABS_UNITS:
-        if re.match(r"(?:" + pattern + r")(?![a-z/])", rest):
-            return n, unit
-    return n, None
-
-
-NOT_EXCEED = re.compile(r"\b(?:(?:does|do|did|would|will|can|could)\s+)?(?:not|never)\s+exceed(?:s|ed|ing)?\b|n't\s+exceed(?:s|ed|ing)?\b", re.I)
-
-
-def aps_verdict(t):
-    """The verdict the extraction wrote, read from its prose. "does not exceed" is not a verdict
-    of "exceeds". The texts open with "Significant" or "Not significant"; when one text holds
-    both words (one condition exceeds, another stays within), that opening decides, and a
-    negated "exceed" counts as "within" only under "Not significant" ("never exceeded 2 nmol/L"
-    in a "Significant" text is about a concentration, not about the APS)."""
-    t = t or ""
-    lead = re.match(r"\s*(not\s+)?significant\b", t, re.I)
-    lead = None if not lead else ("within" if lead.group(1) else "exceeds")
-    plain = NOT_EXCEED.sub(" ", t)
-    ex, wi = re.search(r"\bexceeds?\b", plain, re.I), re.search(r"\bwithin\b", plain, re.I)
-    if ex and wi: return lead or ("exceeds" if ex.start() < wi.start() else "within")
-    if ex: return "exceeds"
-    if wi: return "within"
-    if plain != t and lead != "exceeds": return "within"
-    if re.search(r"not comput|cannot be calc|no quantitative|not calculable", t, re.I): return "not_computable"
-    if t.strip().lower().startswith("not reported"): return "not_reported"
-    return "other"
 
 # ---- lookups -------------------------------------------------------------
 inter_rows = list(csv.DictReader(open(os.path.join(META, "interferents.csv"), encoding="utf-8")))

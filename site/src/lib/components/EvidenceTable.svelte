@@ -152,7 +152,13 @@
 								{:else if c.key === 'sample_type'}
 									<span class="clip" class:muted={f.isNotReported(r.sample_type)} title={r.sample_type}>{f.isNotReported(r.sample_type) ? f.NOT_REPORTED : r.sample_type}</span>
 								{:else if c.key === 'pct_change'}
-									<span class:muted={change === null}>{f.change(change, spec)}</span>
+									{#if change !== null || spec.kind === 'percent'}
+										<span class:muted={change === null}>{f.change(change, spec)}</span>
+									{:else if typeof r.abs_change === 'number'}
+										<span class="muted" title={r.abs_unit ? `Reported in ${r.abs_unit}, not in ${spec.unit ?? 'the chosen unit'}; units are never converted.` : 'The unit of this absolute change is not recognised.'}>{f.absChange(r.abs_change, r.abs_unit)}{r.abs_unit ? '' : ' (unit?)'}</span>
+									{:else}
+										<span class="muted">No absolute change</span>
+									{/if}
 								{:else if c.key === 'direction'}
 									<span class:muted={f.isNotReported(r.direction)}>{f.directionLabel(r.direction)}</span>
 								{:else if c.key === 'verdict'}

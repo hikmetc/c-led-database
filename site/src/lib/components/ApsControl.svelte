@@ -6,12 +6,14 @@
 	 * The APS the rows are judged against: a percentage, or an absolute value in one of the units
 	 * in which the rows report an absolute change. `onchange` receives null for "back to default".
 	 */
-	let { spec, fallback, max, units, onchange }: {
+	let { spec, fallback, max, units, unitsReady = true, onchange }: {
 		spec: ApsSpec;
 		/** the analyte's default APS */
 		fallback: ApsSpec;
 		max: number;
 		units: { unit: string; n: number }[];
+		/** false until the units of the analyte are known */
+		unitsReady?: boolean;
 		onchange: (v: { kind: 'percent' | 'absolute'; value: number | null; unit: string | null }) => void;
 	} = $props();
 	const uid = $props.id();
@@ -24,12 +26,24 @@
 		const v = clampAps(n);
 		onchange({ kind: 'percent', value: v, unit: null });
 	}
-	function setAbsolute(raw: string) {
+	let rejected = $state('');
+	function setAbsolute(el: HTMLInputElement) {
+		const raw = el.value;
 		const v = cleanAbsolute(Number(String(raw).replace(',', '.')));
-		onchange({ kind: 'absolute', value: Number.isFinite(v) ? v : null, unit: spec.unit });
+		// an unusable entry (0, a negative number) is not left standing in the box as if it applied
+		rejected = raw.trim() !== '' && !Number.isFinite(v) ? 'The APS must be a number greater than 0.' : '';
+		if (!Number.isFinite(v)) el.value = Number.isFinite(spec.value) ? String(spec.value) : '';
+		else onchange({ kind: 'absolute', value: v, unit: spec.unit });
 	}
+	function setUnit(unit: string) {
+		// a number entered for one unit means nothing in another; the default unit brings its default value back
+		rejected = '';
+		onchange({ kind: 'absolute', value: null, unit: unit || null });
+	}
+	const noUnits = $derived(unitsReady && !units.length && !absolute);
 	function setKind(kind: 'percent' | 'absolute') {
-		if (kind === spec.kind) return;
+		if (kind === spec.kind || (kind === 'absolute' && noUnits)) return;
+		rejected = '';
 		// the number of one kind means nothing in the other, so it is not carried over
 		if (kind === fallback.kind) return onchange({ kind, value: null, unit: fallback.unit });
 		onchange(kind === 'percent' ? { kind, value: null, unit: null } : { kind, value: null, unit: units[0]?.unit ?? null });
@@ -40,7 +54,7 @@
 	<span class="name" id="{uid}-l">APS</span>
 	<div class="kind" role="group" aria-labelledby="{uid}-l">
 		<button type="button" class="btn" aria-pressed={!absolute} onclick={() => setKind('percent')} data-testid="aps-kind-percent">Percent</button>
-		<button type="button" class="btn" aria-pressed={absolute} onclick={() => setKind('absolute')} disabled={!units.length && !absolute} title={units.length ? '' : 'No row of this selection reports an absolute change in a recognised unit'} data-testid="aps-kind-absolute">Absolute</button>
+		<button type="button" class="btn" aria-pressed={absolute} aria-disabled={noUnits} aria-describedby={noUnits ? `${uid}-none` : undefined} onclick={() => setKind('absolute')} data-testid="aps-kind-absolute">Absolute</button>
 	</div>
 	{#if !absolute}
 		<input
@@ -59,13 +73,15 @@
 		</span>
 	{:else}
 		<span class="field">
-			<input id="{uid}-n" type="number" min="0" step="any" value={Number.isFinite(spec.value) ? spec.value : ''} placeholder="value" onchange={(e) => setAbsolute(e.currentTarget.value)} inputmode="decimal" aria-label="Analytical performance specification, absolute value" data-testid="aps-input" />
-			<select aria-label="Unit of the absolute APS" value={spec.unit ?? ''} onchange={(e) => onchange({ kind: 'absolute', value: Number.isFinite(spec.value) ? spec.value : null, unit: e.currentTarget.value || null })} data-testid="aps-unit">
+			<input id="{uid}-n" type="number" min="0" step="any" value={Number.isFinite(spec.value) ? spec.value : ''} placeholder="value" onchange={(e) => setAbsolute(e.currentTarget)} inputmode="decimal" aria-label="Analytical performance specification, absolute value" data-testid="aps-input" />
+			<select aria-label="Unit of the absolute APS" value={spec.unit ?? ''} onchange={(e) => setUnit(e.currentTarget.value)} data-testid="aps-unit">
 				{#if spec.unit && !units.some((u) => u.unit === spec.unit)}<option value={spec.unit}>{spec.unit} (0 rows)</option>{/if}
 				{#each units as u (u.unit)}<option value={u.unit}>{u.unit} ({f.int(u.n)} rows)</option>{/each}
 			</select>
 		</span>
 	{/if}
+	{#if noUnits}<span class="caption" id="{uid}-none">No row of this analyte reports an absolute change in a recognised unit, so an absolute APS cannot be used here.</span>{/if}
+	{#if rejected}<span class="caption" role="alert">{rejected}</span>{/if}
 	<span class="state caption" data-testid="aps-state">
 		{#if isDefault}
 			Default APS
@@ -126,6 +142,10 @@
 		background: var(--bg);
 		color: inherit;
 		font-size: 0.875rem;
+	}
+	.kind .btn[aria-disabled='true'] {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 	.reset {
 		border: 0;
