@@ -172,7 +172,7 @@ Full definitions: `meta/data_dictionary.csv`.
 ## Conventions
 
 - Analyte naming follows the IFCC/IUPAC System-Component convention (`meta/analytes.csv` carries component, system, kind of property and unit); the verbatim spelling used by each paper is kept in `analyte_verbatim`.
-- `row_id` is `<analyte_id>.<table stem>.<row number in that table>` and is stable as long as rows are appended rather than inserted.
+- `row_id` is `<analyte_id>.<table stem>.<NNNN>` and is permanent: a row keeps it when other rows are deleted or one of its cells is corrected, and the number of a removed row is never used again. The ledger is `meta/row_ids.csv`; it was first written from release 0.4.1, so every row that existed then has the id it had there.
 - `Significant-bias threshold` is the **source study's** own criterion. The database APS is separate and lives in `meta/analytes.csv`. Do not conflate them.
 - Direction is normalised to `up`, `down`, `none`, `not_reported`.
 - The database is English-only; source quotations are kept verbatim.

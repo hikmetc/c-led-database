@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Changed
+- Row ids are permanent. A row keeps its id when other rows are deleted or rejected and when
+  one of its cells is corrected; the number of a removed row is never used again. The ledger
+  `meta/row_ids.csv` (written by `scripts/rowids.py`, read and updated by the build, checked by
+  the validator) holds every id ever given, active or retired. It was first written from
+  release 0.4.1, so all 11,573 rows that existed then have the id they had there again: the
+  1,959 rows whose number had shifted since that release are back at their archived id, and the
+  376 ids of rows removed since are retired. Links to a row made from the website between 0.4.1
+  and this change may point to another row or to none.
 - Absolute changes are brought to one unit per analyte, its reporting unit (the first recognised
   unit in the registry record's `unit`: mmHg for pO2 and pCO2, ng/L for troponin, ng/mL for
   digoxin, INR, pH, %, mmol/L). Only exact conversions are made: kPa and mmHg, ng/mL and ng/L,

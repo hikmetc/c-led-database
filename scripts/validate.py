@@ -71,6 +71,26 @@ if os.path.exists(db):
     if orphan: fail.append(f"{orphan} evidence rows point to an unknown interferent_id")
     if noid:   fail.append(f"{noid} evidence rows have no row_id")
     if dupe:   fail.append(f"{dupe} row_id values are not unique")
+    # permanent ids: the ledger holds exactly the ids of the build as active, each once, and no
+    # retired id is in use
+    ledger_path = os.path.join(ROOT, "meta", "row_ids.csv")
+    if not os.path.exists(ledger_path):
+        fail.append("meta/row_ids.csv (the ledger of permanent row ids) is missing")
+    else:
+        led = list(csv.DictReader(open(ledger_path, encoding="utf-8", newline="")))
+        ids = [e["row_id"] for e in led]
+        active = {e["row_id"] for e in led if e["status"] == "active"}
+        built = {r[0] for r in con.execute("SELECT row_id FROM evidence")}
+        if len(ids) != len(set(ids)):
+            fail.append("a row id stands more than once in meta/row_ids.csv")
+        if any(e["status"] not in ("active", "retired") for e in led):
+            fail.append("meta/row_ids.csv holds a status other than active or retired")
+        if active != built:
+            fail.append(f"the ids of the build and the active ids of meta/row_ids.csv differ ({len(built - active)} not in the ledger, "
+                        f"{len(active - built)} active without a row)")
+        bad = [i for i in built if not re.fullmatch(r"[a-z0-9]+\.[^.].*\.\d{4,}", i)]
+        if bad:
+            fail.append(f"{len(bad)} row ids do not have the form <prefix>.<table stem>.<NNNN>, e.g. {bad[0]}")
     if noref:  warn.append(f"{noref} rows carry no DOI, PMID, full reference or author/year citation"
                            " (listed in meta/known_gaps.csv)")
     csv_rows = 0

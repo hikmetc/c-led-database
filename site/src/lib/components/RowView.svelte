@@ -92,7 +92,7 @@
 	{:else if status === 'error'}
 		<StateBlock kind="error" message={error} onretry={() => (attempt += 1)} />
 	{:else if status === 'missing'}
-		<StateBlock kind="empty" message="No evidence row has this identifier. Row identifiers change if rows are inserted in the middle of a source table." />
+		<StateBlock kind="empty" message="No evidence row has this identifier. Row identifiers are permanent and are never used again: if this one existed, its row has been removed from the database." />
 	{:else if detail}
 		<div class="facts fade-in">
 			<div>

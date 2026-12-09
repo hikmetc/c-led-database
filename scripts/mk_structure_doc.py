@@ -183,7 +183,7 @@ w("| Identifier | Form | Example | Stability |")
 w("|---|---|---|---|")
 w("| `analyte_id` | short prefix | `" + an[0]["analyte_id"] + "` | permanent; must be unique |")
 w("| `interferent_id` | `<analyte_id>.<key>` | `" + inter[0]["interferent_id"] + "` | permanent once published |")
-w("| `row_id` | `<analyte_id>.<table stem>.<row number>` | `" + (ex[0] if ex else "k.table.0001") + "` | stable while rows are appended, not if rows are inserted mid-table |")
+w("| `row_id` | `<analyte_id>.<table stem>.<NNNN>` | `" + (ex[0] if ex else "k.table.0001") + "` | permanent: given once, kept when other rows are deleted or a cell is corrected, never used again after its row is removed. The ledger is `meta/row_ids.csv` (see `scripts/rowids.py`) |")
 w("| `concept` | shared vocabulary | `hemolysis` | shared across analytes |")
 w("")
 w("### Cross-analyte concepts")
@@ -554,7 +554,7 @@ w("`manager/` is a desktop app (macOS) over the same process. It reads three pla
   "delete rows, add a row and delete a table. Each of these is a transaction: a plan is shown, "
   "you confirm, the files are edited, the build, the validation and the audit run, and the result "
   "is committed locally; on any failure every file is restored. Publishing (the push) is a "
-  "separate confirmed step. Deleting rows renumbers the rows after them, which the plan states. "
+  "separate confirmed step. Deleting rows retires their ids and changes no other id. "
   "It can also edit an analyte's name, system, unit, kind of property, APS and synonyms, delete an "
   "analyte, and rename a cause or move it to another concept; it edits `scripts/registry.py` for "
   "these and verifies that the edited registry is exactly the old one plus the planned change. "

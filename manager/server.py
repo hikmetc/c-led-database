@@ -35,6 +35,9 @@ spec.loader.exec_module(IA)
 spec = importlib.util.spec_from_file_location("cled_parquet_export", os.path.join(SCRIPTS, "parquet_export.py"))
 PX = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(PX)                       # the units an absolute APS can be given in, and the default APS of an analyte
+spec = importlib.util.spec_from_file_location("cled_rowids", os.path.join(SCRIPTS, "rowids.py"))
+RIDS = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(RIDS)                     # permanent row ids, from the ledger meta/row_ids.csv
 spec = importlib.util.spec_from_file_location("cled_screening", os.path.join(SCRIPTS, "screening.py"))
 SC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SC)
@@ -102,6 +105,15 @@ def read_table_file(path):
     out = io.StringIO(newline="")
     csv.writer(out).writerows(rows)
     return rows, out.getvalue().encode("utf-8") == raw     # rows, "rewriting keeps every byte"
+
+
+def table_row_ids(prefix, file, rows):
+    """The permanent id of every data row of a table (rows[0] is the header), as the ledger
+    gives it. A row the ledger does not know yet (added since the last build) has ''."""
+    n = len(rows[0])
+    real = [tuple((list(r) + [""] * n)[:n]) for r in rows[1:] if any((v or "").strip() for v in r)]
+    ids = iter(RIDS.assign(RIDS.load(os.path.join(ROOT, "meta", "row_ids.csv")), prefix, os.path.splitext(file)[0], real, "", write=False))
+    return [next(ids) if any((v or "").strip() for v in r) else "" for r in rows[1:]]
 
 
 def write_table_file(path, rows):
@@ -258,7 +270,7 @@ def table(analyte, file):
     stem = os.path.splitext(file)[0]
     dictionary = json.load(open(os.path.join(ROOT, "meta", "data_dictionary.json"), encoding="utf-8"))
     return {"analyte": analyte, "file": file, "columns": rows[0], "rows": rows[1:],
-            "row_ids": [f"{prefix}.{stem}.{i:04d}" for i in range(1, len(rows))],
+            "row_ids": table_row_ids(prefix, file, rows),
             "definitions": {d["column"]: d["definition"] for d in dictionary}, "byte_stable": stable}
 
 
@@ -1002,7 +1014,8 @@ def plan(body):
         rows, stable = read_table_file(path)
         hdr, data = rows[0], rows[1:]
         prefix = IA.load_registry().ANALYTES[analyte]["prefix"]
-        rid = lambda i: f"{prefix}.{os.path.splitext(file)[0]}.{i:04d}"
+        ids = table_row_ids(prefix, file, rows)
+        rid = lambda i: (ids[i - 1] if 1 <= i <= len(ids) and ids[i - 1] else f"row {i}")
         edits, deletes, adds = body.get("edits") or [], sorted(set(body.get("deletes") or [])), body.get("adds") or []
         if not (edits or deletes or adds):
             raise Problem("There is nothing to change.")
@@ -1030,11 +1043,9 @@ def plan(body):
         if len(deletes) >= len(data) and not adds:
             raise Problem("This would delete every row. Use \"Delete table\" instead.")
         if deletes:
-            later = len(data) - deletes[0] - (len(deletes) - 1)
-            if later > 0:
-                warnings.append(f"Deleting rows renumbers the {later} rows after the first deleted one, so their row ids and "
-                                "permalinks on the website change. Deleted rows cannot be restored from the app once published "
-                                "(they remain in the git history).")
+            warnings.append("The ids of the deleted rows are retired and never used again; their permalinks stop working after "
+                            "publishing. No other row id changes. Deleted rows cannot be restored from the app once published "
+                            "(they remain in the git history).")
         if not stable:
             warnings.append("This file is stored with unusual quoting; saving rewrites it in the standard CSV form. No other value changes.")
         return new_plan(op, body, "Change evidence rows", lines, warnings, LOCAL_ONLY)
@@ -1050,7 +1061,7 @@ def plan(body):
                  "Remove the table from scripts/registry.py."]
         for k in dropped:
             lines.append(f"Remove the interference cause \"{R.CANON[analyte][k][0]}\" ({R.ANALYTES[analyte]['prefix']}.{k}): no other table uses it.")
-        warnings = ["Every row id and permalink of this table stops working on the website after publishing.",
+        warnings = ["Every row id and permalink of this table stops working on the website after publishing; the ids are retired and never used again.",
                     "The rows are not archived elsewhere by the app; they remain only in the git history."]
         return new_plan(op, body, "Delete an evidence table", lines, warnings, LOCAL_ONLY)
 
@@ -1068,17 +1079,18 @@ def plan(body):
                  f"Reject {len(rejects)} row{'s' if len(rejects) != 1 else ''} and remove {'them' if len(rejects) != 1 else 'it'} from the table:"]
         lines += [f"   {n:4d}  criterion {c}" for c, n in by.most_common()]
         lines.append("")
+        ids = table_row_ids(prefix, file, rows)
         for r in sorted(rejects, key=lambda r: int(r["row"]))[:60]:
             i = int(r["row"])
             if not (1 <= i < len(rows)):
                 raise Problem("a row to reject does not exist; screen the table again")
-            lines.append(f"{prefix}.{os.path.splitext(file)[0]}.{i:04d}  [{r['criteria']}]  {clip(r['reason'], 170)}")
+            lines.append(f"{ids[i - 1] or 'row ' + str(i)}  [{r['criteria']}]  {clip(r['reason'], 170)}")
         if len(rejects) > 60:
             lines.append(f"... and {len(rejects) - 60} more")
         lines.append("")
         lines.append("Every rejected row is archived in full, with its reasons, in meta/rejected_rows.csv.")
         first = min(int(r["row"]) for r in rejects)
-        warnings = [f"Removing rows renumbers the {len(rows) - 1 - first - (len(rejects) - 1)} rows after the first rejected one, so their row ids and permalinks change."]
+        warnings = ["The ids of the rejected rows are retired and never used again; no other row id changes."]
         if not stable:
             warnings.append("This file is stored with unusual quoting; saving rewrites it in the standard CSV form. No other value changes.")
         return new_plan(op, body, "Reject rows that fail the inclusion criteria", lines, warnings, LOCAL_ONLY)

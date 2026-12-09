@@ -133,7 +133,7 @@ The same cause is worded differently by nearly every paper. Across the database 
 |---|---|---|---|
 | `analyte_id` | short prefix | `cohb` | permanent; must be unique |
 | `interferent_id` | `<analyte_id>.<key>` | `cohb.ascitic_fluid` | permanent once published |
-| `row_id` | `<analyte_id>.<table stem>.<row number>` | `cohb.carboxyhemoglobin_blood-ph_20261026-1304_APS1_extraction_table.0002` | stable while rows are appended, not if rows are inserted mid-table |
+| `row_id` | `<analyte_id>.<table stem>.<NNNN>` | `cohb.carboxyhemoglobin_blood-ph_20261026-1304_APS1_extraction_table.0002` | permanent: given once, kept when other rows are deleted or a cell is corrected, never used again after its row is removed. The ledger is `meta/row_ids.csv` (see `scripts/rowids.py`) |
 | `concept` | shared vocabulary | `hemolysis` | shared across analytes |
 
 ### Cross-analyte concepts
@@ -523,7 +523,7 @@ The numbers are those of the criteria list the maintainer works from; 11 to 16 a
 
 ### The manager app
 
-`manager/` is a desktop app (macOS) over the same process. It reads three places - this repository folder, `origin/main` on GitHub and the deployed website - and shows where they differ. It imports archive runs through `scripts/import_archive.py`, and it can change values, delete rows, add a row and delete a table. Each of these is a transaction: a plan is shown, you confirm, the files are edited, the build, the validation and the audit run, and the result is committed locally; on any failure every file is restored. Publishing (the push) is a separate confirmed step. Deleting rows renumbers the rows after them, which the plan states. It can also edit an analyte's name, system, unit, kind of property, APS and synonyms, delete an analyte, and rename a cause or move it to another concept; it edits `scripts/registry.py` for these and verifies that the edited registry is exactly the old one plus the planned change. Folder names, id prefixes and cause keys cannot be changed. See `manager/README.md`.
+`manager/` is a desktop app (macOS) over the same process. It reads three places - this repository folder, `origin/main` on GitHub and the deployed website - and shows where they differ. It imports archive runs through `scripts/import_archive.py`, and it can change values, delete rows, add a row and delete a table. Each of these is a transaction: a plan is shown, you confirm, the files are edited, the build, the validation and the audit run, and the result is committed locally; on any failure every file is restored. Publishing (the push) is a separate confirmed step. Deleting rows retires their ids and changes no other id. It can also edit an analyte's name, system, unit, kind of property, APS and synonyms, delete an analyte, and rename a cause or move it to another concept; it edits `scripts/registry.py` for these and verifies that the edited registry is exactly the old one plus the planned change. Folder names, id prefixes and cause keys cannot be changed. See `manager/README.md`.
 
 ### Adding a table to an existing analyte
 

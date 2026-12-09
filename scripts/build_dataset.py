@@ -10,6 +10,7 @@ sys.path.insert(0, HERE)
 import registry as R
 import parquet_export as PX
 from textrules import find_doi, aps_verdict, absolute_change
+import rowids as RID
 
 DST   = ROOT
 META  = os.path.join(DST, "meta")
@@ -84,6 +85,14 @@ rows_out = collections.defaultdict(list)
 refs = {}
 stats = collections.Counter()
 
+# Row ids are permanent: they come from the ledger meta/row_ids.csv (see rowids.py), which is
+# read here, brought up to date with the tables and written back.
+LEDGER_PATH = os.path.join(META, "row_ids.csv")
+LEDGER = RID.load(LEDGER_PATH)
+import datetime as _dt
+TODAY = os.environ.get("CLED_BUILD_DATE") or _dt.date.today().isoformat()
+_tables_present = set()
+
 for a in sorted(R.TABLE_MAP):
     d = R.ANALYTES[a]
     for table in sorted(R.TABLE_MAP[a]):
@@ -92,9 +101,11 @@ for a in sorted(R.TABLE_MAP):
         with open(path, newline="", encoding="utf-8") as fh:
             rd = csv.DictReader(fh)
             if HDR is None: HDR = rd.fieldnames
+            table_rows = [raw for raw in rd if any((v or "").strip() for v in raw.values())]
+            row_ids = RID.assign(LEDGER, d["prefix"], stem, [tuple((raw.get(c) or "") for c in rd.fieldnames) for raw in table_rows], TODAY)
+            _tables_present.add(RID.table_key(d["prefix"], stem))
             seq = 0
-            for raw in rd:
-                if not any((v or "").strip() for v in raw.values()): continue
+            for raw in table_rows:
                 seq += 1
                 verbatim = re.sub(r"\s+", " ", (raw.get("Interferent") or "")).strip()
                 iid = SYN.get((a, table, verbatim)) or (d["prefix"] + "." + R.TABLE_MAP[a][table])
@@ -145,7 +156,7 @@ for a in sorted(R.TABLE_MAP):
                 abs_std = PX.to_reporting_unit(abs_change, abs_unit, d)
 
                 rec_dir = direction(raw.get("Direction of effect"))
-                rid = f"{d['prefix']}.{stem}.{seq:04d}"
+                rid = row_ids[seq - 1]
                 rec = {
                  "row_id": rid,
                  "analyte_id": d["prefix"], "analyte_folder": a,
@@ -197,6 +208,12 @@ for a in sorted(R.TABLE_MAP):
                 if rk: refs[rk]["analytes"].add(a)
 
 for r in refs.values(): r["analytes"] = ";".join(sorted(r["analytes"]))
+
+RID.retire_missing_tables(LEDGER, _tables_present, TODAY)
+RID.save(LEDGER_PATH, LEDGER)
+_n_active = sum(1 for es in LEDGER.values() for e in es if e["status"] == "active")
+_n_retired = sum(1 for es in LEDGER.values() for e in es) - _n_active
+print(f"row ids: {_n_active} active, {_n_retired} retired (meta/row_ids.csv)")
 
 # ---- JSON ---------------------------------------------------------------
 SLIM = ["row_id","analyte_id","interferent_id","concept","direction","pct_change","plottable",

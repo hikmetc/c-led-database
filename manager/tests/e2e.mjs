@@ -123,7 +123,7 @@ await page.click('#add'); await page.check('#copy'); await page.fill(`#f${notes}
 let h0 = head();
 await page.click('#save');
 let p = await plan({ confirm: false });
-ok(/\.0150\b/.test(p.text) && /\.0160\b/.test(p.text) && /Add a row at the end/.test(p.text) && /renumbers/.test(p.text), 'the plan names the edited row, the deleted row, the added row, and warns about renumbering');
+ok(/\.0150\b/.test(p.text) && /\.0160\b/.test(p.text) && /Add a row at the end/.test(p.text) && /never used again/.test(p.text) && /No other row id changes/.test(p.text), 'the plan names the edited row, the deleted row, the added row, and says that only the deleted id is retired');
 ok(head() === h0 && clean(), 'cancelling the plan changes nothing');
 await page.click('#save');
 p = await plan();

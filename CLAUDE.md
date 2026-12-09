@@ -26,7 +26,8 @@ analyte, every row traceable to a published source by citation, DOI and/or PMID.
    `build/parquet/manifest.json`.
 9. `scripts/registry.py` is the only place analytes, ids and canonical interferents are
    defined. ids: analyte_id = prefix (e.g. `tn`), interferent_id = `<prefix>.<key>`,
-   row_id = `<prefix>.<table stem>.<NNNN>`; the analyte of a row_id is the text before the
+   row_id = `<prefix>.<table stem>.<NNNN>`, permanent (the ledger is `meta/row_ids.csv`, kept
+   by `scripts/rowids.py`: never edit it by hand, never renumber); the analyte of a row_id is the text before the
    first dot.
 
 ## Commands
