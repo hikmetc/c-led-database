@@ -43,6 +43,7 @@ SC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SC)
 sys.path.insert(0, HERE)
 import discovery as DV  # noqa: E402  (literature screening: which things interfere with an analyte)
+import skill_rules as SKR  # noqa: E402  (the database's inclusion rules, added to the manager's copy of the skills)
 
 
 class Problem(Exception):
@@ -226,6 +227,7 @@ def _state():
         "uncommitted": IA.changed_files(),
         "interrupted": interrupted(),
         "busy_elsewhere": busy_elsewhere(),
+        "sessions": {"research": bool((research_state() or {}).get("running")), "discovery": bool(DV.running())},
         "busy": JOB["id"] if JOB["status"] == "running" else None,
     }
 
@@ -728,6 +730,37 @@ def chosen_model(body):
     return model
 
 
+def sandbox_on():
+    """Unattended sessions are confined unless config.json says "sandbox": false."""
+    return load_config().get("sandbox", True) is not False
+
+
+def research_sandbox(archive):
+    """The sandbox of a research session. The archive tool is a trusted local program that moves
+    downloads out of ~/Downloads and starts the PDF converter, so it runs outside the sandbox;
+    every other shell command (python3 with any code, find, cp ...) runs inside it."""
+    tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
+    return DV.sandbox_settings(
+        writable=[archive, "~/Downloads", "~/Library/Logs/FullTextFetcher", "~/Library/Application Support/FullTextFetcher"],
+        unsandboxed=[f'python3 "{tool}" *', f"python3 {tool} *"])
+
+
+def session_confinement(kind):
+    """The sentence of a plan that says what an unattended session can and cannot do."""
+    if not sandbox_on():
+        return ("The session works on its own with a list of allowed tools: reading and writing files, the PubMed and Crossref tools, "
+                "and a list of shell commands (python3, ls, cat, find, cp and similar). The sandbox is switched off in the settings "
+                "(\"sandbox\": false), so this list is all that holds it: python3 can run any code with your user's rights, and the "
+                "session reads text that comes from publishers.")
+    where = ("the literature archive" if kind == "research" else "its own folder")
+    return ("The session works on its own and is confined: its shell commands run in a sandbox, where they can write only into "
+            f"{where} and the temporary folder and have no network access; the file tools reach only its working folders; the only "
+            "network access is the PubMed and Crossref tools. "
+            + ("The archive tool itself runs outside the sandbox, because it moves the downloaded files and starts the PDF converter. "
+               if kind == "research" else "")
+            + "The session reads text that comes from publishers; the sandbox is what limits what such text could make it do.")
+
+
 def chosen_effort(body):
     """The effort level the user picked for an unattended session ('' = the default)."""
     effort = str(body.get("effort") or "").strip()
@@ -786,7 +819,8 @@ def research_rules(p):
     return specimen, extra
 
 
-def research_prompt(p, archive):
+def research_prompt(p, archive, skill=None):
+    skill = skill or SKILL
     tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
     specimen, precheck_extra = research_rules(p)
     precheck = os.path.join(SCRIPTS, "screen_table.py")
@@ -805,6 +839,12 @@ running unattended, directly on the user's Mac in Claude Code, not in a cloud co
 - Only these shell commands are available: python3, sleep, ls, cat, head, tail, grep, wc, find,
   mkdir, cp, date, echo, pdftotext, pdftoppm, pdfinfo. There is no web access other than the
   PubMed and Crossref tools.
+- Shell commands run in a sandbox: they can write only inside the archive and the temporary
+  folder and have no network. The archive tool is the one exception, and only when it is called
+  alone, exactly in the form shown above (no pipe, no redirect, no cd, no second command on the
+  line): then it runs outside the sandbox, which its download and conversion steps need. If a
+  command fails with "Operation not permitted", do not look for a way around it: write what
+  failed into the report and go on.
 - Nobody is watching. Ask no questions. If something required is missing or a step cannot be
   done, write what happened into the run's 05_report summary, say it in your final message, and
   stop. Wait for downloads with sleep-based polling as the skill describes; do not use send_later.
@@ -842,9 +882,9 @@ skills; where a skill says otherwise, these rules win.
   corrections, and put its final summary, with the rows that remain and why, into the report
   under the heading "Pre-check against the inclusion criteria"."""
     if p.get("continue_run"):
-        return f"/{SKILL}\ndevam et {p['continue_run']}\n{note}"
+        return f"/{skill}\ndevam et {p['continue_run']}\n{note}"
     scope = "".join(f"\n{k}: {p[k]}" for k in ("sample_type", "date_range", "platforms") if p.get(k))
-    return (f"/{SKILL}\nuse this skill and prepare table for :\nanalyte: {p['analyte']}\ninterferent: {p['interferent']}\n"
+    return (f"/{skill}\nuse this skill and prepare table for :\nanalyte: {p['analyte']}\ninterferent: {p['interferent']}\n"
             f"analytical performance specification: {p['aps']}{scope}\n{note}")
 
 
@@ -1261,10 +1301,7 @@ def plan(body):
                             "phase starts; without it the full texts cannot be fetched and the run stops at the download.")
         if not ready["converter_ready"]:
             warnings.append("The PDF to Markdown converter is not ready; the extraction would read the PDFs directly.")
-        warnings.append("The session works on its own with a list of allowed tools: reading and writing files, the PubMed and Crossref tools, "
-                        "and a list of shell commands (python3, ls, cat, find, cp and similar). This list is not a sandbox: python3 can run "
-                        "any code with your user's rights, and the session reads text that comes from publishers. It is instructed to work "
-                        "only in its own folder; nothing enforces that.")
+        warnings.append(session_confinement("research"))
         where = ["The literature archive: a new run folder is written (never an existing file).",
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
@@ -1326,10 +1363,7 @@ def plan(body):
         rs = research_state()
         if rs and rs["running"]:
             warnings.append("A research session (Research section) is running at the same time; both draw on the same usage.")
-        warnings.append("The session works on its own with a list of allowed tools: reading and writing files, the PubMed and Crossref tools, "
-                        "and a list of shell commands (python3, ls, cat, find, cp and similar). This list is not a sandbox: python3 can run "
-                        "any code with your user's rights, and the session reads text that comes from publishers. It is instructed to work "
-                        "only in its own folder; nothing enforces that.")
+        warnings.append(session_confinement("discovery"))
         where = ["The manager's own folder: the working files and the result of this search (" + DV.DIR + ").",
                  "This Mac's database, the literature archive, GitHub and the website: not touched.",
                  "You can close the manager; the session goes on and is shown again when you come back."]
@@ -1514,12 +1548,26 @@ def interrupted(during_job=False):
     return {"title": j.get("title", ""), "started": j.get("started", ""), "files": files}
 
 
-def restore_to_last_commit():
-    """Put every tracked file back to the last commit, staged or not, and remove the files that
-    were added since. Returns the files that still differ afterwards (normally none)."""
-    git("reset", "-q", "--hard", "HEAD")
+# what the build writes: meta/, the two top-level documents, and the per-analyte documents beside
+# the database folders. An evidence table, a script or any other file is never one of these.
+GENERATED = re.compile(r"^(?:meta/.+|README\.md|STRUCTURE\.md|[^/]+/[^/]+\.(?:md|csv))$")
+
+
+def restore_to_last_commit(keep=()):
+    """Put the tracked files back to the last commit, staged or not, and remove the files that
+    were added since. Files named in `keep` are not this operation's: they are left exactly as
+    they are. Returns the files that still differ afterwards, `keep` excluded (normally none)."""
+    keep = set(keep)
+    if not keep:
+        git("reset", "-q", "--hard", "HEAD")
+    else:                                            # something else changed meanwhile: touch only what is ours
+        git("reset", "-q")
+        tracked = set(git("ls-files", "-z").split("\0"))
+        ours = [f for f in git("diff", "--name-only", "HEAD").splitlines() if f and f not in keep and f in tracked]
+        for i in range(0, len(ours), 200):
+            git("checkout", "HEAD", "--", *ours[i:i + 200])
     for name in git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
-        if not name:
+        if not name or name in keep:
             continue
         p = os.path.join(ROOT, name)
         try:
@@ -1533,7 +1581,7 @@ def restore_to_last_commit():
                 d = os.path.dirname(d)
         except OSError:
             pass
-    return IA.changed_files()
+    return [f for f in IA.changed_files() if f not in keep]
 
 
 def drop_regenerated():
@@ -1542,20 +1590,22 @@ def drop_regenerated():
     part of any operation, and left as they are they would block every later one. Files that
     are not tracked are never touched. Returns the names that were put back."""
     tracked = set(git("ls-files", "-z").split("\0"))
-    # only what the build writes: meta/, the two top-level documents, and the per-analyte documents
-    # beside the database folders. An evidence table, a script or any other file is never touched.
-    generated = re.compile(r"^(?:meta/.+|README\.md|STRUCTURE\.md|[^/]+/[^/]+\.(?:md|csv))$")
-    stale = [f for f in IA.changed_files() if f in tracked and generated.match(f)]
+    stale = [f for f in IA.changed_files() if f in tracked and GENERATED.match(f)]
     if stale:
         git("checkout", "--", *stale)
         log("  put back to the committed copy (the build writes them differently): " + ", ".join(stale[:6]) + (f" and {len(stale) - 6} more" if len(stale) > 6 else ""))
     return stale
 
 
-def rollback():
+def rollback(keep=()):
+    """Undo the operation. `keep` names files that changed meanwhile and are not the operation's:
+    they are neither undone nor counted against the restore."""
+    keep = set(keep)
     log("Restoring every file to the last commit ...")
+    if keep:
+        log("  left as they are (changed by something else meanwhile): " + ", ".join(sorted(keep)[:6]) + (f" and {len(keep) - 6} more" if len(keep) > 6 else ""))
     try:
-        left = restore_to_last_commit()
+        left = restore_to_last_commit(keep)
     except Problem as e:
         log(f"NOT restored: git could not reset the repository ({str(e)[:300]}). Look at it with git status before doing anything else.")
         return False
@@ -1564,7 +1614,7 @@ def rollback():
     else:
         r = sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
         drop_regenerated()                           # the rebuild must not leave the tree dirty again
-        left = IA.changed_files()
+        left = [f for f in IA.changed_files() if f not in keep]
     if left:
         log("NOT fully restored. These files still differ from the last commit: " + ", ".join(left[:8])
             + (f" and {len(left) - 8} more" if len(left) > 8 else "") + ". Look at them with git status before doing anything else.")
@@ -1572,7 +1622,7 @@ def rollback():
     if r is None or r.returncode != 0 or "all checks passed" not in r.stdout:
         log("Restored: every file is back at the last commit. The data layer could not be rebuilt afterwards; use Refresh, and if the overview looks wrong run the build by hand.")
         return True
-    log("Restored. Nothing was changed.")
+    log("Restored. Nothing was changed." if not keep else "Restored: nothing of this operation is left. The files named above are as they were found.")
     return True
 
 
@@ -1619,15 +1669,29 @@ def still_clean():
                       "Commit or discard that change, then review the operation again.")
 
 
+def foreign_files(mine):
+    """Files that differ from the last commit and are neither the operation's own (`mine`) nor
+    written by the build: something else changed them while the operation ran."""
+    return sorted(f for f in IA.changed_files() if f not in mine and not GENERATED.match(f))
+
+
 def transaction(mutate, message):
     still_clean()
     journal_write(message.splitlines()[0])
+    mine = None
     try:
         mutate()
+        mine = set(IA.changed_files())               # what the operation itself changed
         build_and_check()
+        other = foreign_files(mine)                  # the build takes half a minute: did anything else change meanwhile?
+        if other:
+            raise Problem("A file changed while the data layer was being rebuilt (for example " + other[0] + "). The operation was "
+                          "undone and that file was left as it is. Commit or discard it, then do the operation again.")
         commit(message)
     except Exception:
-        if rollback():
+        # never undo, and never commit, what the operation did not make
+        keep = foreign_files(mine) if mine is not None else []
+        if rollback(keep):
             journal_clear()
         raise
     journal_clear()
@@ -1754,13 +1818,28 @@ def apply_research(p):
     os.chmod(mcp, 0o600)                               # the server definitions may hold keys
     log_path = os.path.join(RESEARCH_DIR, f"{sid}.jsonl")
     model = str(p.get("model") or "").strip()
-    cmd = [claude_binary(), "-p", research_prompt(p, archive), "--output-format", "stream-json", "--verbose",
-           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, "--allowed-tools", *RESEARCH_TOOLS]
+    # The three skills belong to your Claude account and cannot be changed from here. The session
+    # gets the manager's own copy of each, taken now from the copy on this Mac, with the
+    # database's inclusion rules added; the account's skills stay as they are.
+    skills_dir, skill = os.path.join(RESEARCH_DIR, "skills"), None
+    try:
+        prepared = [] if os.environ.get("MANAGER_CLAUDE") else SKR.prepare(skills_dir)     # the test stand-in reads no skill
+    except OSError as e:
+        prepared = []
+        log(f"The skills could not be copied ({e}); the session uses the skills of your account as they are.")
+    if SKR.PIPELINE in prepared:
+        skill = SKR.PIPELINE
+        log("The session uses the manager's copy of your skills (" + ", ".join(prepared) + "), with the inclusion rules of the database added.")
+    cmd = [claude_binary(), "-p", research_prompt(p, archive, skill), "--output-format", "stream-json", "--verbose",
+           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, *(["--add-dir", skills_dir] if skill else []),
+           "--allowed-tools", *RESEARCH_TOOLS]
     if model:
         cmd += ["--model", model]
     effort = str(p.get("effort") or "").strip()
     if effort in DV.EFFORTS:
         cmd += ["--effort", effort]
+    if sandbox_on():
+        cmd += ["--settings", json.dumps(research_sandbox(archive))]
     env = dict(os.environ)
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
@@ -1787,7 +1866,7 @@ def apply_research_stop(_):
 
 
 def apply_discovery(p):
-    DV.start(p, claude_binary(), search_servers())
+    DV.start(p, claude_binary(), search_servers(), sandbox=sandbox_on())
     log("The literature screening has started. Its progress is shown in the Literature screening section.")
     log("You can close the manager; the session goes on and is shown again when you come back.")
 

@@ -97,10 +97,17 @@ What it needs, and checks before it starts:
 What the unattended session is allowed to use: reading and writing files, the two search
 servers (and no other MCP server: `--strict-mcp-config`), and a list of shell commands (`python3`,
 `sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`, `find`, `mkdir`, `cp`, `date`, `echo`,
-`pdftotext`, `pdftoppm`, `pdfinfo`). This is a list of tools, not a sandbox: `python3` can run any
-code with your user's rights, and the session reads text that comes from publishers. It is
-instructed to work in the archive folder only; nothing enforces that. In normal use it never
-touches the database:
+`pdftotext`, `pdftoppm`, `pdfinfo`). The list of tools is not what confines the session: `python3` can run any code. What confines it is
+Claude Code's own sandbox, which the manager switches on for every session it starts
+(`--settings`, on macOS the system's Seatbelt): shell commands can write only into the archive,
+`~/Downloads`, the Full-Text Fetcher's own folders and the temporary folder, and have no network
+access. The file tools reach only the session's working folders. One program runs outside the
+sandbox, the archive tool (`_system/tools/literature_archive.py`), because it moves downloaded
+files and starts the PDF converter; it is exempt only when called alone, without a pipe or a
+second command. To switch the sandbox off (for example if a step of your pipeline needs
+something it blocks), set `"sandbox": false` in
+`~/Library/Application Support/EFLM-LED-Manager/config.json`; the plan then says so. The session
+never touches the database:
 a finished run appears under "New from archive" and goes through screening and import there.
 
 The model is chosen in the form. The list is not fixed: it is read from the installed Claude
@@ -166,7 +173,8 @@ What it needs, and checks before it starts: Claude Code, the two search servers,
 skills). The skill itself is not part of this repository. The session may read and write files,
 use the two search servers and run `python3`, `sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`,
 `find`, `mkdir`, `cp`, `date`, `echo`, and no MCP server other than the two search servers. As in
-Research, this is a list of tools, not a sandbox (`python3` can run any code). With the
+Research, the session's shell commands run in the sandbox: they write only into the search's own
+folder and have no network. With the
 `pubmed-search` server only search and single-article lookup exist, so the skill's steps that
 need related-article, id-conversion or full-text tools are skipped and named in the report.
 
@@ -253,6 +261,17 @@ The same criteria can be applied before a table is imported, with no change to a
 ```bash
 python3 scripts/screen_table.py <extraction table.csv> --analyte "<analyte>"
 ```
+
+The three literature skills (pipeline, screening, extraction) belong to your Claude account;
+Claude Code downloads them and never uploads a change, so they cannot be edited from this Mac
+in a way that lasts. For the sessions it starts, the manager therefore makes its own copy of
+each skill at every start, from the copy that is current on this Mac, and adds the inclusion
+rules of the database at the end (`manager/skill_rules.py`); the copies live under
+`~/Library/Application Support/EFLM-LED-Manager/research/skills/`. Your account's skills are not
+changed. To have the same rules in sessions you start by hand, run
+`python3 manager/skill_rules.py`: it writes the three skills with the rules added into
+"EFLM skills with inclusion rules" on your Desktop, ready to be uploaded in the Claude app
+(Customize, Skills).
 
 A Research session started from the manager is told the inclusion rules of the database (human
 specimens only, the analyte's specimen, one measurement under one cause, no comparator arm as

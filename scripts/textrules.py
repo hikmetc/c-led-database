@@ -56,6 +56,12 @@ def aps_verdict(t):
     t = t or ""
     lead = re.match(r"\s*(not\s+)?significant\b(?!\s+effect\s+cannot)", t, re.I)
     if lead:
+        # the opening is the author's call, but it is a verdict against the APS only when the
+        # sentence does not say that no change could be computed, or that it is the study's own call
+        if re.search(r"cannot be applied|no quantitative|not (?:comput|calculable|quantifiable|derivable)", t, re.I):
+            return "not_computable"
+        if re.search(r"\bper (?:the )?study\b|\bstudy'?s own\b|\bby (?:the )?study\b|\(qualitative\)", t, re.I):
+            return "other"
         return "within" if lead.group(1) else "exceeds"
     if re.match(r"\s*(?:not comput|cannot be calc|not calculable|no quantitative)", t, re.I):
         return "not_computable"
@@ -82,7 +88,7 @@ def aps_verdict(t):
 ABS_UNITS = [
     (r"ph(?:\s*units?)?", "pH"),
     # a percentage that is itself the quantity (COHb, saturation), never "% of baseline" or "%/h"
-    (r"(?:co-?hb\s*)?%\s*(?:-?\s*points?|co-?hb|hbco|of\s+t?hb)?(?:\s*points?)?(?=\s*(?:$|[(;,.]|decrease|increase|lower|higher|fall|rise|co\b|saturation))|(?:co-?hb\s*)?%\s*(?:co-?hb|hbco)\b|percentage\s*points?(?!\s+of\b)", "%"),
+    (r"(?:co-?hb\s*)?%\s*(?:-?\s*points?|co-?hb|hbco|of\s+t(?:otal\s+)?hb)?(?:\s*points?)?(?=\s*(?:$|[(\[;,.]|decrease|increase|lower|higher|fall|rise|co\b|saturation))|(?:co-?hb\s*)?%\s*(?:co-?hb|hbco)\b|percentage\s*points?(?!\s+of\b)", "%"),
     (r"(?:mm\s*hg|torr)", "mmHg"),
     (r"kpa", "kPa"),
     (r"(?:mmol|meq)\s*/\s*l(?:iter|itre)?", "mmol/L"),
@@ -93,19 +99,24 @@ ABS_UNITS = [
     (r"(?:seconds|second|secs|sec|s)", "s"),
 ]
 _ABS = re.compile(r"\s*([-+]?)\s*(\d+(?:[.,]\d+)?)(.*)", re.S)
-_DOWN = re.compile(r"\b(decrease[ds]?|lower|fall|fell|drop(?:ped)?|reduction|reduced)\b", re.I)
+_DOWN = re.compile(r"\b(decrease[ds]?|lower(?!\s+(?:limit|bound|range|ri\b|reference|end))|fall|fell|drop(?:ped)?|reduction|reduced)\b", re.I)
 _UP = re.compile(r"\b(increase[ds]?|higher|rise|rose|gain)\b", re.I)
 
 
-def absolute_change(v):
+def absolute_change(v, unitless=None):
     """(number, unit) from a cell such as "+0.12 INR", "-0.05 pH units (venous - arterial)" or
     "+2.40 % (COHb percentage points)".
 
     (None, None) when the cell does not hold one change: no leading number, a range
-    ("-0.2 to 0.4", "0.5-1.2"), several values ("-0.01 (30m) / -0.02 (60m)"), a rate ("-0.35 s
-    per degree C"), a thousands separator or an exponent. (number, None) when the unit is not
-    one of the recognised ones. An unsigned number followed by "decrease" is negative."""
-    v = (v or "").strip().replace("−", "-").replace("–", "-").replace("—", "-")
+    ("-0.2 to 0.4", "0.5-1.2"), several values ("-0.01 (30m) / -0.02 (60m)", "+0.2 at the lower
+    limit; +0.4 at the upper"), a rate ("-0.35 s per degree C"), a thousands separator or an
+    exponent. (number, None) when the unit is not one of the recognised ones. An unsigned number
+    followed by "decrease" is negative. What stands in brackets after the number (a spread, a
+    confidence interval, a remark) is not part of the value.
+
+    `unitless` names the unit of a bare number, for an analyte that has only one (a pH): "0.03"
+    and "0.03 (arterial - venous)" are then that unit. Without it a bare number has no unit."""
+    v = (v or "").strip().replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-")
     if not v or re.match(r"(?i)not (reported|comput|calcul|applic|stated)", v):
         return None, None
     m = _ABS.match(v)
@@ -123,23 +134,31 @@ def absolute_change(v):
     if not -1e9 < n < 1e9:
         return None, None
     text = rest.strip().lower()
-    text = re.sub(r"^(?:\+/-|±)\s*\d+(?:\.\d+)?\s*", "", text)       # "-3 +/- 5 mm Hg": the unit follows the spread
-    text = re.sub(r"^\(\s*\d+(?:\.\d+)?\s*\)\s*", "", text)               # "-0.35 (0.50) INR units": a spread in brackets
-    text = text.lstrip("( ")                                              # "+0.12 (INR)", "-0.02 (pH units; ...)"
-    unit = None
-    for pattern, name in ABS_UNITS:
-        u = re.match(r"(?:" + pattern + r")(?![a-z/.])", text)
-        if u:
-            unit, text = name, text[u.end():]
+    text = re.sub(r"^(?:\+/-|\u00b1)\s*\d+(?:\.\d+)?\s*", "", text)       # "-3 +/- 5 mm Hg": the unit follows the spread
+    # the unit stands right after the number, inside a bracket ("+0.12 (INR)"), or after a
+    # bracket that holds a spread or an interval ("-0.35 (0.50) INR units", "0.04 (-0.01 to 0.08) mmol/L")
+    unit, tail = None, text
+    for candidate in (text, text.lstrip("( "), re.sub(r"^\s*[(\[][^)\]]*[)\]]\s*", "", text)):
+        for pattern, name in ABS_UNITS:
+            u = re.match(r"(?:" + pattern + r")(?![a-z/])(?!\.[a-z])", candidate)
+            if u:
+                unit, tail = name, candidate[u.end():]
+                break
+        if unit:
             break
-    head = text[:40] if len(text) <= 40 else re.sub(r"\w+$", "", text[:40])     # never judge on a word cut in two ("per|centage")
-    if re.search(r"\bper\b|/\s*[-+]?\d", head):                                     # a rate, or one of several values
+    # judged on what stands outside brackets, up to the next clause
+    outside = re.sub(r"[(\[][^)\]]*[)\]]", " ", tail)
+    clause, _, more = outside.partition(";")
+    head = clause[:40] if len(clause) <= 40 else re.sub(r"\w+$", "", clause[:40])
+    # a rate ("per degree"), a range, or a second value after a slash ("/ -0.02"); "after 30/60 min" is neither
+    if re.search(r"\bper\b|/\s*[-+]\s*\d|\s/\s+\d", head) or re.match(r"\s*(?:/|(?:to|-)\s*[-+]?\d)", head):
         return None, None
-    if re.match(r"\s*(?:per\b|/)", head) or re.match(r"\s*(?:to|-)\s*[-+]?\d", head):   # a rate, or a range after the unit
+    if re.match(r"\s*[-+]\s*\d", more):                                          # "...; +0.4 mmol/L at the upper limit"
         return None, None
-    if not sign:
-        if _DOWN.match(head.strip()) and not _UP.search(head):
-            n = -n
+    if not sign and _DOWN.match(head.strip()) and not _UP.search(head):
+        n = -n
+    if unit is None and unitless and re.fullmatch(r"\s*(?:[(\[;,.].*)?", text, re.S):
+        unit = unitless                              # a bare number of an analyte with a single unit
     return n, unit
 
 

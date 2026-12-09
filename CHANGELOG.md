@@ -3,6 +3,20 @@
 ## Unreleased
 
 ### Changed
+- Manager: unattended sessions are confined by Claude Code's own sandbox. Their shell commands
+  can write only into the session's folders and have no network access; in a Research session
+  the archive tool alone runs outside it. `"sandbox": false` in the manager's config switches it
+  off. The plan says which of the two applies.
+- Manager: a Research session uses the manager's own copy of the three literature skills, made
+  at every start from the copy on this Mac, with the inclusion rules of the database added
+  (`manager/skill_rules.py`). The account's skills are not changed.
+- Manager: an operation commits and undoes only its own files. A file changed by something else
+  while the data layer is rebuilt stops the operation and is left as it is.
+- Build: the written verdict is `not_computable` when the sentence says no change could be
+  computed and `other` when it states the study's own call, whatever word it opens with. A bare
+  number in an absolute-change cell of a pH table is read in pH units. A value followed by a
+  bracketed interval, "of total Hb" or a square bracket keeps its unit; two values in two
+  clauses are not read as one.
 - Row ids are permanent. A row keeps its id when other rows are deleted or rejected and when
   one of its cells is corrected; the number of a removed row is never used again. The ledger
   `meta/row_ids.csv` (written by `scripts/rowids.py`, read and updated by the build, checked by

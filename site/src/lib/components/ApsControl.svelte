@@ -32,7 +32,8 @@
 		const v = cleanAbsolute(Number(String(raw).replace(',', '.')));
 		// an unusable entry (0, a negative number) is not left standing in the box as if it applied
 		rejected = raw.trim() !== '' && !Number.isFinite(v) ? 'The APS must be a number greater than 0.' : '';
-		if (!Number.isFinite(v)) el.value = Number.isFinite(spec.value) ? String(spec.value) : '';
+		if (raw.trim() === '') onchange({ kind: 'absolute', value: null, unit: spec.unit });       // emptied on purpose: no APS entered
+		else if (!Number.isFinite(v)) el.value = Number.isFinite(spec.value) ? String(spec.value) : '';
 		else onchange({ kind: 'absolute', value: v, unit: spec.unit });
 	}
 	function setUnit(unit: string) {

@@ -409,7 +409,11 @@ def main():
             say(f"      {k:17}: {v}")
     say(f"  interferent      : {prefix}.{key}" + (f"   NEW: \"{new_cause[0]}\", concept \"{new_cause[1]}\"" if new_cause else f"   ({R.CANON[folder][key][0]})"))
     say(f"  destination      : {folder}/database/{dest_name}" + ("   (UPDATE of an existing table)" if updating else ""))
-    if run_aps is not None and abs(float(run_aps) - float(db_aps)) > 1e-9:
+    _abs_default = (not new_analyte) and R.ANALYTES[folder].get("aps_absolute") not in (None, "")
+    if _abs_default:
+        say(f"  NOTE: the default APS of this analyte is an absolute value ({R.ANALYTES[folder]['aps_absolute']} {R.ANALYTES[folder].get('aps_absolute_unit', '')}); "
+            "the verdict text of the run refers to its own APS and is kept as a record.")
+    elif run_aps is not None and abs(float(run_aps) - float(db_aps)) > 1e-9:
         say(f"  WARNING: this run was extracted against an APS of {run_aps} %, the database uses {db_aps} % for this analyte.\n"
             "           Verdict text inside the table refers to the run's APS; numeric verdicts are recomputed.")
     if updating:

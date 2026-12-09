@@ -26,6 +26,9 @@ for cell, want in [
     ("-0.35 (0.50) INR units", (-0.35, "INR")), ("+0.12 (INR)", (0.12, "INR")), ("- 4 mmHg", (-4.0, "mmHg")),
     ("8,2 mmHg (x)", (8.2, "mmHg")), ("1.5 mm Hg decrease", (-1.5, "mmHg")),
     ("13.8% decrease (absolute COHb difference, percentage points: 51.5% to 37.7%)", (-13.8, "%")),
+    ("0.59 s (bias, 95% CI 0.31/0.86)", (0.59, "s")), ("-0.036 pH units (maximum) after 30/60 min", (-0.036, "pH")),
+    ("0.04 (-0.01 to 0.08) mmol/L (Bland-Altman bias)", (0.04, "mmol/L")), ("+2.02 COHb% of total Hb (percentage points)", (2.02, "%")),
+    ("-0.06% [95% LOA -0.19; 0.08]", (-0.06, "%")), ("0.5 mmol/L lower limit", (0.5, "mmol/L")), ("0.3 mmol/l.", (0.3, "mmol/L")),
 ]:
     ok(T.absolute_change(cell) == want, f"{cell!r} is read as {want}, got {T.absolute_change(cell)}")
 for cell in ["-11 mm Hg to -44 mm Hg", "-0.2 to 0.4 mmol/L", "0.05-1.57% (median 0.67%)", "-0.35 s per degree C at 37 C",
@@ -35,6 +38,11 @@ for cell in ["-11 mm Hg to -44 mm Hg", "-0.2 to 0.4 mmol/L", "0.05-1.57% (median
 for cell in ["0.5 s.d.", "2 % of baseline", "0.5 %/h", "-35.0 percentage points of PT activity", "0.08"]:
     ok(T.absolute_change(cell)[1] is None, f"{cell!r} has no unit that may be judged, got {T.absolute_change(cell)}")
 
+ok(T.absolute_change("+0.2 mmol/L at lower RI limit; +0.4 mmol/L at upper RI limit") == (None, None), "two values in two clauses are not one change")
+ok(T.absolute_change("0.08") == (0.08, None) and T.absolute_change("0.08", "pH") == (0.08, "pH") and T.absolute_change("0.03 (arterial - venous)", "pH") == (0.03, "pH"),
+   "a bare number has a unit only for an analyte that has a single unit")
+ok(T.absolute_change("0.5 s.d.", "pH") == (0.5, None) and T.absolute_change("0.59 s", "pH") == (0.59, "s"), "...and never when other words or another unit follow")
+
 # ---- the verdict that was written
 for text, want in [
     ("Significant - +20% exceeds user APS 3%", "exceeds"), ("Not significant - does not exceed user APS 2%", "within"),
@@ -42,6 +50,8 @@ for text, want in [
     ("Significant at low cTnI - exceeds; not significant at higher (within)", "exceeds"),
     ("Not computable vs user APS 1.5% - exceeds the study criterion", "not_computable"),
     ("not reported in the information source", "not_reported"), ("No call", "other"), ("", "other"),
+    ("Significant per the study's own limit; user APS 3% cannot be applied numerically", "not_computable"),
+    ("Not significant up to 50 ul per study; user APS 3%", "other"),
 ]:
     ok(T.aps_verdict(text) == want, f"{text!r} is a verdict of {want}, got {T.aps_verdict(text)}")
 

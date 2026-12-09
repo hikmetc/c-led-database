@@ -148,10 +148,12 @@ for a in sorted(R.TABLE_MAP):
                     pct = number(raw.get("Percentage change (as reported)")); pct_src = "as_reported"
                 if pct is None: pct_src = None
                 verdict = aps_verdict(raw.get("Clinical significance vs user APS"))
-                abs_change, abs_unit = absolute_change(raw.get("Absolute change (calculated)"))
+                # a pH has one unit only, so a bare number in its absolute-change cells is in pH units
+                _bare = "pH" if PX.reporting_unit(d) == "pH" else None
+                abs_change, abs_unit = absolute_change(raw.get("Absolute change (calculated)"), _bare)
                 abs_src = "calculated"
                 if abs_change is None:
-                    abs_change, abs_unit = absolute_change(raw.get("Absolute change (as reported)")); abs_src = "as_reported"
+                    abs_change, abs_unit = absolute_change(raw.get("Absolute change (as reported)"), _bare); abs_src = "as_reported"
                 if abs_change is None: abs_src = None
                 abs_std = PX.to_reporting_unit(abs_change, abs_unit, d)
 

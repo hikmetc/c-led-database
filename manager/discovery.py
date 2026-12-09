@@ -347,6 +347,19 @@ def end_process(pid, started="", patience=6.0):
     return not proc_alive(pid, started)
 
 
+def sandbox_settings(writable=(), unsandboxed=()):
+    """Settings for one unattended session that confine its shell commands with Claude Code's own
+    sandbox (on macOS the system's Seatbelt): they can write only into the session's working
+    folder, the folders given with --add-dir, the temporary folder and `writable`; they have no
+    network access. `unsandboxed` are command patterns that run outside it (a trusted local
+    program that has to reach other folders). The file tools are confined to the working folders
+    by Claude Code itself; the search servers are separate processes and are not affected."""
+    return {"sandbox": {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
+                        "excludedCommands": list(unsandboxed),
+                        "filesystem": {"allowWrite": list(writable)},
+                        "network": {"allowedDomains": []}}}
+
+
 def evidence_rows(d):
     """evidence.csv as a list of dicts; rows that do not have the 14 columns are left out."""
     path = os.path.join(d, "evidence.csv")
@@ -638,7 +651,7 @@ def slug(text):
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", text.lower())).strip("-")[:40] or "analyte"
 
 
-def start(p, claude, servers):
+def start(p, claude, servers, sandbox=True):
     """Start a new search, or continue an existing one (p['continue'] = its id). Returns the id."""
     skill = skill_dir()
     if not skill:
@@ -680,6 +693,8 @@ def start(p, claude, servers):
         cmd += ["--model", model]
     if effort:
         cmd += ["--effort", effort]
+    if sandbox:                                        # the search writes only into its own folder
+        cmd += ["--settings", json.dumps(sandbox_settings())]
     env = dict(os.environ)
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),

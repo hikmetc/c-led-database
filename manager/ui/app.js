@@ -137,6 +137,10 @@ async function refresh(all = false) {
 	}
 	const pending = archive.filter((r) => r.status === 'new' || r.status === 'update').length;
 	$('#n-archive').textContent = pending || '';
+	if (S.sessions) {                                 // a running session shows on its section wherever you are
+		$('#n-research').textContent = S.sessions.research ? '1' : '';
+		$('#n-discovery').textContent = S.sessions.discovery ? '1' : '';
+	}
 	$('#n-changes').textContent = S.unpublished.commits.length || '';
 	$('#publish').hidden = !S.unpublished.commits.length;
 	$('#conn').textContent = S.online ? 'Connected to GitHub' : 'GitHub not reachable; showing the last known state';
