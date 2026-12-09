@@ -3,6 +3,17 @@
 ## Unreleased
 
 ### Changed
+- Absolute changes are brought to one unit per analyte, its reporting unit (the first recognised
+  unit in the registry record's `unit`: mmHg for pO2 and pCO2, ng/L for troponin, ng/mL for
+  digoxin, INR, pH, %, mmol/L). Only exact conversions are made: kPa and mmHg, ng/mL and ng/L,
+  and nmol/L where the record gives the molar mass (`molar_mass`, set for digoxin: 780.95 g/mol,
+  C41H64O14). Schema 1.2 adds `abs_change_std` and `abs_unit_std`; `abs_change` and `abs_unit`
+  keep the value as read from the source. An absolute APS is in the reporting unit and is
+  compared with the converted value, so one absolute APS covers every row that states an
+  absolute change in a convertible unit (troponin 399 rows, 131 of them converted; digoxin
+  1,963, 436 converted; pO2 305, 66 converted). The website shows the value printed in the
+  source beside the converted one. Seconds are not converted to an INR. This replaces the unit
+  list of the absolute APS introduced above; the evidence tables are unchanged.
 - The default APS of an analyte can be an absolute value. Its registry record may carry
   `aps_absolute` and `aps_absolute_unit`; when it does, `exceeds_aps`, the per-analyte documents,
   the matrix and the concept pages judge its rows by their absolute change in that unit, and the

@@ -41,29 +41,31 @@ test('an absolute APS judges the rows by their absolute change in the chosen uni
 	await expect(page).not.toHaveURL(/apsin=|aps=/);
 });
 
-test('a link with an absolute APS but no unit is completed with the unit it uses', async ({ page }) => {
+test('a link with an absolute APS needs no unit: it is the reporting unit of the analyte', async ({ page }) => {
 	await page.goto('analyte/po2/?apsin=abs&aps=3');
 	await expect(page.getByTestId('result-summary')).toContainText('3 mmHg APS (custom)');
-	await expect(page).toHaveURL(/apsunit=mmHg/);
+	await expect(page.getByTestId('aps-unit')).toHaveValue('mmHg');
 });
 
-test('the unit of an absolute APS decides which rows can be judged', async ({ page }) => {
-	await page.goto('analyte/po2/?apsin=abs&apsunit=kPa&aps=0.5');
-	await expect(page.getByTestId('result-summary')).toContainText('0.5 kPa APS (custom)');
+test('changes reported in another unit are converted, and the source value stays visible', async ({ page }) => {
+	// pO2 is reported in mmHg; a quarter of its absolute changes are printed in kPa
+	await page.goto('analyte/po2/?apsin=abs&aps=3');
+	await expect(page.getByTestId('aps-unit').locator('option')).toHaveCount(1);
 	const n = (t: string | null) => Number(/of ([\d,]+) numeric results exceed/.exec(t ?? '')?.[1].replace(',', ''));
-	const kpa = n(await page.getByTestId('result-summary').textContent());
-	// a row reported in the other unit shows its own change, not the "Not reported" of a missing value
-	await page.getByTestId('only-not-plottable').click();
-	// (its Change cell reads "+5 mmHg"; a row with no absolute change at all says so)
-	await expect(page.locator('[role="rowgroup"]').last()).toContainText(/[+\u2212][\d.]+ mmHg/);
-	await expect(page.locator('[role="rowgroup"]').last()).toContainText('No absolute change');
-	// another unit asks for its own value: 0.5 kPa is not 0.5 mmHg
-	await page.getByTestId('aps-unit').selectOption('mmHg');
-	await expect(page.getByTestId('aps-state')).toContainText('Enter an absolute APS');
-	await page.getByTestId('aps-input').fill('0.5');
-	await page.getByTestId('aps-input').blur();
-	await expect(page.getByTestId('result-summary')).toContainText('0.5 mmHg APS (custom)');
-	const mmhg = n(await page.getByTestId('result-summary').textContent());
-	expect(kpa).toBeGreaterThan(0);
-	expect(mmhg).toBeGreaterThan(kpa);
+	expect(n(await page.getByTestId('result-summary').textContent())).toBeGreaterThan(280);
+	// a converted cell carries the printed value in its title, for sighted and screen-reader users
+	const converted = page.locator('[role="rowgroup"] span[title*="In the source"]').first();
+	await expect(converted).toHaveAttribute('title', /In the source: [+\u2212][\d.]+ kPa, converted to mmHg/);
+	await converted.click();
+	await expect(page.getByTestId('abs-source')).toContainText(/In the source: [+\u2212][\d.]+ kPa, converted to mmHg/);
+});
+
+test('a unit of another kind is not converted: seconds are not an INR', async ({ page }) => {
+	await page.goto('analyte/inr/?apsin=abs&aps=0.2');
+	await expect(page.getByTestId('result-summary')).toContainText('0.2 INR APS (custom)');
+	// about a thousand INR rows are judged; the changes printed in seconds (another thousand) are not
+	const judged = Number(/of ([\d,]+) numeric results exceed/.exec((await page.getByTestId('result-summary').textContent()) ?? '')?.[1].replace(',', ''));
+	expect(judged).toBeGreaterThan(900);
+	expect(judged).toBeLessThan(1200);
+	await expect(page.getByTestId('aps-unit').locator('option')).toHaveCount(1);
 });

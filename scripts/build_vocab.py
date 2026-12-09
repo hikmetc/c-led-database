@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import registry as R
-from parquet_export import ABS_UNIT_NAMES
+from parquet_export import ABS_UNIT_NAMES, reporting_unit
 
 DST   = ROOT
 META = os.path.join(DST, "meta"); os.makedirs(META, exist_ok=True)
@@ -23,8 +23,12 @@ def _check_registry():
         if v is not None or u not in (None, ""):
             if not isinstance(v, (int, float)) or isinstance(v, bool) or not (0 < v < float("inf")):
                 probs.append(f"ANALYTES['{a}']['aps_absolute'] must be a number greater than 0 (or be left out together with aps_absolute_unit)")
-            if u not in ABS_UNIT_NAMES:
-                probs.append(f"ANALYTES['{a}']['aps_absolute_unit'] must be one of {', '.join(ABS_UNIT_NAMES)}")
+            if u != reporting_unit(d):
+                probs.append(f"ANALYTES['{a}']['aps_absolute_unit'] must be the analyte's reporting unit ({reporting_unit(d) or 'none is recognised in its unit text'}): "
+                             "absolute changes are brought to that unit")
+        m = d.get("molar_mass")
+        if m is not None and (not isinstance(m, (int, float)) or isinstance(m, bool) or not (0 < m < 1e7)):
+            probs.append(f"ANALYTES['{a}']['molar_mass'] must be a number of g/mol greater than 0 (or be left out)")
     pref = [d["prefix"] for d in R.ANALYTES.values() if "prefix" in d]
     for p in set(pref):
         if pref.count(p) > 1: probs.append(f"prefix '{p}' is used by more than one analyte")

@@ -245,7 +245,7 @@ def database():
         reg = R.ANALYTES[folder]
         out.append({"folder": folder, "id": a["analyte_id"], "component": a["component"], "system": a["system"],
                     "unit": a["unit"], "aps": a["aps_percent"], "aps_text": aps_text(reg), "aps_kind": PX.default_aps(reg)[0],
-                    "aps_absolute": reg.get("aps_absolute"), "aps_absolute_unit": reg.get("aps_absolute_unit", ""), "abs_units": PX.ABS_UNIT_NAMES,
+                    "aps_absolute": reg.get("aps_absolute"), "aps_absolute_unit": reg.get("aps_absolute_unit", ""), "abs_unit": PX.reporting_unit(reg) or "",
                     "rows": a["evidence_rows"], "tables": tables, "causes": causes,
                     "kind_of_property": reg["kind_of_property"], "aps_note": reg.get("aps_note", ""), "synonyms": reg.get("synonyms", "")})
     return out
@@ -473,6 +473,7 @@ def analyte_block(folder, a):
     return (f' {q(folder)}: dict(\n    prefix={q(a["prefix"])}, component={q(a["component"])}, system={q(a["system"])},\n'
             f'    kind_of_property={q(a["kind_of_property"])}, unit={q(a["unit"])},\n'
             f'    aps_percent={float(a["aps_percent"])!r}, aps_note={q(a.get("aps_note", ""))},\n' + absolute
+            + (f'    molar_mass={float(a["molar_mass"])!r},\n' if isinstance(a.get("molar_mass"), (int, float)) else "")
             + f'    synonyms={q(a.get("synonyms", ""))}),\n')
 
 
@@ -501,6 +502,8 @@ def registry_edit_analyte(folder, changes):
     expected[folder]["aps_percent"] = float(expected[folder]["aps_percent"])
     if PX.default_aps(new)[0] == "absolute":
         expected[folder].update(aps_absolute=float(new["aps_absolute"]), aps_absolute_unit=str(new["aps_absolute_unit"]))
+    if isinstance(new.get("molar_mass"), (int, float)):
+        expected[folder]["molar_mass"] = float(new["molar_mass"])
     return text, expected, R
 
 
@@ -1043,9 +1046,11 @@ def plan(body):
                 raise Problem("The absolute APS must be a number.")
             if not (0 < value < 1e6) or value != value:
                 raise Problem("The absolute APS must be greater than 0.")
-            unit = str(body.get("aps_absolute_unit") or "")
-            if unit not in PX.ABS_UNIT_NAMES:
-                raise Problem("Please choose the unit of the absolute APS from the list.")
+            # an absolute APS is in the analyte's reporting unit: absolute changes are brought to it
+            unit = PX.reporting_unit(dict(old, **changes))
+            if not unit:
+                raise Problem("No unit is recognised in this analyte's Unit text, so an absolute APS cannot be set. "
+                              "Begin the Unit with one of: " + ", ".join(PX.ABS_UNIT_NAMES) + ".")
             if not was_absolute or abs(value - float(old["aps_absolute"])) > 1e-12:
                 changes["aps_absolute"] = value
             if not was_absolute or unit != old.get("aps_absolute_unit"):
@@ -1072,7 +1077,8 @@ def plan(body):
             if PX.default_aps(dict(old, **changes))[0] == "absolute":
                 unit = dict(old, **changes)["aps_absolute_unit"]
                 warnings.append(f"The default APS of this analyte becomes an absolute value, {new_default}. Every row of its {n} tables is then judged "
-                                f"by its absolute change, and only rows that report one in {unit} can be judged; the others are \"not computable\". "
+                                f"by its absolute change in {unit}. Changes reported in another unit of the same kind are converted; a row with "
+                                f"no absolute change, or one that cannot be converted, is \"not computable\". "
                                 "Readers of the website can still switch to a percentage. The verdict text inside the tables is not rewritten, "
                                 "and criterion 17 of the screening (verdict against the percent change) no longer applies to this analyte.")
             else:

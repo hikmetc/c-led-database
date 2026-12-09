@@ -74,7 +74,8 @@
 	// what differs from it.
 	const fallback = $derived(defaultSpec(analyte));
 	const kind = $derived<'percent' | 'absolute'>(view.apsKind ?? fallback.kind);
-	const unit = $derived(kind === 'absolute' ? (view.apsUnit ?? (fallback.kind === 'absolute' ? fallback.unit : null) ?? allUnits[0]?.unit ?? null) : null);
+	// an absolute APS is in the analyte's reporting unit; changes reported in another unit of the same kind are converted to it
+	const unit = $derived(kind === 'absolute' ? (view.apsUnit ?? (fallback.kind === 'absolute' ? fallback.unit : null) ?? analyte.abs_unit ?? allUnits[0]?.unit ?? null) : null);
 	const aps = $derived(
 		view.aps ?? (kind === 'percent' ? analyte.aps_percent : fallback.kind === 'absolute' && unit === fallback.unit ? fallback.value : NaN)
 	);

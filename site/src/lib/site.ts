@@ -47,6 +47,7 @@ export function buildIndex(data: SiteData): SiteIndex | null {
 			aps_kind: rec?.aps_kind ?? 'percent',
 			aps_absolute: rec?.aps_absolute ?? null,
 			aps_absolute_unit: rec?.aps_absolute_unit ?? null,
+			abs_unit: rec?.abs_unit || null,
 			aps_type: rec?.aps_type ?? '',
 			aps_note: rec?.aps_note ?? '',
 			synonyms: rec?.synonyms ?? '',

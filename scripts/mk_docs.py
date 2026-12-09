@@ -42,7 +42,8 @@ def gen(root, distributed):
         L += ["",
              (f"The APS of this analyte is an absolute value. A row exceeds it when the absolute value of its "
               f"absolute change, reported in {a['aps_absolute_unit']}, is greater than the APS; nothing else decides it. "
-              f"A row with no absolute change in that unit cannot be judged and is counted as such. "
+              f"A change reported in another unit of the same kind is converted first. A row with no absolute change, "
+              f"or one that cannot be converted, cannot be judged and is counted as such. "
               if a.get("aps_kind") == "absolute" else
               f"A row exceeds the APS when the absolute value of its numeric percent change is greater "
               f"than the APS; nothing else decides it. A row without a numeric percent change cannot be "
@@ -227,7 +228,8 @@ def gen(root, distributed):
      "`aps_percent`, plus `exceeds_aps` precomputed for the selected APS. To honour a user-supplied "
      "APS, recompute `abs(pct_change) > user_aps` client-side. A row whose `pct_change` is null cannot be judged against any "
      "APS; do not substitute the `aps_verdict` string, which is the wording of the extraction and not a calculation. "
-     "For an absolute APS, compare `abs(abs_change)` with it for rows whose `abs_unit` is the unit of that APS; units are never converted.",
+     "For an absolute APS, compare `abs(abs_change_std)` with it: that column holds the change in the analyte's reporting unit "
+     "(`abs_unit_std`), converted where the conversion is exact; `abs_change` and `abs_unit` keep the value as read from the source.",
      f"- **Charts.** Only {plott:,} of {rows:,} rows ({plott*100//rows}%) carry a numeric effect "
      "size, because many sources report an effect only in words or only in absolute units. Use the "
      "`plottable` flag to decide whether to draw: render a chart from the plottable subset and show "

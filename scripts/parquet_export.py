@@ -16,7 +16,7 @@ to record the Parquet column name of every source column in the data dictionary)
 """
 import json, os, re, shutil
 
-SCHEMA_VERSION = "1.1"          # 1.1 adds abs_change, abs_unit, abs_change_source to the slim files
+SCHEMA_VERSION = "1.2"          # 1.1: abs_change, abs_unit, abs_change_source; 1.2: abs_change_std, abs_unit_std
 ZSTD_LEVEL = 19                 # decompression speed does not depend on the level
 ROW_GROUP_ANALYTE = 10_000      # rows per row group in per-analyte files
 ROW_GROUP_ALL = 8_192           # rows per row group in slim_all (sorted, so filters prune)
@@ -26,6 +26,45 @@ ROW_GROUP_DETAIL = 2_000       # detail files are sorted by row_id, so a single-
 # The units an absolute change is read into (abs_unit), and so the units an absolute APS can be
 # given in. build_dataset.py holds the spellings that are read as each of them.
 ABS_UNIT_NAMES = ["pH", "%", "mmHg", "kPa", "mmol/L", "nmol/L", "ng/mL", "ng/L", "INR", "s"]
+
+
+KPA_TO_MMHG = 760 / 101.325        # exact by definition of the two units
+
+
+def reporting_unit(analyte):
+    """The unit an analyte's absolute changes are brought to, and so the unit of an absolute APS:
+    the first recognised unit named in the registry record's `unit` text ("mmHg (kPa)" -> mmHg,
+    "ng/L (pg/mL)" -> ng/L, "ratio (INR); s (PT)" -> INR, "% of total haemoglobin" -> %)."""
+    import re
+    text = str(analyte.get("unit") or "")
+    found = []
+    for name in ABS_UNIT_NAMES:
+        pattern = {"%": r"%", "s": r"(?<![A-Za-z])s(?![A-Za-z/])", "pH": r"\bpH\b"}.get(name, r"(?<![A-Za-z/])" + re.escape(name) + r"(?![A-Za-z/])")
+        m = re.search(pattern, text)
+        if m:
+            found.append((m.start(), name))
+    return min(found)[1] if found else None
+
+
+def to_reporting_unit(value, unit, analyte):
+    """An absolute change in the analyte's reporting unit, or None when it cannot be brought
+    there. Only conversions that are exact are made: kPa and mmHg; ng/mL and ng/L; and, for an
+    analyte whose record gives its molar mass (g/mol), nmol/L and the mass units. A unit of
+    another kind (seconds for an INR, an unrecognised unit) is never converted."""
+    target = reporting_unit(analyte)
+    if value is None or not unit or not target:
+        return None
+    if unit == target:
+        return value
+    molar = analyte.get("molar_mass")
+    molar = float(molar) if isinstance(molar, (int, float)) and not isinstance(molar, bool) and molar > 0 else None
+    factors = {("kPa", "mmHg"): KPA_TO_MMHG, ("mmHg", "kPa"): 1 / KPA_TO_MMHG,
+               ("ng/mL", "ng/L"): 1000.0, ("ng/L", "ng/mL"): 0.001}
+    if molar:                                   # 1 nmol/L = molar_mass ng/L
+        factors.update({("nmol/L", "ng/L"): molar, ("ng/L", "nmol/L"): 1 / molar,
+                        ("nmol/L", "ng/mL"): molar / 1000, ("ng/mL", "nmol/L"): 1000 / molar})
+    f = factors.get((unit, target))
+    return None if f is None else float(f"{value * f:.6g}")
 
 
 def default_aps(analyte):
@@ -39,9 +78,10 @@ def default_aps(analyte):
 
 
 def exceeds_default(analyte, pct, abs_change, abs_unit):
-    """True / False / None (cannot be judged) for one row against the analyte's default APS."""
+    """True / False / None (cannot be judged) for one row against the analyte's default APS.
+    An absolute APS is in the reporting unit, and the row's change is brought to that unit."""
     kind, value, unit = default_aps(analyte)
-    v = pct if kind == "percent" else (abs_change if abs_unit == unit else None)
+    v = pct if kind == "percent" else (to_reporting_unit(abs_change, abs_unit, analyte) if unit == reporting_unit(analyte) else None)
     return None if v is None else abs(v) > value
 
 
@@ -85,6 +125,8 @@ SLIM_FIELDS = [
     ("abs_change", "float64"),
     ("abs_unit", "string"),
     ("abs_change_source", "string"),
+    ("abs_change_std", "float64"),
+    ("abs_unit_std", "string"),
     ("realistic_concentration", "string"),
     ("design_appropriate", "string"),
     ("clinically_significant", "string"),

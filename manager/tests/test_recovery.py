@@ -170,8 +170,10 @@ ok(idle, "with no operation running, quitting ends the back end at once")
 # --- 5. the default APS of an analyte as an absolute value, and back to a percentage
 import sqlite3
 start()
-code, err = call("/api/plan", {"op": "edit_analyte", "analyte": "ph_blood", "aps_kind": "absolute", "aps_absolute": "0.03", "aps_absolute_unit": "furlong"})
-ok(code == 400 and "unit" in err["error"], "an absolute APS needs one of the units the rows are read in")
+code, err = call("/api/plan", {"op": "edit_analyte", "analyte": "ph_blood", "aps_kind": "absolute", "aps_absolute": "0", "unit": "pH unit"})
+ok(code == 400 and "greater than 0" in err["error"], "an absolute APS must be greater than 0")
+code, err = call("/api/plan", {"op": "edit_analyte", "analyte": "ph_blood", "aps_kind": "absolute", "aps_absolute": "0.03", "unit": "furlong"})
+ok(code == 400 and "No unit is recognised" in err["error"], "an absolute APS needs a reporting unit the build can read")
 code, plan = call("/api/plan", {"op": "edit_analyte", "analyte": "ph_blood", "aps_kind": "absolute", "aps_absolute": "0,03", "aps_absolute_unit": "pH"})
 ok(code == 200 and any("0.03 pH" in l for l in plan["lines"]) and any("absolute change" in w for w in plan["warnings"]),
    "the plan names the new default APS and says how rows are judged under it")
@@ -181,7 +183,7 @@ reg = open(os.path.join(REPO, "scripts", "registry.py"), encoding="utf-8").read(
 rec = next(a for a in json.load(open(os.path.join(REPO, "meta", "analytes.json"), encoding="utf-8")) if a["analyte_folder"] == "ph_blood")
 con = sqlite3.connect(os.path.join(REPO, "build", "cled.sqlite"))
 judged, exceed = con.execute("select sum(exceeds_aps is not null), sum(exceeds_aps = 1) from evidence where analyte_folder = 'ph_blood'").fetchone()
-want = con.execute("select count(*), sum(abs(abs_change) > 0.03) from evidence where analyte_folder = 'ph_blood' and abs_unit = 'pH' and abs_change is not null").fetchone()
+want = con.execute("select count(*), sum(abs(abs_change_std) > 0.03) from evidence where analyte_folder = 'ph_blood' and abs_unit_std = 'pH'").fetchone()
 con.close()
 ok(job["status"] == "done" and "aps_absolute=0.03, aps_absolute_unit=\"pH\"" in reg and rec["aps_kind"] == "absolute" and rec["aps_absolute"] == 0.03 and rec["aps_absolute_unit"] == "pH",
    "the registry and the analyte record carry the absolute default")

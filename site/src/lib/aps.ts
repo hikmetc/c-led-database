@@ -31,6 +31,16 @@ export interface Measured {
 	pct_change: number | null;
 	abs_change?: number | null;
 	abs_unit?: string | null;
+	abs_change_std?: number | null;
+	abs_unit_std?: string | null;
+}
+
+/** The absolute change of a row in the analyte's reporting unit, with that unit; the change as
+ * read from the source when the data has no converted column (schema 1.1). */
+export function standardChange(row: Measured): { value: number | null; unit: string | null } {
+	if (row.abs_change_std !== undefined || row.abs_unit_std !== undefined)
+		return isNumber(row.abs_change_std) && row.abs_unit_std ? { value: row.abs_change_std, unit: row.abs_unit_std } : { value: null, unit: null };
+	return isNumber(row.abs_change) && row.abs_unit ? { value: row.abs_change, unit: row.abs_unit } : { value: null, unit: null };
 }
 
 /** The APS an analyte is judged against by default: an absolute value when its record carries one. */
@@ -52,7 +62,8 @@ export function percentSpec(value: number): ApsSpec {
 /** The change of a row that this kind of APS is compared with, or null when the row has none. */
 export function measuredValue(row: Measured, kind: ApsKind, unit: string | null): number | null {
 	if (kind === 'percent') return isNumber(row.pct_change) ? row.pct_change : null;
-	return isNumber(row.abs_change) && !!unit && row.abs_unit === unit ? row.abs_change : null;
+	const std = standardChange(row);
+	return std.value !== null && !!unit && std.unit === unit ? std.value : null;
 }
 
 export function judgeValue(value: number | null | undefined, aps: number): Judgement {
@@ -80,7 +91,10 @@ export function summarizeValues(values: Iterable<number | null>, aps: number): A
 /** The units in which the rows report an absolute change, most frequent first. */
 export function unitCounts(rows: Iterable<Measured>): { unit: string; n: number }[] {
 	const m = new Map<string, number>();
-	for (const r of rows) if (isNumber(r.abs_change) && r.abs_unit) m.set(r.abs_unit, (m.get(r.abs_unit) ?? 0) + 1);
+	for (const r of rows) {
+		const std = standardChange(r);
+		if (std.value !== null && std.unit) m.set(std.unit, (m.get(std.unit) ?? 0) + 1);
+	}
 	return [...m.entries()].map(([unit, n]) => ({ unit, n })).sort((a, b) => b.n - a.n || a.unit.localeCompare(b.unit));
 }
 

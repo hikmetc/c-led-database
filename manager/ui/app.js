@@ -307,8 +307,8 @@ function editAnalyteSheet(a) {
 			</div></div>
 		<div class="two" id="e-abs" ${a.aps_kind === 'absolute' ? '' : 'hidden'}>
 			${f('e-abs-value', 'Absolute APS (value)', a.aps_absolute ?? '', 'For example 0.03 for pH, 1 for COHb percentage points, 0.2 for INR.')}
-			<div class="field"><label for="e-abs-unit">Unit</label><select id="e-abs-unit">${a.aps_absolute_unit ? '' : '<option value="">Choose a unit…</option>'}${a.abs_units.map((u) => `<option value="${esc(u)}" ${u === a.aps_absolute_unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
-				<span class="caption">Only rows that report an absolute change in this unit can be judged; units are never converted.</span></div>
+			<div class="field"><label for="e-abs-unit">Unit</label><input id="e-abs-unit" value="${esc(a.abs_unit || 'none recognised')}" disabled>
+				<span class="caption">The analyte's reporting unit (the first unit named in "Unit" above). Changes reported in another unit of the same kind are converted to it.</span></div>
 		</div>
 		${f('e-note', 'APS note', a.aps_note)}
 		<p class="caption" id="e-system-hint" style="margin:0"></p>
@@ -316,7 +316,7 @@ function editAnalyteSheet(a) {
 	specimenHint('e-system', 'e-system-hint');
 	const apsKind = () => document.querySelector('input[name=e-kind-aps]:checked')?.value || 'percent';
 	for (const el of document.querySelectorAll('input[name=e-kind-aps]')) el.onchange = () => { $('#e-abs').hidden = apsKind() !== 'absolute'; };
-	$('#ok').onclick = () => review({ op: 'edit_analyte', analyte: a.folder, component: $('#e-component').value, system: $('#e-system').value, kind_of_property: $('#e-kind').value, unit: $('#e-unit').value, aps_percent: $('#e-aps').value, aps_kind: apsKind(), aps_absolute: $('#e-abs-value').value, aps_absolute_unit: $('#e-abs-unit').value, synonyms: $('#e-syn').value, aps_note: $('#e-note').value }, { confirmLabel: 'Save on this Mac' });
+	$('#ok').onclick = () => review({ op: 'edit_analyte', analyte: a.folder, component: $('#e-component').value, system: $('#e-system').value, kind_of_property: $('#e-kind').value, unit: $('#e-unit').value, aps_percent: $('#e-aps').value, aps_kind: apsKind(), aps_absolute: $('#e-abs-value').value, synonyms: $('#e-syn').value, aps_note: $('#e-note').value }, { confirmLabel: 'Save on this Mac' });
 }
 
 function renameCauseSheet(a, c) {

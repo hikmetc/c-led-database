@@ -142,6 +142,7 @@ for a in sorted(R.TABLE_MAP):
                 if abs_change is None:
                     abs_change, abs_unit = absolute_change(raw.get("Absolute change (as reported)")); abs_src = "as_reported"
                 if abs_change is None: abs_src = None
+                abs_std = PX.to_reporting_unit(abs_change, abs_unit, d)
 
                 rec_dir = direction(raw.get("Direction of effect"))
                 rid = f"{d['prefix']}.{stem}.{seq:04d}"
@@ -166,6 +167,7 @@ for a in sorted(R.TABLE_MAP):
                  "aps_verdict": verdict,
                  "exceeds_aps": PX.exceeds_default(d, pct, abs_change, abs_unit),
                  "abs_change": abs_change, "abs_unit": abs_unit, "abs_change_source": abs_src,
+                 "abs_change_std": abs_std, "abs_unit_std": PX.reporting_unit(d) if abs_std is not None else None,
                  "realistic_concentration": appraisal(raw.get("Physiologically realistic concentration?")),
                  "design_appropriate": appraisal(raw.get("Study design appropriate?")),
                  "clinically_significant": appraisal(raw.get("Clinically significant effect?")),
@@ -291,7 +293,7 @@ CREATE TABLE evidence(
   direction TEXT, direction_study TEXT, direction_aps TEXT,
   pct_change REAL, pct_change_source TEXT, plottable INT,
   aps_percent REAL, aps_verdict TEXT, exceeds_aps INT,
-  abs_change REAL, abs_unit TEXT, abs_change_source TEXT,
+  abs_change REAL, abs_unit TEXT, abs_change_source TEXT, abs_change_std REAL, abs_unit_std TEXT,
   realistic_concentration TEXT, design_appropriate TEXT, clinically_significant TEXT, real_world TEXT,
   doi TEXT, pmid TEXT, reference_status TEXT, reference_origin TEXT, has_effect_data INT,
   reference_full TEXT, citation TEXT,
@@ -317,7 +319,7 @@ cur.executemany("INSERT INTO interferent VALUES(?,?,?,?,?,?,?)",
 EV = ["row_id","analyte_id","analyte_folder","interferent_id","concept","interferent_verbatim",
  "analyte_verbatim","platform","analyzer","sample_type","direction","direction_study","direction_aps",
  "pct_change","pct_change_source","plottable","aps_percent","aps_verdict","exceeds_aps",
- "abs_change","abs_unit","abs_change_source",
+ "abs_change","abs_unit","abs_change_source","abs_change_std","abs_unit_std",
  "realistic_concentration","design_appropriate","clinically_significant","real_world",
  "doi","pmid","reference_status","reference_origin","has_effect_data",
  "reference_full","citation","source_pdf","pdf_path",

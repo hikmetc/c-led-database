@@ -33,6 +33,8 @@ export interface Analyte {
 	aps_kind?: string;
 	aps_absolute?: number | string | null;
 	aps_absolute_unit?: string | null;
+	/** the unit absolute changes are brought to, and so the unit of an absolute APS */
+	abs_unit?: string | null;
 	aps_type: string;
 	aps_note: string;
 	synonyms: string;
@@ -85,6 +87,9 @@ export interface SlimRow {
 	/** absolute change and its unit, where the row reports one (schema 1.1) */
 	abs_change?: number | null;
 	abs_unit?: string | null;
+	/** the same change in the analyte's reporting unit, where it can be brought there (schema 1.2) */
+	abs_change_std?: number | null;
+	abs_unit_std?: string | null;
 	plottable: boolean;
 	aps_percent: number;
 	aps_verdict: string | null;

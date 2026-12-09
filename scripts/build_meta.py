@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import registry as R
-from parquet_export import parquet_name, default_aps
+from parquet_export import parquet_name, default_aps, reporting_unit
 DST   = ROOT
 META = os.path.join(DST, "meta")
 
@@ -29,6 +29,7 @@ for a in sorted(R.ANALYTES):
         aps_kind=default_aps(d)[0],
         aps_absolute=default_aps(d)[1] if default_aps(d)[0] == "absolute" else "",
         aps_absolute_unit=default_aps(d)[2] or "",
+        abs_unit=reporting_unit(d) or "",
         aps_note=d["aps_note"], synonyms=d["synonyms"],
         interferent_count=len(ints), evidence_tables=len(tables), evidence_rows=rows)
     ana_rows.append(rec)

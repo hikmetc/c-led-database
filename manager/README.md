@@ -53,11 +53,12 @@ Importing uses `scripts/import_archive.py`, so the same rules apply as on the co
 ## The default APS of an analyte
 
 "Edit analyte" sets the default APS as a percentage or as an absolute value. An absolute APS
-needs a value and one of the units the build reads absolute changes in (pH, %, mmHg, kPa, mmol/L,
-nmol/L, ng/mL, ng/L, INR, s). The registry record then carries `aps_absolute` and
-`aps_absolute_unit` beside `aps_percent`, which is kept for readers who switch back to a
-percentage on the website. Under an absolute default only rows that report an absolute change in
-that unit can be judged; units are never converted. Criterion 17 of the screening (recorded
+needs a value; its unit is the analyte's reporting unit, the first recognised unit named in the
+analyte's Unit text (pH, %, mmHg, kPa, mmol/L, nmol/L, ng/mL, ng/L, INR or s). The registry record
+then carries `aps_absolute` and `aps_absolute_unit` beside `aps_percent`, which is kept for
+readers who switch back to a percentage on the website. Absolute changes reported in another unit
+of the same kind are converted to the reporting unit (kPa and mmHg, ng/mL and ng/L, and nmol/L
+where the record gives `molar_mass`); a row that cannot be brought there is not judged. Criterion 17 of the screening (recorded
 verdict against the percent change) is not applied to such an analyte.
 
 ## Publishing and discarding

@@ -2,7 +2,7 @@
 	import { base } from '$app/paths';
 	import { getSite } from '$lib/context';
 	import { rowDetail, type RowDetail } from '$lib/data/queries';
-	import { defaultSpec, judgeRow, percentSpec, sameSpec, type ApsSpec } from '$lib/aps';
+	import { defaultSpec, judgeRow, percentSpec, sameSpec, standardChange, type ApsSpec } from '$lib/aps';
 	import { analyteIdOfRow } from '$lib/rowid';
 	import * as f from '$lib/format';
 	import StateBlock from './StateBlock.svelte';
@@ -49,7 +49,9 @@
 	const fallback = $derived<ApsSpec>(analyte ? defaultSpec(analyte) : percentSpec(defaultAps));
 	const active = $derived<ApsSpec>(spec ?? fallback);
 	const isCustom = $derived(!!spec && !sameSpec(spec, fallback));
-	const verdict = $derived(judgeRow({ pct_change: pctChange, abs_change: absChange, abs_unit: absUnit }, active));
+	const std = $derived(standardChange({ pct_change: pctChange, abs_change: slim?.abs_change as number | null | undefined, abs_unit: slim?.abs_unit as string | null | undefined, abs_change_std: slim?.abs_change_std as number | null | undefined, abs_unit_std: slim?.abs_unit_std as string | null | undefined }));
+	const converted = $derived(std.value !== null && absUnit !== null && std.unit !== absUnit);
+	const verdict = $derived(judgeRow({ pct_change: pctChange, abs_change: slim?.abs_change as number | null | undefined, abs_unit: slim?.abs_unit as string | null | undefined, abs_change_std: slim?.abs_change_std as number | null | undefined, abs_unit_std: slim?.abs_unit_std as string | null | undefined }, active));
 	const doi = $derived(slim?.doi ? String(slim.doi) : null);
 	const pmid = $derived(slim?.pmid ? String(slim.pmid) : null);
 	const permalink = $derived(`${base}/row/${rowId}/`);
@@ -100,8 +102,10 @@
 			{#if absChange !== null}
 				<div>
 					<span class="caption">Absolute change</span>
-					<strong data-testid="abs-change">{f.absChange(absChange, absUnit)}</strong>
-					{#if !absUnit}<span class="caption">The unit is not recognised, so this value is not used with an absolute APS.</span>{/if}
+					<strong data-testid="abs-change">{converted ? f.absChange(std.value, std.unit) : f.absChange(absChange, absUnit)}</strong>
+					{#if converted}<span class="caption" data-testid="abs-source">In the source: {f.absChange(absChange, absUnit)}, converted to {std.unit}.</span>
+					{:else if !absUnit}<span class="caption">The unit is not recognised, so this value is not used with an absolute APS.</span>
+					{:else if std.value === null}<span class="caption">This unit cannot be converted to the analyte's reporting unit, so the value is not used with an absolute APS.</span>{/if}
 				</div>
 			{/if}
 			<div>
@@ -112,7 +116,7 @@
 				<span class="caption">Against APS {active.kind === 'absolute' || Number.isFinite(active.value) ? f.apsSpec(active) : ''}{isCustom ? ' (custom)' : ''}</span>
 				{#if verdict === 'not_computable'}
 					<strong class="muted">Not computable</strong>
-					<span class="caption">{active.kind === 'absolute' ? (Number.isFinite(active.value) ? `This row reports no absolute change in ${active.unit ?? 'the chosen unit'}, so it cannot be judged against an absolute APS in that unit.` : 'No absolute APS has been entered.') : 'No numeric percent change is reported, so this row cannot be judged against the APS.'}</span>
+					<span class="caption">{active.kind === 'absolute' ? (Number.isFinite(active.value) ? `This row reports no absolute change that can be expressed in ${active.unit ?? 'the unit of the APS'}, so it cannot be judged against an absolute APS.` : 'No absolute APS has been entered.') : 'No numeric percent change is reported, so this row cannot be judged against the APS.'}</span>
 				{:else}
 					<strong class:ex={verdict === 'exceeds'}>{verdict === 'exceeds' ? '◆ Exceeds' : '○ Within'}</strong>
 				{/if}
