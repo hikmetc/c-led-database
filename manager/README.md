@@ -33,6 +33,23 @@ lets you change it, always after a review:
 
 Importing uses `scripts/import_archive.py`, so the same rules apply as on the command line.
 
+## When an operation goes wrong half-way
+
+- **A failure before the commit** (the build does not pass, the commit itself fails): every
+  tracked file is put back to the last commit, staged or not, and files the operation added are
+  removed. The log says "Restored. Nothing was changed." only after checking that this is true;
+  otherwise it names the files that still differ.
+- **A file changed between the plan and your confirmation** (another program, a session editing
+  the code): the operation stops before it touches anything, and that file is neither committed
+  nor deleted. Changes that appear later, while the build runs, are not detected.
+- **You quit the app while an operation runs:** the back end finishes the operation (or its
+  rollback) first and then ends by itself. The window closes at once; the work is not cut off.
+- **The back end is killed, or the Mac loses power:** a journal
+  (`~/Library/Application Support/EFLM-LED-Manager/journal.json`) records which operation was
+  running. At the next start the Overview names it and the files it left, and offers
+  "Restore…", which puts them back to the last commit after you confirm. Until then nothing else
+  can be changed.
+
 ## Research
 
 The research itself is not done by the manager. It is done by Claude Code with the maintainer's
@@ -242,7 +259,9 @@ through every operation (edit, delete, add, screen, reject, import of a new caus
 analyte, analyte and cause changes, table and analyte deletion, publish, update, discard, research and
 literature screening with a stand-in for Claude Code and for the skill) and
 checks the repository after each step; a second pass forces the build to fail and checks that
-everything is undone. `--selftest` opens every section of the built app in its real window and
+everything is undone; a third part (`test_recovery.py`, over HTTP) checks a commit that fails
+after staging, a change between plan and confirmation, a killed back end with the restore that
+follows, and quitting during an operation. `--selftest` opens every section of the built app in its real window and
 changes nothing; `--selftest-restart` also stops the back end on purpose and expects the app to
 recover. Set `PW_CHANNEL=chrome` to use an installed Chrome.
 

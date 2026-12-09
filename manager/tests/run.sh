@@ -47,4 +47,8 @@ cd "$REPO/site" && node "$REPO/manager/tests/e2e.mjs" main
 cd "$WORK/repo"; start_server "MANAGER_TEST_FAIL_BUILD=1"
 export MANAGER_TEST_URL="$URL"
 cd "$REPO/site" && node "$REPO/manager/tests/e2e.mjs" rollback
+# third part: failures half-way (commit failure, change between plan and apply, kill, quit)
+kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; SERVER_PID=""
+cd "$WORK/repo"; git reset -q --hard HEAD; git clean -qfd
+"$PY" "$REPO/manager/tests/test_recovery.py" "$WORK/repo" "$WORK/config" | tail -1
 echo "manager tests: all passed"

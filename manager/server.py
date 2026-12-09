@@ -209,6 +209,7 @@ def _state():
         "unpublished": {"commits": commits, "tables": changed},
         "behind": behind,
         "uncommitted": IA.changed_files(),
+        "interrupted": interrupted(),
         "busy": JOB["id"] if JOB["status"] == "running" else None,
     }
 
@@ -875,7 +876,22 @@ def plan(body):
     op = body.get("op")
     if JOB["status"] == "running":
         raise Problem("Another operation is still running. Wait for it to finish.")
+    if op == "recover":
+        j = interrupted()
+        if not j:
+            raise Problem("There is nothing to restore: the repository is at its last commit.")
+        lines = [f"Interrupted operation: {j['title']}", f"Started: {j['started'].replace('T', ' ')[:16]}", "",
+                 f"It left {len(j['files'])} changed file{'s' if len(j['files']) != 1 else ''} behind:"] + ["  " + f for f in j["files"][:40]]
+        if len(j["files"]) > 40:
+            lines.append(f"  ... and {len(j['files']) - 40} more")
+        lines += ["", "Every one of them is put back to the last saved state (the last local commit); files the operation added are removed.",
+                  "The interrupted change is not kept: do it again afterwards."]
+        return new_plan(op, {}, "Restore after an interrupted operation", lines,
+                        ["If you edited any of these files yourself in the meantime, that edit is lost too."],
+                        ["This Mac: the listed files go back to the last local commit.", "GitHub and the website: not touched."])
     if op not in ("publish", "research", "research_stop", "discovery", "discovery_stop", "discovery_delete") and IA.changed_files():
+        if interrupted():
+            raise Problem("The last operation was interrupted and left changes behind. Restore the repository first (Overview, \"Restore…\").")
         raise Problem("The repository has uncommitted changes that this app did not make. Commit or discard them first (git status).")
 
     if op == "import":
@@ -1266,21 +1282,87 @@ def log(msg=""):
         JOB["log"].append(line)
 
 
+JOURNAL = os.path.join(CONFIG_DIR, "journal.json")      # present while an operation is changing the repository
+STOPPING = threading.Event()                            # the app asked the back end to quit while a job runs
+
+
+def journal_write(title):
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    tmp = JOURNAL + ".tmp"
+    json.dump({"title": title, "root": ROOT, "head": git("rev-parse", "HEAD").strip(),
+               "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}, open(tmp, "w", encoding="utf-8"))
+    os.replace(tmp, JOURNAL)
+
+
+def journal_clear():
+    for p in (JOURNAL, JOURNAL + ".tmp"):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
+def interrupted(during_job=False):
+    """The operation that was cut off (the back end was killed, the Mac lost power) and left
+    changes behind, or None. A journal whose operation left nothing behind is simply dropped.
+    While a job runs the journal belongs to that job, so nothing is reported (the restore job
+    itself asks with during_job)."""
+    if JOB["status"] == "running" and not during_job:
+        return None
+    try:
+        j = json.load(open(JOURNAL, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if j.get("root") != ROOT:
+        return None
+    files = IA.changed_files()
+    if not files:
+        journal_clear()
+        return None
+    return {"title": j.get("title", ""), "started": j.get("started", ""), "files": files}
+
+
+def restore_to_last_commit():
+    """Put every tracked file back to the last commit, staged or not, and remove the files that
+    were added since. Returns the files that still differ afterwards (normally none)."""
+    git("reset", "-q", "--hard", "HEAD")
+    for name in git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        if not name:
+            continue
+        p = os.path.join(ROOT, name)
+        try:
+            os.remove(p)
+        except OSError:
+            continue
+        d = os.path.dirname(p)
+        while d != ROOT and os.path.isdir(d) and not os.listdir(d):      # folders the operation created
+            os.rmdir(d)
+            d = os.path.dirname(d)
+    return IA.changed_files()
+
+
 def rollback():
     log("Restoring every file to the last commit ...")
-    git("checkout", "--", ".")
-    for line in git("status", "--porcelain").splitlines():
-        if line.startswith("??"):
-            p = os.path.join(ROOT, line[3:].strip().strip('"'))
-            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
-    sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
+    left = restore_to_last_commit()
+    r = sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
+    left = left or IA.changed_files()
+    if left:
+        log("NOT fully restored. These files still differ from the last commit: " + ", ".join(left[:8])
+            + (f" and {len(left) - 8} more" if len(left) > 8 else "") + ". Look at them with git status before doing anything else.")
+        return False
+    if r.returncode != 0 or "all checks passed" not in r.stdout:
+        log("Restored: every file is back at the last commit. The data layer could not be rebuilt afterwards; use Refresh, and if the overview looks wrong run the build by hand.")
+        return True
     log("Restored. Nothing was changed.")
+    return True
 
 
 def build_and_check():
     log("Rebuilding the data layer and validating it (about half a minute) ...")
     if os.environ.get("MANAGER_TEST_FAIL_BUILD") == "1":          # used only by manager/tests
         raise Problem("The build did not pass:\n(test) forced failure")
+    if os.environ.get("MANAGER_TEST_SLOW_BUILD"):                 # used only by manager/tests
+        time.sleep(float(os.environ["MANAGER_TEST_SLOW_BUILD"]))
     r = sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
     if r.returncode != 0 or "all checks passed" not in r.stdout:
         raise Problem("The build did not pass:\n" + "\n".join((r.stdout + r.stderr).strip().splitlines()[-20:]))
@@ -1302,18 +1384,34 @@ def commit(message):
         raise Problem(f"files that must never be committed were staged: {bad}")
     if not git("diff", "--cached", "--name-only").strip():
         raise Problem("the operation changed nothing")
+    if os.environ.get("MANAGER_TEST_FAIL_COMMIT") == "1":         # used only by manager/tests
+        raise Problem("(test) the commit failed after the files were staged")
     git("commit", "-q", "-m", message)
     log("Saved on this Mac as a local commit: " + git("log", "-1", "--format=%h %s").strip())
 
 
+def still_clean():
+    """The plan was made on a clean repository. If a file changed since (another program, a
+    session editing the code), stop before anything is touched: such a change would be committed
+    with the operation, or wiped by its rollback."""
+    dirty = IA.changed_files()
+    if dirty:
+        raise Problem("The repository changed since this plan was made (for example " + dirty[0] + "). Nothing was done. "
+                      "Commit or discard that change, then review the operation again.")
+
+
 def transaction(mutate, message):
+    still_clean()
+    journal_write(message.splitlines()[0])
     try:
         mutate()
         build_and_check()
         commit(message)
     except Exception:
-        rollback()
+        if rollback():
+            journal_clear()
         raise
+    journal_clear()
 
 
 def apply_change_table(p):
@@ -1538,20 +1636,41 @@ def apply_pull(_):
 
 
 def apply_import(p):
+    still_clean()
+    journal_write("Import from the archive")
     r = subprocess.Popen([PY, "-u", os.path.join(SCRIPTS, "import_archive.py"), *importer_args(p), "--commit-only"],
                          cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=BUILD_ENV)
     for line in r.stdout:
         if not line.startswith("warning:"):
             log(line.rstrip())
     if r.wait() != 0:
+        # the importer undoes its own changes, but not when it fails after staging them
+        if IA.changed_files():
+            ok = rollback()
+            if ok:
+                journal_clear()
+            raise Problem("The import did not complete. " + ("Nothing was changed." if ok else "The repository could not be fully restored (see above)."))
+        journal_clear()
         raise Problem("The import did not complete. Nothing was changed.")
+    journal_clear()
+
+
+def apply_recover(p):
+    j = interrupted(during_job=True)
+    if not j:
+        log("Nothing to restore: the repository is at its last commit.")
+        return
+    log(f"Interrupted operation: {j['title']} (started {j['started'].replace('T', ' ')[:16]})")
+    if not rollback():
+        raise Problem("The repository could not be fully restored.")
+    journal_clear()
 
 
 APPLY = {"import": apply_import, "change_table": apply_change_table, "delete_table": apply_delete_table,
          "reject_rows": apply_reject_rows, "edit_analyte": apply_edit_analyte, "delete_analyte": apply_delete_analyte,
          "rename_cause": apply_rename_cause, "research": apply_research, "research_stop": apply_research_stop,
          "discovery": apply_discovery, "discovery_stop": apply_discovery_stop, "discovery_delete": apply_discovery_delete,
-         "publish": apply_publish, "discard": apply_discard, "pull": apply_pull}
+         "publish": apply_publish, "discard": apply_discard, "pull": apply_pull, "recover": apply_recover}
 
 
 def start(token):
@@ -1577,6 +1696,8 @@ def start(token):
         finally:
             _fetch["at"] = 0
             LOCK.release()
+            if STOPPING.is_set():                    # the app quit while this ran: it is finished now
+                os._exit(0)
 
     threading.Thread(target=work, daemon=True).start()
     return {"job": JOB["id"]}
@@ -1691,6 +1812,15 @@ def main():
     except ImportError:
         sys.exit("pyarrow is not installed for this Python. Start the manager with the project's environment: .venv/bin/python manager/server.py")
     server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    def on_term(signum, frame):
+        # The app sends this when it quits. An operation that is changing the repository is
+        # allowed to finish (or to roll back) first; the back end then ends by itself.
+        if JOB["status"] == "running":
+            STOPPING.set()
+            return
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, on_term)
     print(f"URL http://127.0.0.1:{server.server_address[1]}/#t={TOKEN}", flush=True)
     try:
         server.serve_forever()

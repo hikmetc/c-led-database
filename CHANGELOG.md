@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+- Manager: a rollback now restores staged changes too (it used to leave them when the commit
+  itself failed, while reporting "Restored"), and reports a restore only after verifying it.
+- Manager: an operation stops before touching anything when the repository changed between the
+  plan and its confirmation.
+- Manager: quitting the app while an operation runs no longer cuts it off; the back end finishes
+  it first. An operation interrupted by a kill or power loss is reported at the next start, with
+  a confirmed "Restore…" to the last commit.
+- Manager: a research run whose download closed with missing papers counts as complete.
+
 ### Added
 - Manager: an **Effort** choice next to the model in the Research form and in the Literature
   screening form (default, low, medium, high, extra high, maximum), passed to Claude Code as

@@ -209,7 +209,8 @@ function overview() {
 				${run ? `<a class="btn" href="${esc(run.url)}" target="_blank">Details</a>` : ''}
 			</div>
 		</div>
-		${S.uncommitted.length ? `<div class="note" style="margin-bottom:20px">There are ${S.uncommitted.length} changed files in the repository that this app did not make (for example ${esc(S.uncommitted[0])}). Commit or discard them before making changes here.</div>` : ''}
+		${S.interrupted ? `<div class="note" id="interrupted" style="margin-bottom:20px">The last operation was interrupted before it finished: ${esc(S.interrupted.title)}. It left ${plural(S.interrupted.files.length, 'changed file')} behind (for example ${esc(S.interrupted.files[0])}), and nothing else can be changed until they are put back. <button class="btn small" id="recover" style="margin-left:8px">Restore…</button></div>` : ''}
+		${S.uncommitted.length && !S.interrupted ? `<div class="note" style="margin-bottom:20px">There are ${S.uncommitted.length} changed files in the repository that this app did not make (for example ${esc(S.uncommitted[0])}). Commit or discard them before making changes here.</div>` : ''}
 		<div class="section"><h2>New in the archive</h2>
 			${pending.length ? `<div class="list">${pending.slice(0, 6).map(runItem).join('')}</div>${pending.length > 6 ? `<p class="caption" style="margin-top:8px">and ${pending.length - 6} more in “New from archive”.</p>` : ''}` : `<div class="empty">Every run of the archive that can be imported is already in the database.</div>`}
 		</div>
@@ -219,6 +220,7 @@ function overview() {
 	$('#reload').onclick = () => refresh(true);
 	if ($('#pub')) $('#pub').onclick = publish;
 	if ($('#pull')) $('#pull').onclick = () => review({ op: 'pull' }, { confirmLabel: 'Update this Mac' });
+	if ($('#recover')) $('#recover').onclick = () => review({ op: 'recover' }, { danger: true, confirmLabel: 'Restore' });
 	bindRuns();
 }
 
