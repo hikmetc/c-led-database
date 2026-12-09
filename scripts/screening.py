@@ -56,8 +56,22 @@ DATA_FIELDS = ["Direction of effect", "Percentage change (calculated)", "Percent
                "Magnitude of change (verbatim from source)", "Baseline analyte concentration",
                "Final analyte concentration", "Interferent concentration (exact, with units)",
                "Platform/Brand/Method", "Analyzer/Instrument"]
-DOI_RE = re.compile(r"10\.\d{4,9}/[^\s,;\"'\]\)]+")
+DOI_RE = re.compile(r"10\.\d{4,9}/[^\s,;\"'\]]+")
 PMID_RE = re.compile(r"PMID[\s_:]*(\d{6,8})", re.I)
+
+
+def find_doi(*texts):
+    """The first DOI in the texts, whole. A DOI may itself contain parentheses, as in
+    10.1016/S0379-0738(03)00011-2, so a closing parenthesis ends it only when it has no opening
+    partner inside the DOI (the one that closes "(doi: ...)" around it)."""
+    for t in texts:
+        m = DOI_RE.search(t or "")
+        if m:
+            doi = m.group(0)
+            while doi and (doi[-1] in ".,;" or (doi[-1] == ")" and doi.count(")") > doi.count("("))):
+                doi = doi[:-1]
+            return doi or None
+    return None
 PDF_RE = re.compile(r"([A-Za-z0-9][\w\.\-\+\(\)]*\.pdf)")
 DOC_PROBLEM = re.compile(r"masthead|editorial[- ]board|classified[- ]advert|permissions? (sheet|page|form)|front[- ]matter|"
                          r"not the (cited |target )?article|wrong (document|pdf|file|paper)|no text layer|"
@@ -276,8 +290,7 @@ def check_dois(dois, cache_path=None, timeout=8):
 
 def row_doi(row):
     blob = " ".join([(row.get("doi") or ""), (row.get("Citation") or ""), (row.get("Full reference (from PDF)") or "")])
-    m = DOI_RE.search(row.get("doi") or "") or DOI_RE.search(blob)
-    return m.group(0).rstrip(".,;)") if m else None
+    return find_doi(row.get("doi") or "", blob)
 
 
 def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None):

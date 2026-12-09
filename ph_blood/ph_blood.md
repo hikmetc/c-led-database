@@ -24,8 +24,8 @@ Every row was judged against this APS. The machine-readable record is `ph_blood_
 | Evidence tables | 10 |
 | Evidence rows | 172 |
 | Rows with a numeric percent change (plottable) | 66 |
-| Rows exceeding the 1.5% APS | 27 |
-| Rows within the 1.5% APS | 75 |
+| Rows exceeding the 1.5% APS | 14 |
+| Rows within the 1.5% APS | 118 |
 | Rows with a DOI | 159 |
 | Rows with a PubMed ID | 95 |
 

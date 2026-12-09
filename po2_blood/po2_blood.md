@@ -23,8 +23,8 @@ Every row was judged against this APS. The machine-readable record is `po2_blood
 | Evidence tables | 13 |
 | Evidence rows | 512 |
 | Rows with a numeric percent change (plottable) | 152 |
-| Rows exceeding the 3.0% APS | 254 |
-| Rows within the 3.0% APS | 78 |
+| Rows exceeding the 3.0% APS | 252 |
+| Rows within the 3.0% APS | 80 |
 | Rows with a DOI | 361 |
 | Rows with a PubMed ID | 277 |
 

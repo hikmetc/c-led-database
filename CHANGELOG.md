@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Fixed
+- Build: a DOI that contains parentheses is no longer cut at the first closing parenthesis
+  (`10.1016/S0379-0738(03)00011-2` was published as `10.1016/S0379-0738(03`). 149 rows of two
+  sources now carry their whole DOI. The evidence tables are unchanged.
+- Build: `aps_verdict` no longer reads "does not exceed" as `exceeds`. In a text that states both
+  "exceeds" and "within", the opening "Significant" / "Not significant" decides. 57 rows, all
+  opening with "Not significant", move to `within` (27 from `exceeds`, 30 from `other`).
 - Manager: a rollback now restores staged changes too (it used to leave them when the commit
   itself failed, while reporting "Restored"), and reports a restore only after verifying it.
 - Manager: an operation stops before touching anything when the repository changed between the

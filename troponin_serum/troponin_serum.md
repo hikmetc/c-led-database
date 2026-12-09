@@ -23,8 +23,8 @@ Every row was judged against this APS. The machine-readable record is `troponin_
 | Evidence tables | 10 |
 | Evidence rows | 679 |
 | Rows with a numeric percent change (plottable) | 413 |
-| Rows exceeding the 13.6% APS | 317 |
-| Rows within the 13.6% APS | 231 |
+| Rows exceeding the 13.6% APS | 315 |
+| Rows within the 13.6% APS | 233 |
 | Rows with a DOI | 591 |
 | Rows with a PubMed ID | 149 |
 

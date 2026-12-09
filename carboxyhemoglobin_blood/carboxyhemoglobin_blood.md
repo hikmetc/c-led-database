@@ -24,8 +24,8 @@ Every row was judged against this APS. The machine-readable record is `carboxyhe
 | Evidence tables | 20 |
 | Evidence rows | 1,941 |
 | Rows with a numeric percent change (plottable) | 1,269 |
-| Rows exceeding the 1.0% APS | 1,316 |
-| Rows within the 1.0% APS | 80 |
+| Rows exceeding the 1.0% APS | 1,311 |
+| Rows within the 1.0% APS | 85 |
 | Rows with a DOI | 1,007 |
 | Rows with a PubMed ID | 0 |
 

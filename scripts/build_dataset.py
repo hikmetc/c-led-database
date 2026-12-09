@@ -17,8 +17,22 @@ os.makedirs(BUILD, exist_ok=True)
 os.makedirs(os.path.join(BUILD, "evidence"), exist_ok=True)
 
 csv.field_size_limit(10 ** 7)
-DOI_RE  = re.compile(r"10\.\d{4,9}/[^\s,;\"'\]\)]+")
+DOI_RE  = re.compile(r"10\.\d{4,9}/[^\s,;\"'\]]+")
 PMID_RE = re.compile(r"PMID[\s_:]*(\d{6,8})", re.I)
+
+
+def find_doi(*texts):
+    """The first DOI in the texts, whole. A DOI may itself contain parentheses, as in
+    10.1016/S0379-0738(03)00011-2, so a closing parenthesis ends it only when it has no opening
+    partner inside the DOI (the one that closes "(doi: ...)" around it)."""
+    for t in texts:
+        m = DOI_RE.search(t or "")
+        if m:
+            doi = m.group(0)
+            while doi and (doi[-1] in ".,;" or (doi[-1] == ")" and doi.count(")") > doi.count("("))):
+                doi = doi[:-1]
+            return doi or None
+    return None
 PDF_RE  = re.compile(r"([A-Za-z0-9][\w\.\-\+\(\)]*\.pdf)")
 ARROW   = {"↑": "up", "↓": "down", "↔": "none"}
 
@@ -45,10 +59,24 @@ def number(v):
         return None
     return f if -1e6 < f < 1e6 else None
 
+NOT_EXCEED = re.compile(r"\b(?:(?:does|do|did|would|will|can|could)\s+)?(?:not|never)\s+exceed(?:s|ed|ing)?\b|n't\s+exceed(?:s|ed|ing)?\b", re.I)
+
+
 def aps_verdict(t):
+    """The verdict the extraction wrote, read from its prose. "does not exceed" is not a verdict
+    of "exceeds". The texts open with "Significant" or "Not significant"; when one text holds
+    both words (one condition exceeds, another stays within), that opening decides, and a
+    negated "exceed" counts as "within" only under "Not significant" ("never exceeded 2 nmol/L"
+    in a "Significant" text is about a concentration, not about the APS)."""
     t = t or ""
-    if re.search(r"\bexceeds?\b", t, re.I): return "exceeds"
-    if re.search(r"\bwithin\b", t, re.I): return "within"
+    lead = re.match(r"\s*(not\s+)?significant\b", t, re.I)
+    lead = None if not lead else ("within" if lead.group(1) else "exceeds")
+    plain = NOT_EXCEED.sub(" ", t)
+    ex, wi = re.search(r"\bexceeds?\b", plain, re.I), re.search(r"\bwithin\b", plain, re.I)
+    if ex and wi: return lead or ("exceeds" if ex.start() < wi.start() else "within")
+    if ex: return "exceeds"
+    if wi: return "within"
+    if plain != t and lead != "exceeds": return "within"
     if re.search(r"not comput|cannot be calc|no quantitative|not calculable", t, re.I): return "not_computable"
     if t.strip().lower().startswith("not reported"): return "not_reported"
     return "other"
@@ -113,8 +141,7 @@ for a in sorted(R.TABLE_MAP):
                 full = (raw.get("Full reference (from PDF)") or "").strip()
                 doif = (raw.get("doi") or "").strip()
                 blob = " ".join([doif, cit, full])
-                m = DOI_RE.search(doif) or DOI_RE.search(blob)
-                doi = m.group(0).rstrip(".,;)") if m else None
+                doi = find_doi(doif, blob)
                 mp = PMID_RE.search(blob)
                 pmid = mp.group(1) if mp else None
                 pdfs = PDF_RE.findall(cit) + PDF_RE.findall(full)

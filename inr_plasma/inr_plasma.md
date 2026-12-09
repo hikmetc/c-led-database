@@ -23,8 +23,8 @@ Every row was judged against this APS. The machine-readable record is `inr_plasm
 | Evidence tables | 19 |
 | Evidence rows | 3,669 |
 | Rows with a numeric percent change (plottable) | 2,550 |
-| Rows exceeding the 2.0% APS | 1,815 |
-| Rows within the 2.0% APS | 1,019 |
+| Rows exceeding the 2.0% APS | 1,810 |
+| Rows within the 2.0% APS | 1,024 |
 | Rows with a DOI | 2,182 |
 | Rows with a PubMed ID | 1,532 |
 
