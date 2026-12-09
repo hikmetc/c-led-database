@@ -361,7 +361,7 @@ async function screenSheet(target, next, { checkDois = false, intro = '' } = {})
 		${hints.length ? `<h3>To look at by hand <span class="muted" style="font-weight:400">(kept unless you choose a reason)</span></h3>
 		<div class="srows">${hints.slice(0, LIMIT).map((x) => `<div class="srow"><select data-manual="${x.row}" aria-label="Decision for row ${x.row}"><option value="">Keep</option>${manual.map(([code, c]) => `<option value="${code}">Reject: ${esc(c.title)}</option>`).join('')}</select><div><div><strong>Row ${x.row}</strong></div>${x.check.map((e) => `<div class="why">${esc(e.detail)}</div>`).join('')}<div class="ctx">${ctx(x)}</div></div></div>`).join('')}</div>
 		${hints.length > LIMIT ? `<p class="caption">Showing the first ${LIMIT} of ${int(hints.length)}; the others are kept.</p>` : ''}` : ''}
-		<label class="check"><input type="checkbox" id="dois" ${r.dois_checked ? 'checked disabled' : ''}> Also ask doi.org whether each DOI exists (sends only the DOIs)${r.dois_checked && r.dois_unreachable ? ` · ${r.dois_unreachable} could not be checked` : ''}</label>
+		<label class="check"><input type="checkbox" id="dois" ${r.dois_checked ? 'checked disabled' : ''}> Also ask doi.org whether each DOI exists and Crossref whether the article was retracted (sends only the DOIs)${r.dois_checked && r.dois_unreachable ? ` · ${r.dois_unreachable} could not be checked` : ''}</label>
 		<div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Continue…</button></div>`, true);
 	if (!r.dois_checked) $('#dois').onchange = () => screenSheet(target, next, { checkDois: true, intro });
 	$('#ok').onclick = () => {

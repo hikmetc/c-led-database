@@ -141,3 +141,140 @@ def absolute_change(v):
         if _DOWN.match(head.strip()) and not _UP.search(head):
             n = -n
     return n, unit
+
+
+# ------------------------------------------------------------------------------ row-level rules
+# Shared by the inclusion screening (screening.py) and the content report (check_content.py).
+import unicodedata
+
+
+def plain(s):
+    """Letters and digits only, without accents, lower case: for comparing names and references."""
+    s = unicodedata.normalize("NFKD", s or "")
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    return re.sub(r"[^a-z0-9]+", " ", s.replace("ß", "ss")).strip()
+
+
+def squash(s):
+    return re.sub(r"\s+", " ", (s or "").replace("−", "-")).strip().lower()
+
+
+def percent(v):
+    """A numeric percent change as the build reads it, else None."""
+    v = (v or "").strip().replace("−", "-").replace(",", ".").rstrip("%").strip()
+    try:
+        f = float(v)
+    except ValueError:
+        return None
+    return f if -1e6 < f < 1e6 else None
+
+
+def lead_number(v):
+    m = re.search(r"[-+]?\d+(?:[.,]\d+)?", (v or "").replace("−", "-"))
+    return float(m.group(0).replace(",", ".")) if m else None
+
+
+_NOT_STATED = re.compile(r"(?i)^\s*(not (reported|stated|specified|comput|calcul|applicable)|none\b|n/?a\b|$)")
+_ARROWS = {"↑": "up", "↓": "down", "↔": "none"}
+
+
+def direction_word(v):
+    """up / down / none from a direction cell (an arrow or a word), else None."""
+    v = (v or "").strip()
+    if v[:1] in _ARROWS:
+        return _ARROWS[v[:1]]
+    w = v.lower()
+    return w if w in ("up", "down", "none") else None
+
+
+_COMPARATOR = re.compile(r"(?i)\bcomparator\b|\bcontrol (?:arm|group|sample|tube|condition)\b|\bnegative control\b|\breference (?:arm|condition|tube)\b")
+
+
+def comparator_arm(interferent):
+    """The phrase that says the Interferent cell describes a comparator or control arm, else None."""
+    m = _COMPARATOR.search(interferent or "")
+    return m.group(0) if m else None
+
+
+def direction_conflict(direction, pct):
+    """True when the sign of the percent change contradicts the stated direction."""
+    d = direction_word(direction)
+    return pct is not None and ((d == "up" and pct < 0) or (d == "down" and pct > 0))
+
+
+def change_conflict(calculated, reported):
+    """True when the calculated and the reported percent change differ in sign or clearly in size."""
+    if calculated is None or reported is None:
+        return False
+    return calculated * reported < 0 or abs(calculated - reported) > max(1.0, 0.25 * max(abs(calculated), abs(reported)))
+
+
+_SECONDARY = re.compile(r"(?i)\b(?:as cited (?:in|by)|cited in|cited from|secondary (?:citation|source|reference)|quoted from|"
+                        r"(?:taken|reproduced|data) from (?:a|the) (?:review|textbook|compilation|earlier (?:study|report))|"
+                        r"(?:narrative|systematic|literature) review|review article|not the primary (?:study|source))\b")
+# "simulated" alone is not enough: an interference simulated in the laboratory (froth made by
+# shaking, haemolysis by freezing) is a real measurement
+_MODELLED = re.compile(r"(?i)\b(?:in silico|computer simulation|simulation (?:study|model)|model-predicted|"
+                       r"modell?ed (?:value|data|estimate|result)s?|theoretical (?:value|calculation|estimate|example)|"
+                       r"predicted (?:value|change|bias)|worked example)\b")
+
+
+def secondary_source(*texts):
+    """The phrase that says the value was taken over from another publication, else None."""
+    m = _SECONDARY.search(" ".join(t or "" for t in texts))
+    return m.group(0) if m else None
+
+
+def modelled_value(*texts):
+    """The phrase that says the value is a simulation or a calculation, not a measurement, else None."""
+    m = _MODELLED.search(" ".join(t or "" for t in texts))
+    return m.group(0) if m else None
+
+
+_NOT_ABOUT_APS = re.compile(r"(?i)\bper (?:the )?study\b|\bstudy'?s own\b|\bby (?:the )?study\b|cannot be applied|no quantitative|"
+                            r"not (?:comput|calculable|quantifiable|derivable)|\(qualitative\)")
+
+
+def verdict_not_about_aps(text):
+    """True when the verdict sentence states the study's own call, or says the APS cannot be
+    applied numerically: such a sentence cannot contradict a percent change."""
+    return bool(_NOT_ABOUT_APS.search(text or ""))
+
+
+_FILE_WORDS = ("pmid", "et", "al", "and", "the", "study", "paper", "article", "full", "text", "suppl", "supplement", "file", "project",
+               "abstract", "poster", "review", "letter", "figure", "table", "results", "background", "discussion", "methods",
+               "conclusion", "conclusions", "summary", "introduction", "clinical", "hematology", "section", "page", "pages", "annex")
+
+
+def cited_author(citation):
+    """The surname in a citation file name such as PMID123_Eriksson_et_al_2005_Clin_Chem.pdf,
+    or None when the name does not follow that pattern."""
+    m = re.search(r"([^/\\]+)\.pdf", unicodedata.normalize("NFC", citation or ""), re.I)
+    if not m:
+        return None
+    parts = [p for p in re.split(r"[_\s\-]+", m.group(1)) if p]
+    for i, p in enumerate(parts):
+        if re.fullmatch(r"(18|19|20)\d{2}[a-z]?", p):          # the year: the author stands before it
+            before = [q for q in parts[:i] if re.fullmatch(r"[A-ZÀ-Þ][A-Za-zÀ-ɏ]{3,}", q) and q.lower() not in _FILE_WORDS]
+            return before[0] if before else None
+    return None
+
+
+def author_missing(author, reference):
+    """True when the author named in the citation file name does not occur in the full reference.
+    Compared without spaces, hyphens or accents, and with ue/oe/ae read as u/o/a."""
+    if not author or not reference:
+        return False
+    a, ref = plain(author).replace(" ", ""), plain(reference).replace(" ", "")
+    loose = lambda t: t.replace("ue", "u").replace("oe", "o").replace("ae", "a")
+    return not (a in ref or loose(a) in loose(ref))
+
+
+def result_key(source, baseline, final, pct_text):
+    """What identifies one measured result of one source: the first number of the baseline, of
+    the final value, and the percent change. None when any of them is not stated."""
+    texts = [squash(baseline), squash(final), squash(pct_text)]
+    nums = tuple(lead_number(t) for t in texts)
+    if not source or None in nums or any(_NOT_STATED.match(t) for t in texts):
+        return None
+    return (source,) + nums

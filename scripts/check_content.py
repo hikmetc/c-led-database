@@ -28,56 +28,23 @@ Checks
                            final value and percentage change
   comparator_as_interferent  the Interferent text names a comparator or control arm, and the row
                            carries an up or down direction
+  secondary_source         the row's text says the value was taken over from another publication
+  modelled_value           the row's text says the value is a simulation or a calculation
+
+The row-level rules are those of the inclusion screening (criteria 11 to 15, 18 and 19 in
+screening.py); both read them from textrules.py.
 """
 import collections, csv, json, os, re, sqlite3, sys, traceback, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from textrules import (author_missing, change_conflict, cited_author, comparator_arm, direction_conflict,  # noqa: E402
+                       modelled_value, percent as number, plain, result_key, secondary_source, squash)
+# the same rules as criteria 11 to 15, 18 and 19 of the inclusion screening (screening.py)
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 DB = os.path.join(ROOT, "build", "cled.sqlite")
 OUT = os.path.join(ROOT, "build", "content_report.csv")
 NOT_REPORTED = re.compile(r"(?i)^\s*(not (reported|stated|specified|comput|calcul|applicable)|none\b|n/?a\b|$)")
-
-
-def number(v):
-    v = (v or "").strip().replace("−", "-").replace(",", ".").rstrip("%").strip()
-    try:
-        f = float(v)
-    except ValueError:
-        return None
-    return f if -1e6 < f < 1e6 else None
-
-
-def lead_number(v):
-    m = re.search(r"[-+]?\d+(?:[.,]\d+)?", (v or "").replace("\u2212", "-"))
-    return float(m.group(0).replace(",", ".")) if m else None
-
-
-def plain(s):
-    """Letters and digits only, without accents, lower case: for comparing names and references."""
-    s = unicodedata.normalize("NFKD", s or "")
-    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
-    return re.sub(r"[^a-z0-9]+", " ", s.replace("ß", "ss")).strip()
-
-
-def squash(s):
-    return re.sub(r"\s+", " ", (s or "").replace("−", "-")).strip().lower()
-
-
-def cited_author(citation):
-    """The surname in a citation file name such as PMID123_Eriksson_et_al_2005_Clin_Chem.pdf,
-    or None when the name does not follow that pattern."""
-    m = re.search(r"([^/\\]+)\.pdf", unicodedata.normalize("NFC", citation or ""), re.I)
-    if not m:
-        return None
-    parts = [p for p in re.split(r"[_\s\-]+", m.group(1)) if p]
-    for i, p in enumerate(parts):
-        if re.fullmatch(r"(18|19|20)\d{2}[a-z]?", p):          # the year: the author stands before it
-            before = [q for q in parts[:i] if re.fullmatch(r"[A-ZÀ-Þ][A-Za-zÀ-ɏ]{3,}", q)
-                      and q.lower() not in ("pmid", "et", "al", "and", "the", "study", "paper", "article", "full", "text", "suppl", "supplement", "file", "project", "abstract", "poster", "review", "letter",
-                                            "figure", "table", "results", "background", "discussion", "methods", "conclusion", "conclusions",
-                                            "summary", "introduction", "clinical", "hematology", "section", "page", "pages", "annex")]
-            return before[0] if before else None
-    return None
 
 
 def main():
@@ -131,17 +98,11 @@ def main():
         if r["doi"] and r["reference_full"] and len(by_ref[plain(r["reference_full"])[:160]]) > 1:
             add("reference_two_dois", r, "the same reference text with DOIs: " + "; ".join(sorted(by_ref[plain(r["reference_full"])[:160]])))
         author = cited_author(c.get("Citation"))
-        if author and r["reference_full"]:
-            # compared without spaces, hyphens or accents, and with ue/oe/ae read as u/o/a, so that
-            # ArbiolRoca finds "Arbiol-Roca" and Mueller finds "Müller"
-            a, ref = plain(author).replace(" ", ""), plain(r["reference_full"]).replace(" ", "")
-            variants = {a, a.replace("ue", "u").replace("oe", "o").replace("ae", "a")}
-            loose = ref.replace("ue", "u").replace("oe", "o").replace("ae", "a")
-            if not any(v in ref or v in loose for v in variants):
-                add("citation_vs_reference", r, f"citation names \"{author}\"; full reference begins: {r['reference_full'][:90]}")
+        if author_missing(author, r["reference_full"]):
+            add("citation_vs_reference", r, f"citation names \"{author}\"; full reference begins: {r['reference_full'][:90]}")
 
         pct, aps = r["pct_change"], r["aps_percent"]
-        if pct is not None and (r["direction"] == "up" and pct < 0 or r["direction"] == "down" and pct > 0):
+        if direction_conflict(r["direction"], pct):
             add("sign_vs_direction", r, f"direction {r['direction']}; percentage change {pct:g} %")
         # the written verdict is about a percentage: not compared when the analyte's APS is an absolute value
         if pct is not None and aps and r["analyte_folder"] not in absolute_default:
@@ -150,20 +111,25 @@ def main():
             if r["aps_verdict"] == "within" and abs(pct) > aps:
                 add("verdict_vs_number", r, f"verdict says within; |{pct:g} %| is above the APS of {aps:g} %")
         calc, rep = number(c.get("Percentage change (calculated)")), number(c.get("Percentage change (as reported)"))
-        if calc is not None and rep is not None:
-            if calc * rep < 0 or abs(calc - rep) > max(1.0, 0.25 * max(abs(calc), abs(rep))):
-                add("calculated_vs_reported", r, f"calculated {calc:g} %; reported {rep:g} %")
-        if re.search(r"(?i)\bcomparator\b|\bcontrol (arm|group|sample|tube|condition)\b|\bnegative control\b", r["interferent_verbatim"] or "") \
-                and r["direction"] in ("up", "down"):
+        if change_conflict(calc, rep):
+            add("calculated_vs_reported", r, f"calculated {calc:g} %; reported {rep:g} %")
+        if comparator_arm(r["interferent_verbatim"]) and r["direction"] in ("up", "down"):
             add("comparator_as_interferent", r, f"Interferent: {(r['interferent_verbatim'] or '')[:110]}")
+        texts = [c.get(k) for k in ("Study method details", "Notes", "Magnitude of change (verbatim from source)", "Additional sources of bias")]
+        hit = secondary_source(*texts)
+        if hit:
+            add("secondary_source", r, f"the row's text says \"{hit}\"")
+        hit = modelled_value(*texts)
+        if hit:
+            add("modelled_value", r, f"the row's text says \"{hit}\"")
 
         base, final, pc = (squash(c.get(k)) for k in ("Baseline analyte concentration", "Final analyte concentration", "Percentage change (calculated)"))
         source = (r["doi"] or "").lower() or plain(r["reference_full"])[:160]
         # the same measurement is worded differently from table to table, so it is recognised by
         # its numbers: the first number of the baseline, of the final value, and the change
-        nums = tuple(lead_number(v) for v in (base, final, pc))
-        if source and None not in nums and not any(NOT_REPORTED.match(v) for v in (base, final, pc)):
-            results[(r["analyte_folder"], source) + nums].append((r, base, final, pc))
+        key = result_key(source, base, final, pc)
+        if key:
+            results[(r["analyte_folder"],) + key].append((r, base, final, pc))
 
     for group in results.values():
         tables = sorted({g["source_file"] for g, *_ in group})

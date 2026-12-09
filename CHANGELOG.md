@@ -94,6 +94,21 @@
 - Manager: a research run whose download closed with missing papers counts as complete.
 
 ### Added
+- Inclusion screening: eight criteria. Seven point a row out for the maintainer and never reject
+  by themselves: 11 comparator or control arm written as the interferent, 12 the same
+  measurement under another cause, 13 identifiers of the source that disagree, 14 sign against
+  direction, 15 calculated against reported change, 18 secondary citation, 19 simulated or
+  calculated value. One rejects: 16 the article has been retracted (asked of Crossref with the
+  optional online check; only DOIs are sent). Criterion 17 no longer judges a sentence that
+  states the study's own call or says the APS cannot be applied. No existing row is removed:
+  the criteria act on new imports and when a table is screened on demand.
+- `scripts/screen_table.py`: a pre-check of an extraction table against the same criteria,
+  before anything is imported. It changes nothing.
+- Manager: a Research session is told the inclusion rules of the database (human specimens
+  only, the analyte's specimen, one measurement under one cause, no comparator arm as a row,
+  the form of the absolute change and of the verdict) and runs the pre-check after extraction.
+- The content report and the screening read their row-level rules from one place
+  (`scripts/textrules.py`); the report gains `secondary_source` and `modelled_value`.
 - Build: `scripts/check_content.py`, a content report. It lists rows where two statements of
   the same row or source disagree (a PMID with two DOIs, a DOI split by a space, citation and
   full reference naming different authors, a written verdict against its number, sign against

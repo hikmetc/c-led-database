@@ -12,7 +12,11 @@ Rejection criteria (the numbers are the ones used in the documentation)
      8  duplicate             the same result is already present (same source, platform,
                               analyzer, concentrations and values)
      9  bad_identifier        the DOI is malformed, or doi.org does not know it
-    17  verdict_inconsistent  the recorded APS verdict contradicts the numeric change
+    16  retracted             Crossref records a retraction of the article (asked only when the
+                              DOIs are checked online)
+    17  verdict_inconsistent  the recorded APS verdict contradicts the numeric change (not applied
+                              when the sentence states the study's own call, or says the APS
+                              cannot be applied)
     21  animal_study          the specimen came from an animal, not from a human
     22  specimen_mismatch     the specimen is not the one the analyte is defined for (its
                               "system"): venous blood for an analyte defined in arterial blood,
@@ -23,6 +27,21 @@ Rejection criteria (the numbers are the ones used in the documentation)
      4  wrong_analyte         the source did not measure this analyte
      5  wrong_document        the cited file is not the article
     10  out_of_scope          not analytical interference or pre-analytical error
+
+  pointed out - found from the row, decided by a person (never rejected automatically)
+    11  comparator_arm        the Interferent cell describes a comparator or control arm, and
+                              the row carries an up or down direction
+    12  same_result_elsewhere the same source and the same numbers (baseline, final value,
+                              percent change) stand in another table of the analyte: one
+                              measurement under two causes
+    13  source_conflict       the row's identifiers disagree: its PMID is attached to another
+                              DOI elsewhere, or the author named in the citation file name is
+                              not in the full reference
+    14  direction_conflict    the sign of the percent change contradicts the direction of effect
+    15  change_conflict       calculated and reported percent change differ in sign or clearly
+                              in size
+    18  secondary_source      the value was taken over from another publication
+    19  modelled_value        the value is a simulation or a calculation, not a measurement
 
   table level (enforced elsewhere, listed for completeness)
      6  the table does not have the 29 columns of the database   (importer, validate.py)
@@ -35,6 +54,7 @@ meta/rejected_rows.csv.
 import csv, json, os, re, urllib.error, urllib.parse, urllib.request
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import textrules as TR  # noqa: E402
 from textrules import DOI_RE, find_doi, aps_verdict  # noqa: E402  (the same rules as the build)
 
 csv.field_size_limit(10 ** 7)
@@ -48,8 +68,16 @@ CRITERIA = {
     "duplicate": dict(no=8, auto=True, title="Duplicate of another row"),
     "bad_identifier": dict(no=9, auto=True, title="DOI malformed or unknown to doi.org"),
     "out_of_scope": dict(no=10, auto=False, title="Out of scope (not analytical interference or pre-analytical error)"),
+    "comparator_arm": dict(no=11, auto=False, title="A comparator or control arm, not the interferent"),
+    "same_result_elsewhere": dict(no=12, auto=False, title="The same measurement stands under another cause"),
+    "source_conflict": dict(no=13, auto=False, title="The identifiers of the source disagree"),
+    "direction_conflict": dict(no=14, auto=False, title="The sign of the change contradicts the direction"),
+    "change_conflict": dict(no=15, auto=False, title="Calculated and reported change disagree"),
+    "retracted": dict(no=16, auto=True, title="The article has been retracted"),
     "verdict_inconsistent": dict(no=17, auto=True, title="Recorded APS verdict contradicts the numeric change"),
     "animal_study": dict(no=21, auto=True, title="Animal study: the specimen is not human"),
+    "secondary_source": dict(no=18, auto=False, title="The value was taken over from another publication"),
+    "modelled_value": dict(no=19, auto=False, title="A simulated or calculated value, not a measurement"),
     "specimen_mismatch": dict(no=22, auto=True, title="The specimen is not the one the analyte is defined for"),
 }
 MANUAL = [k for k, v in CRITERIA.items() if not v["auto"]]
@@ -236,6 +264,75 @@ def existing_keys(root, analyte_folder, exclude_file=None):
     return out
 
 
+def source_key(row):
+    """What identifies the source of a row: its DOI, else its full reference."""
+    return (row_doi(row) or "").lower() or TR.plain(row.get("Full reference (from PDF)"))[:160]
+
+
+def row_pmid(row):
+    blob = " ".join([(row.get("doi") or ""), (row.get("Citation") or ""), (row.get("Full reference (from PDF)") or "")])
+    m = PMID_RE.search(blob)
+    return m.group(1) if m else None
+
+
+def row_result_key(row):
+    return TR.result_key(source_key(row), row.get("Baseline analyte concentration"), row.get("Final analyte concentration"),
+                         row.get("Percentage change (calculated)"))
+
+
+def existing_results(root, analyte_folder, exclude_file=None):
+    """For the analyte's other tables: {result key: "table, row n"} and {PMID: {DOI, ...}}."""
+    results, pmids = {}, {}
+    base = os.path.join(root, analyte_folder, "database")
+    if not os.path.isdir(base):
+        return results, pmids
+    for name in sorted(os.listdir(base)):
+        if not name.endswith(".csv") or name == exclude_file:
+            continue
+        with open(os.path.join(base, name), encoding="utf-8-sig", newline="") as fh:
+            for i, r in enumerate(csv.DictReader(fh), 1):
+                k = row_result_key(r)
+                if k:
+                    results.setdefault(k, f"{name}, row {i}")
+                pm, doi = row_pmid(r), row_doi(r)
+                if pm and doi:
+                    pmids.setdefault(pm, set()).add(doi.lower())
+    return results, pmids
+
+
+def check_retractions(dois, cache_path=None, timeout=10):
+    """Ask Crossref whether each article has been retracted. Returns {doi: True | False | None
+    (could not be checked)}. Only the DOI itself is sent. Results are cached; a recorded
+    retraction is final, "not retracted" is asked again after 30 days."""
+    import time
+    cache = {}
+    if cache_path and os.path.exists(cache_path):
+        try:
+            cache = json.load(open(cache_path, encoding="utf-8"))
+        except ValueError:
+            cache = {}
+    out, now = {}, time.time()
+    for doi in sorted(set(dois)):
+        c = cache.get(doi)
+        if isinstance(c, dict) and (c.get("retracted") or now - c.get("at", 0) < 30 * 86400):
+            out[doi] = bool(c.get("retracted"))
+            continue
+        try:
+            req = urllib.request.Request("https://api.crossref.org/works/" + urllib.parse.quote(doi, safe="/"),
+                                         headers={"User-Agent": "cled-screening/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                msg = json.load(r).get("message", {})
+            notices = msg.get("updated-by") if isinstance(msg.get("updated-by"), list) else []
+            out[doi] = any(isinstance(u, dict) and str(u.get("type", "")).lower() == "retraction" for u in notices)
+            cache[doi] = {"retracted": out[doi], "at": now}
+        except Exception:
+            out[doi] = None                      # Crossref does not know the DOI, or could not be reached
+    if cache_path:
+        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+        json.dump(cache, open(cache_path, "w", encoding="utf-8"))
+    return out
+
+
 def _enriched(root):
     out = {}
     p = os.path.join(root, "meta", "references_enriched.csv")
@@ -279,12 +376,12 @@ def row_doi(row):
     return find_doi(row.get("doi") or "", blob)
 
 
-def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None):
+def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None, retracted=None):
     """rows: list of dicts keyed by the 29 column names.
     analyte: dict with folder, component, prefix, synonyms, aps_percent (aps_note optional).
     Returns one dict per row: {"row": n (1-based), "reject": [...], "check": [...]}, where each
     entry is {"code", "no", "title", "detail"}. `reject` are automatic rejections; `check` are
-    suggestions for the manual criteria."""
+    rows pointed out for a person to decide. `retracted` is the result of check_retractions."""
     enriched = _enriched(root)
     seen_elsewhere = existing_keys(root, analyte["folder"], exclude_file)
     names = {_norm(x) for x in [analyte.get("component"), analyte.get("prefix"), analyte["folder"].split("_")[0]]
@@ -294,6 +391,11 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
     aps = None if analyte.get("aps_absolute") not in (None, "") else analyte.get("aps_percent")
     seen_here = {}
     out = []
+    results_elsewhere, pmid_dois = existing_results(root, analyte["folder"], exclude_file)
+    for r in rows:                                   # this table's own identifiers count too
+        pm, d = row_pmid(r), row_doi(r)
+        if pm and d:
+            pmid_dois.setdefault(pm, set()).add(d.lower())
 
     def entry(code, detail):
         c = CRITERIA[code]
@@ -345,12 +447,17 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
         elif doi and doi_status is not None and doi_status.get(doi) is False:
             reject.append(entry("bad_identifier", f"doi.org does not know the DOI {doi}."))
 
+        # 16: retracted articles
+        if doi and retracted is not None and retracted.get(doi) is True:
+            reject.append(entry("retracted", f"Crossref records a retraction of the article with the DOI {doi}."))
+
         # 17: recorded verdict against the number
         pct = number(r.get("Percentage change (calculated)"))
         if pct is None:
             pct = number(r.get("Percentage change (as reported)"))
         v = verdict(r.get("Clinical significance vs user APS"))
-        if pct is not None and v and aps is not None and abs(abs(pct) - aps) > 1e-9 and (abs(pct) > aps) != (v == "exceeds"):
+        if pct is not None and v and aps is not None and abs(abs(pct) - aps) > 1e-9 and (abs(pct) > aps) != (v == "exceeds") \
+                and not TR.verdict_not_about_aps(r.get("Clinical significance vs user APS")):
             reject.append(entry("verdict_inconsistent",
                                 f"The row says \"{v} APS\" but the change is {pct:g} % against an APS of {aps:g} %, which is "
                                 f"{'beyond' if abs(pct) > aps else 'inside'} it. Recorded text: \"{(r.get('Clinical significance vs user APS') or '')[:140]}\""))
@@ -377,6 +484,41 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
             else:
                 check.append(entry("specimen_mismatch", f"{why[0].upper()}{why[1:]}, but the interferent (\"{(r.get('Interferent') or '')[:70]}\") is itself "
                                                         f"about the specimen, so the difference may be the point of the study: sample type \"{st}\"."))
+
+        # 11: a comparator or control arm written as the interferent
+        arm = TR.comparator_arm(r.get("Interferent"))
+        if arm and TR.direction_word(r.get("Direction of effect")) in ("up", "down"):
+            check.append(entry("comparator_arm", f"The Interferent cell reads \"{(r.get('Interferent') or '')[:110]}\" (\"{arm}\") and the row carries a direction. "
+                                                 "Reject it if this row is the arm the interferent was compared with."))
+
+        # 12: the same measurement under another cause of the analyte
+        rk = row_result_key(r)
+        if rk and rk in results_elsewhere:
+            check.append(entry("same_result_elsewhere", f"The same source and the same numbers (baseline {rk[1]:g}, final {rk[2]:g}, change {rk[3]:g} %) "
+                                                        f"are already in {results_elsewhere[rk]}. Keep the measurement under one cause only."))
+
+        # 13: identifiers of the source that disagree
+        if pmid and len(pmid_dois.get(pmid, ())) > 1:
+            check.append(entry("source_conflict", f"PMID {pmid} is attached to more than one DOI in this analyte: " + "; ".join(sorted(pmid_dois[pmid])) + "."))
+        author = TR.cited_author(cit)
+        if author and ref_full and TR.author_missing(author, ref_full):
+            check.append(entry("source_conflict", f"The citation file name names \"{author}\", but the full reference begins \"{ref_full[:90]}\"."))
+
+        # 14 and 15: the numbers of the row against each other
+        if TR.direction_conflict(r.get("Direction of effect"), pct):
+            check.append(entry("direction_conflict", f"Direction of effect is \"{(r.get('Direction of effect') or '').strip()[:20]}\" but the percent change is {pct:g} %."))
+        calc, rep = TR.percent(r.get("Percentage change (calculated)")), TR.percent(r.get("Percentage change (as reported)"))
+        if TR.change_conflict(calc, rep):
+            check.append(entry("change_conflict", f"Percentage change is {calc:g} % as calculated and {rep:g} % as reported."))
+
+        # 18 and 19: not a primary measurement
+        texts = [r.get(c) for c in ("Study method details", "Notes", "Magnitude of change (verbatim from source)", "Additional sources of bias")]
+        hit = TR.secondary_source(*texts)
+        if hit:
+            check.append(entry("secondary_source", f"The row's text says \"{hit}\": the value may come from another publication. Reject it if the primary study is, or can be, in the database."))
+        hit = TR.modelled_value(*texts)
+        if hit:
+            check.append(entry("modelled_value", f"The row's text says \"{hit}\": the value may be a simulation or a calculation. Reject it if nothing was measured."))
 
         # suggestions for the manual criteria
         an = _norm(r.get("Analyte"))

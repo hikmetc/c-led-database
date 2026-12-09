@@ -427,10 +427,12 @@ def screening(body):
         info = dict(R.ANALYTES[folder], folder=folder)
         exclude, label = file, file
         concept = R.CANON[folder][R.TABLE_MAP[folder][file]][1]
-    doi_status = None
-    if body.get("check_dois"):
-        doi_status = SC.check_dois([d for d in (SC.row_doi(r) for r in rows) if d], os.path.join(CONFIG_DIR, "doi_cache.json"))
-    result = SC.screen(rows, info, ROOT, exclude_file=exclude, doi_status=doi_status, concept=concept)
+    doi_status = retracted = None
+    if body.get("check_dois"):                       # one switch for both online questions; only the DOIs are sent
+        dois = [d for d in (SC.row_doi(r) for r in rows) if d]
+        doi_status = SC.check_dois(dois, os.path.join(CONFIG_DIR, "doi_cache.json"))
+        retracted = SC.check_retractions(dois, os.path.join(CONFIG_DIR, "retraction_cache.json"))
+    result = SC.screen(rows, info, ROOT, exclude_file=exclude, doi_status=doi_status, concept=concept, retracted=retracted)
     for res, r in zip(result, rows):
         pct = SC.number(r.get("Percentage change (calculated)"))
         res["preview"] = {"interferent": clip(r.get("Interferent"), 70), "platform": clip(r.get("Platform/Brand/Method"), 60),
@@ -440,7 +442,8 @@ def screening(body):
     return {"label": label, "aps": info.get("aps_percent"), "aps_note": info.get("aps_note", ""),
             "summary": SC.summary(result), "rows": [r for r in result if r["reject"] or r["check"]],
             "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"]} for k, v in SC.CRITERIA.items()},
-            "dois_checked": doi_status is not None, "dois_unreachable": unchecked}
+            "dois_checked": doi_status is not None, "dois_unreachable": unchecked,
+            "retractions_unknown": sum(1 for v in (retracted or {}).values() if v is None)}
 
 
 def screening_all():
@@ -745,8 +748,37 @@ def research_ready():
             "ok": bool(claude) and len(servers) == 2 and os.path.exists(tool)}
 
 
+def research_rules(p):
+    """What the research session is told about the analyte it works on: its specimen, when the
+    analyte is already in the database, and how to call the pre-check."""
+    folder = None
+    core = lambda t: re.sub(r"[^a-z0-9]+", " ", re.sub(r"\([^)]*\)", " ", str(t or "").lower())).strip()
+    try:
+        R = IA.load_registry()
+        want = core(p.get("analyte"))
+        for f, d in R.ANALYTES.items():
+            names = [d.get("component"), f.replace("_", " ")] + (d.get("synonyms") or "").split(";")
+            if want and any(core(n) == want for n in names if n):
+                folder = f
+                break
+    except Exception:
+        R = None
+    specimen, extra = "", ""
+    if folder:
+        specimen = (f"\n- The analyte is defined in this specimen: \"{R.ANALYTES[folder]['system']}\". A row measured in another matrix or vessel "
+                    "is extracted only when that difference is itself the interference studied.")
+    else:
+        aps = re.search(r"\d+(?:[.,]\d+)?", str(p.get("aps") or ""))
+        extra = (f" --aps {aps.group(0).replace(',', '.')}" if aps and "%" in str(p.get("aps")) else "") \
+            + (f" --system \"{str(p.get('sample_type')).strip()}\"" if str(p.get("sample_type") or "").strip() else "")
+    return specimen, extra
+
+
 def research_prompt(p, archive):
     tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
+    specimen, precheck_extra = research_rules(p)
+    precheck = os.path.join(SCRIPTS, "screen_table.py")
+    analyte = str(p.get("analyte") or "").replace('"', "'")
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     note = f"""
 Environment note from the program that started this session (the EFLM Database Manager): you are
@@ -766,7 +798,37 @@ running unattended, directly on the user's Mac in Claude Code, not in a cloud co
   stop. Wait for downloads with sleep-based polling as the skill describes; do not use send_later.
 - The current time is {now}.
 - Pass the analyte and the interferent to init-run exactly as given below (they are the English
-  names the user chose for the folder)."""
+  names the user chose for the folder).
+
+Inclusion rules of the database this run feeds. They apply to this run in addition to the
+skills; where a skill says otherwise, these rules win.
+- Human specimens only. Exclude animal studies at screening (give the reason "animal study" in
+  the screening log) and extract no row whose specimen is not human. A reagent or an interferent
+  of animal origin (rabbit thromboplastin, ovine Fab, bovine albumin) does not make a study an
+  animal study.{specimen}
+- Exclude at screening what is not analytical interference or pre-analytical error for this
+  analyte, and articles that have been retracted.
+- One row is one measured result of the interferent. Do not write the comparator or control arm
+  of a study as a row of its own with a direction; it belongs in the baseline of the rows it is
+  compared with. Do not write the same measurement twice.
+- Write a value only where the article itself measured it. Where the article only repeats a
+  value from another publication, say so in Notes with the words "secondary citation" and name
+  that publication; where a value is a simulation or a calculated example, say so in Notes.
+- "Absolute change (calculated)" and "(as reported)" hold one signed number followed by its
+  unit, for example "-0.05 pH units" or "+0.52 kPa". A range, a rate ("per degree C") or several
+  values go into "Magnitude of change (verbatim from source)", not there.
+- "Clinical significance vs user APS" begins with "Significant" when the absolute value of the
+  percent change is greater than the APS and with "Not significant" when it is not, and says
+  which number was compared. The study's own criterion goes into "Significant-bias threshold"
+  and "Direction (study criterion)", never into that verdict. Where no percent change can be
+  computed, begin with "Not computable".
+- After the extraction table is written, run this pre-check and read its whole output:
+    python3 "{precheck}" "<path of the extraction table>" --analyte "{analyte}"{precheck_extra}
+  It changes nothing. For every row it lists, go back to the source document: correct the row
+  if the source supports a correction, remove it if it breaks a rule above, and otherwise leave
+  it. Never change a value to make the list shorter. Run the pre-check again after your
+  corrections, and put its final summary, with the rows that remain and why, into the report
+  under the heading "Pre-check against the inclusion criteria"."""
     if p.get("continue_run"):
         return f"/{SKILL}\ndevam et {p['continue_run']}\n{note}"
     scope = "".join(f"\n{k}: {p[k]}" for k in ("sample_type", "date_range", "platforms") if p.get(k))

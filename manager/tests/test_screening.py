@@ -92,5 +92,75 @@ check("no DOI, no reference and a citation without author and year: criterion 1"
 res = S.screen([dict(base, **{"Sample type": "Arterial blood", "doi": "doi unknown"})], analyte, "/nonexistent")[0]
 check("a malformed DOI: criterion 9", [e["no"] for e in res["reject"]], [9])
 
+
+# ---- criteria that point a row out for a person (11 to 15, 18, 19), and retraction (16)
+ok_row = dict(base, **{"Sample type": "Arterial blood"})
+
+
+def nos(res, key="check"):
+    return sorted(e["no"] for e in res[key])
+
+
+res = S.screen([dict(ok_row)], analyte, "/nonexistent")[0]
+check("a plain, consistent row is neither rejected nor pointed out", (res["reject"], res["check"]), ([], []))
+res = S.screen([dict(ok_row, Interferent="Glass syringe - GLASS COMPARATOR; room temperature")], analyte, "/nonexistent")[0]
+check("a comparator arm with a direction is pointed out (criterion 11), not rejected", (res["reject"], nos(res)), ([], [11]))
+res = S.screen([dict(ok_row, Interferent="Closed-tube comparator", **{"Direction of effect": "\u2194"})], analyte, "/nonexistent")[0]
+check("a comparator arm without an up or down direction is left alone", nos(res), [])
+res = S.screen([dict(ok_row, **{"Percentage change (calculated)": "-5.0"})], analyte, "/nonexistent")[0]
+check("an upward direction with a negative change is pointed out (criterion 14)", nos(res), [14])
+res = S.screen([dict(ok_row, **{"Percentage change (calculated)": "12.5", "Percentage change (as reported)": "4.0"})], analyte, "/nonexistent")[0]
+check("calculated and reported change that disagree are pointed out (criterion 15)", nos(res), [15])
+res = S.screen([dict(ok_row, **{"Percentage change (calculated)": "5.0", "Percentage change (as reported)": "5.2"})], analyte, "/nonexistent")[0]
+check("...but not when they differ by rounding", nos(res), [])
+res = S.screen([dict(ok_row, Notes="Review-reported secondary citation (Al-Awadhi et al. 2007)")], analyte, "/nonexistent")[0]
+check("a value taken over from another publication is pointed out (criterion 18)", nos(res), [18])
+res = S.screen([dict(ok_row, **{"Study method details": "Model-predicted value, not a directly measured cell"})], analyte, "/nonexistent")[0]
+check("a modelled value is pointed out (criterion 19)", nos(res), [19])
+res = S.screen([dict(ok_row, **{"Study method details": "Froth simulated by drawing 0.1 mL air into the syringe and shaking"})], analyte, "/nonexistent")[0]
+check("an interference simulated in the laboratory is a measurement", nos(res), [])
+res = S.screen([dict(ok_row, Citation="PMID12345678_Eriksson_et_al_2005_Clin_Chem.pdf", **{"Full reference (from PDF)": "Soosaipillai A, Brinc D. Cardio-Oncology 2025;11:5."})], analyte, "/nonexistent")[0]
+check("a citation naming an author who is not in the full reference is pointed out (criterion 13)", nos(res), [13])
+res = S.screen([dict(ok_row, Citation="PMID12345678_ArbiolRoca_2019.pdf", **{"Full reference (from PDF)": "Arbiol-Roca A, Imperiali CE. Stability of pH. Clin Chem Lab Med 2019."})], analyte, "/nonexistent")[0]
+check("...but a hyphenated surname is the same author", nos(res), [])
+two = [dict(ok_row, Citation="PMID11111111 Smith 2020", doi="10.1000/aaa"), dict(ok_row, Citation="PMID11111111 Smith 2020", doi="10.1000/bbb", Interferent="Lipaemia")]
+res = S.screen(two, analyte, "/nonexistent")
+check("one PMID attached to two DOIs is pointed out on both rows (criterion 13)", (nos(res[0]), nos(res[1])), ([13], [13]))
+
+res = S.screen([dict(ok_row)], analyte, "/nonexistent", retracted={"10.1000/xyz123": True})[0]
+check("an article that Crossref records as retracted is rejected (criterion 16)", nos(res, "reject"), [16])
+res = S.screen([dict(ok_row)], analyte, "/nonexistent", retracted={"10.1000/xyz123": None})[0]
+check("an article whose retraction status could not be asked is not rejected", res["reject"], [])
+
+# criterion 17 is about the APS: a sentence that states the study's own call cannot contradict the number
+res = S.screen([dict(ok_row, **{"Percentage change (calculated)": "9.0", "Clinical significance vs user APS": "Not significant per study (no significant difference); user APS 3%"})], analyte, "/nonexistent")[0]
+check("'Not significant per study' with a change above the APS is not a contradiction", res["reject"], [])
+res = S.screen([dict(ok_row, **{"Percentage change (calculated)": "9.0", "Clinical significance vs user APS": "Not significant - 9.0% (calculated) within user APS 3%"})], analyte, "/nonexistent")[0]
+check("'Not significant ... within user APS' with a change above the APS still is", nos(res, "reject"), [17])
+res = S.screen([dict(ok_row, **{"Percentage change (calculated)": "1.0", "Clinical significance vs user APS": "Not significant - 1.0% (calculated) does not exceed user APS 3%"})], analyte, "/nonexistent")[0]
+check("'does not exceed' with a change inside the APS is consistent", res["reject"], [])
+
+# criterion 12 needs the analyte's other tables: a throwaway database with one of them
+import csv as _csv, tempfile
+with tempfile.TemporaryDirectory() as root:
+    os.makedirs(os.path.join(root, "nowhere_blood", "database"))
+    measured = dict(ok_row, **{"Baseline analyte concentration": "67.4 % COHb (blood)", "Final analyte concentration": "59.3 % (pleural fluid)", "Percentage change (calculated)": "-12.0%",
+                               "Direction of effect": "\u2193"})
+    with open(os.path.join(root, "nowhere_blood", "database", "other_cause.csv"), "w", encoding="utf-8", newline="") as fh:
+        w = _csv.DictWriter(fh, fieldnames=HDR)
+        w.writeheader()
+        w.writerow(dict(measured, Interferent="Pleural fluid used in place of blood"))
+    same = dict(measured, Interferent="Low Hb concentration of body cavity fluid", **{"Baseline analyte concentration": "67.4% -> blood", "Final analyte concentration": "59.3 %"})
+    res = S.screen([same], analyte, root, exclude_file="new_cause.csv")[0]
+    check("the same source and numbers under another cause are pointed out (criterion 12), though the wording differs", (res["reject"], nos(res)), ([], [12]))
+    res = S.screen([dict(same, doi="10.1000/another")], analyte, root, exclude_file="new_cause.csv")[0]
+    check("...the same numbers from another source are a different measurement", nos(res), [])
+    res = S.screen([dict(same, **{"Final analyte concentration": "58.0 %"})], analyte, root, exclude_file="new_cause.csv")[0]
+    check("...and so is another final value", nos(res), [])
+
+check("every criterion has its own number", len({c["no"] for c in S.CRITERIA.values()}), len(S.CRITERIA))
+check("the criteria a person decides are never applied automatically",
+      [k for k in ("comparator_arm", "same_result_elsewhere", "source_conflict", "direction_conflict", "change_conflict", "secondary_source", "modelled_value") if S.CRITERIA[k]["auto"]], [])
+
 print("\nscreening tests:", "all passed" if not failed else f"{failed} FAILED")
 sys.exit(1 if failed else 0)

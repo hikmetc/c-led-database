@@ -231,9 +231,33 @@ rejection criteria of `scripts/screening.py`:
 | 8 | Duplicate of another row: same source, platform, analyzer, concentrations and values | automatically |
 | 9 | The DOI is malformed, or doi.org does not know it (optional online check) | automatically |
 | 10 | Out of scope: not analytical interference or pre-analytical error | by hand |
-| 17 | The recorded APS verdict contradicts the numeric change (a change exactly equal to the APS is not a contradiction) | automatically |
+| 11 | A comparator or control arm written as the interferent, with an up or down direction | pointed out, decided by hand |
+| 12 | The same measurement under another cause: same source, baseline, final value and percent change in another table of the analyte | pointed out, decided by hand |
+| 13 | The identifiers of the source disagree: one PMID with two DOIs, or a citation naming an author who is not in the full reference | pointed out, decided by hand |
+| 14 | The sign of the percent change contradicts the direction of effect | pointed out, decided by hand |
+| 15 | Calculated and reported percent change differ in sign or clearly in size | pointed out, decided by hand |
+| 16 | The article has been retracted according to Crossref (optional online check) | automatically |
+| 17 | The recorded APS verdict contradicts the numeric change (a change exactly equal to the APS is not a contradiction; a sentence that states the study's own call, or says the APS cannot be applied, is not judged) | automatically |
+| 18 | The value was taken over from another publication (a secondary citation) | pointed out, decided by hand |
+| 19 | The value is a simulation or a calculation, not a measurement | pointed out, decided by hand |
 | 21 | Animal study: the specimen came from an animal, not from a human | automatically |
 | 22 | The specimen is not the one the analyte is defined for (its system): venous blood for an analyte defined in arterial blood, plasma for one defined in serum | automatically |
+
+Criteria 11 to 15, 18 and 19 never reject a row by themselves: the screening finds the rows and
+says what it found, and you choose "Keep" or a reason for each. Ticking the online check asks
+doi.org whether each DOI exists (criterion 9) and Crossref whether the article was retracted
+(criterion 16); only the DOIs are sent.
+
+The same criteria can be applied before a table is imported, with no change to anything:
+
+```bash
+python3 scripts/screen_table.py <extraction table.csv> --analyte "<analyte>"
+```
+
+A Research session started from the manager is told the inclusion rules of the database (human
+specimens only, the analyte's specimen, one measurement under one cause, no comparator arm as
+a row, how the absolute change and the verdict are written) and to run this pre-check after
+its extraction, correct from the source what it lists, and put the result into its report.
 
 The screening sheet lists every rejected row with the criterion and the concrete reason (for
 example which row it duplicates, or the two numbers that disagree). You can untick a row to keep

@@ -505,7 +505,15 @@ Only the extraction CSV is copied. The archive is read, never changed. `--dry-ru
 | 8 | Duplicate of another row: same source, platform, analyzer, concentrations and values | automatically |
 | 9 | The DOI is malformed, or doi.org does not know it (optional online check) | automatically |
 | 10 | Out of scope: not analytical interference or pre-analytical error | by hand |
-| 17 | The recorded APS verdict contradicts the numeric change (a change exactly equal to the APS is not a contradiction) | automatically |
+| 11 | A comparator or control arm written as the interferent, with an up or down direction | pointed out, decided by hand |
+| 12 | The same measurement under another cause: same source, baseline, final value and percent change in another table of the analyte | pointed out, decided by hand |
+| 13 | The identifiers of the source disagree: one PMID with two DOIs, or a citation naming an author who is not in the full reference | pointed out, decided by hand |
+| 14 | The sign of the percent change contradicts the direction of effect | pointed out, decided by hand |
+| 15 | Calculated and reported percent change differ in sign or clearly in size | pointed out, decided by hand |
+| 16 | The article has been retracted according to Crossref (optional online check) | automatically |
+| 17 | The recorded APS verdict contradicts the numeric change (a change exactly equal to the APS is not a contradiction; a sentence that states the study's own call, or says the APS cannot be applied, is not judged) | automatically |
+| 18 | The value was taken over from another publication (a secondary citation) | pointed out, decided by hand |
+| 19 | The value is a simulation or a calculation, not a measurement | pointed out, decided by hand |
 | 21 | Animal study: the specimen came from an animal, not from a human | automatically |
 | 22 | The specimen is not the one the analyte is defined for (its system): venous blood for an analyte defined in arterial blood, plasma for one defined in serum | automatically |
 
