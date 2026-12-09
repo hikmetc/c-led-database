@@ -799,24 +799,12 @@ def research_view():
             info = json.loads(r.stdout)
             dl = info.get("download") or {}
             run.update(status=info.get("status"), downloaded=dl.get("downloaded"), total=dl.get("total"),
+                       no_fulltext=dl.get("no_fulltext"), failed=dl.get("failed"),
                        md_running=info.get("md_running"))
         except Exception:
             pass
     state = "running" if st["running"] else ("stopped" if st.get("stopped") else ("done" if result and result["ok"] else "failed" if result else "ended"))
-    # how far the run is, counted in the five stages of the pipeline; the download counts by its files
-    labels = [("screening", "Literature search"), ("download", "Full texts"), ("conversion", "PDF to text"), ("extraction", "Extraction"), ("report", "Report")]
-    steps, total = [], 0.0
-    for key, label in labels:
-        status = (run or {}).get("stages", {}).get(key)
-        part = 1.0 if status == "completed" else 0.0
-        if key == "download" and run and run.get("total") and not part:
-            part = min(1.0, (run.get("downloaded") or 0) / run["total"])
-        if key == "report" and run and re.search(r"report ready", str(run.get("status") or "")):
-            part = 1.0
-        steps.append({"label": label, "done": round(part * (run.get("total") or 1)) if key == "download" and run and run.get("total") else int(part),
-                      "total": (run.get("total") or 1) if key == "download" and run else 1})
-        total += part
-    completion = {"percent": 100 if state == "done" and total == len(labels) else min(99, round(100 * total / len(labels))), "steps": steps}
+    completion = DV.pipeline_completion(run, state)
     out["quota"] = DV.quota()
     out["session"] = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "effort": st.get("effort") or "default", "started": started,
                       "state": state, "lines": lines[-400:], "result": result, "run": run, "completion": completion}

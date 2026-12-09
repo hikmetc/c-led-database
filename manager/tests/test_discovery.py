@@ -93,5 +93,12 @@ ok("END-HEMOLYSIS" in DV.quick_core(skill) and len(DV.quick_core(skill)) == 13, 
 
 ok(DV.slug("  Thyroid-stimulating hormone (TSH) ") == "thyroid-stimulating-hormone-tsh" and DV.slug("ç") == "analyte", "folder names are plain")
 ok(bool(DV.RUN_ID.fullmatch("20261207-101500_tsh")) and not DV.RUN_ID.fullmatch("../x"), "only the manager's own search ids are accepted")
+done = {"screening": "completed", "download": "completed (with missing)", "conversion": "completed", "extraction": "completed", "report": "completed"}
+c = DV.pipeline_completion({"stages": done, "status": "report ready", "total": 22, "downloaded": 10, "no_fulltext": 7, "failed": 5}, "done")
+ok(c["percent"] == 100 and c["steps"][1] == {"label": "Full texts", "done": 1, "total": 1, "note": "10 of 22 obtained · 7 with no full text at any source · 5 could not be fetched"},
+   "a finished run whose download closed with missing papers is complete, and says what is missing")
+c = DV.pipeline_completion({"stages": {"screening": "completed", "download": "running"}, "total": 22, "downloaded": 11}, "running")
+ok(c["percent"] == 30 and c["steps"][1]["done"] == 11 and c["steps"][1]["total"] == 22 and "note" not in c["steps"][1], "while the download runs it counts by its files")
+ok(DV.pipeline_completion(None, "running")["percent"] == 0 and DV.pipeline_completion({"stages": done, "status": "report ready"}, "failed")["percent"] == 99, "no run is 0 %, and only a session that ended well reaches 100 %")
 ok(DV._col(0) == "A" and DV._col(25) == "Z" and DV._col(26) == "AA", "column letters")
 print(f"discovery checks: all {n} passed")

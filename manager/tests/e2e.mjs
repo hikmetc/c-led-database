@@ -195,12 +195,13 @@ ok(/14 rows/.test(sheet) && /6<\/strong>|6 rejected/.test(await page.innerHTML('
 for (const c of ['Criterion 1', 'Criterion 3', 'Criterion 8', 'Criterion 17', 'Criterion 21', 'Criterion 22']) ok(sheet.includes(c), `the screening reports ${c.toLowerCase()}`);
 ok(/animal origin \("rat"\)/.test(sheet) && /defined in serum[^.]*the specimen is plasma/.test(sheet), 'the animal study and the wrong specimen are explained in words');
 rj0 = rejected().length;
+const analytes0 = (await DB()).length;          // the database grows over time: count from what is there
 await page.click('#ok');
 p = await plan();
 ok(p.title === 'Done' && csvRows('magnesium_serum/database/magnesium_hemolysis_20261127-1000_APS4_extraction_table.csv').length === 9, 'the 8 rows that pass are in the database folder');
 ok(rejected().length === rj0 + 6, 'the 6 rejected rows are archived');
 db = await DB();
-ok(db.length === 9 && db.some((a) => a.folder === 'magnesium_serum' && a.aps === 4), 'the new analyte is in the database with the APS of the run');
+ok(db.length === analytes0 + 1 && db.some((a) => a.folder === 'magnesium_serum' && a.aps === 4), 'the new analyte is in the database with the APS of the run');
 ok((await page.textContent('#n-archive')) === '', 'nothing is left to import');
 
 // ---------------------------------------------------------------- analyte and cause management
@@ -228,7 +229,7 @@ ok(p.title === 'Done' && !fs.existsSync(path.join(REPO, 'potassium_serum/databas
 await nav('database'); await page.click('[data-analyte="magnesium_serum"]'); await page.click('#del-an');
 p = await plan();
 ok(p.title === 'Done' && !fs.existsSync(path.join(REPO, 'magnesium_serum')) && !/magnesium_serum/.test(fs.readFileSync(path.join(REPO, 'scripts/registry.py'), 'utf8')), 'deleting an analyte removes its folder and all its registry entries');
-ok((await DB()).length === 8 && clean(), 'the database is back to 8 analytes and the working tree is clean');
+ok((await DB()).length === analytes0 && clean(), 'the database is back to the analytes it had and the working tree is clean');
 
 // ---------------------------------------------------------------- publish, pull, discard
 const origin = (...a) => execFileSync('git', ['--git-dir', ORIGIN, ...a], { encoding: 'utf8' }).trim();

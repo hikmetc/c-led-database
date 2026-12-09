@@ -608,7 +608,7 @@ function completionBlock(c) {
 	if (!c) return '';
 	return `<div class="completion" id="completion"><div class="top"><strong>${int(c.percent)} % of the steps done</strong></div>
 		<div class="meter" role="img" aria-label="${int(c.percent)} percent of the steps done"><span style="width:${c.percent}%"></span></div>
-		<ul>${c.steps.map((s) => `<li class="${s.total && s.done >= s.total ? 'ok' : ''}">${s.total && s.done >= s.total ? '✓ ' : ''}${esc(s.label)}${s.total > 1 || s.done < s.total ? `: ${int(s.done)} of ${int(s.total)}` : ''}</li>`).join('')}</ul></div>`;
+		<ul>${c.steps.map((s) => `<li class="${s.total && s.done >= s.total ? 'ok' : ''}">${s.total && s.done >= s.total ? '✓ ' : ''}${esc(s.label)}${s.note ? `: ${esc(s.note)}` : s.total > 1 || s.done < s.total ? `: ${int(s.done)} of ${int(s.total)}` : ''}</li>`).join('')}</ul></div>`;
 }
 
 /* ------------------------------------------------------------------ research (literature pipeline) */
@@ -709,9 +709,10 @@ async function researchView(keepForm = false) {
 	const stageChip = (key, label) => {
 		const run = se?.run;
 		let st = run?.stages?.[key];
-		if (key === 'download' && run?.total) st = `${run.downloaded ?? 0} of ${run.total}`;
+		const closed = /^completed/.test(st || '');          // "completed (with missing)" is a finished download too
+		if (key === 'download' && run?.total) st = `${run.downloaded ?? 0} of ${run.total}${closed && (run.downloaded ?? 0) < run.total ? ' obtained, download finished' : ''}`;
 		if (key === 'report' && /report ready/.test(run?.status || '')) st = 'completed';
-		return `<span class="chip ${st === 'completed' ? 'ok' : st ? 'new' : ''}">${label}${st ? `: ${esc(st)}` : ''}</span>`;
+		return `<span class="chip ${st === 'completed' || closed ? 'ok' : st ? 'new' : ''}">${label}${st ? `: ${esc(st)}` : ''}</span>`;
 	};
 	const unfinished = (archive || []).filter((r) => r.run_id && r.status === 'no_table');
 	const live = $('#live');

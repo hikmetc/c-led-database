@@ -246,6 +246,37 @@ def _json(path):
         return _last_good.get(path)
 
 
+PIPELINE = [("screening", "Literature search"), ("download", "Full texts"), ("conversion", "PDF to text"),
+            ("extraction", "Extraction"), ("report", "Report")]
+
+
+def pipeline_completion(run, state):
+    """How far a Research run is, counted in the five stages of the pipeline. While the download
+    runs it counts by its files. Once the pipeline has closed the download, the stage is done even
+    when some full texts could not be obtained (a paper with no full text anywhere will never
+    arrive); what is missing is said in the step's note instead of holding the bar back."""
+    run = run or {}
+    steps, total = [], 0.0
+    for key, label in PIPELINE:
+        status = str(run.get("stages", {}).get(key) or "")
+        part = 1.0 if status.startswith("completed") else 0.0
+        step = {"label": label, "done": int(part), "total": 1}
+        if key == "download" and run.get("total"):
+            got, all_ = run.get("downloaded") or 0, run["total"]
+            if part and got < all_:
+                why = [f"{n} {text}" for n, text in ((run.get("no_fulltext"), "with no full text at any source"),
+                                                     (run.get("failed"), "could not be fetched")) if n]
+                step["note"] = f"{got} of {all_} obtained" + (" · " + " · ".join(why) if why else "")
+            elif not part:
+                part = min(1.0, got / all_)
+                step.update(done=got, total=all_)
+        if key == "report" and re.search(r"report ready", str(run.get("status") or "")):
+            part, step["done"] = 1.0, 1
+        steps.append(step)
+        total += part
+    return {"percent": 100 if state == "done" and total == len(PIPELINE) else min(99, round(100 * total / len(PIPELINE))), "steps": steps}
+
+
 def evidence_rows(d):
     """evidence.csv as a list of dicts; rows that do not have the 14 columns are left out."""
     path = os.path.join(d, "evidence.csv")
