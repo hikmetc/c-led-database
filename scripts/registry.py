@@ -16,7 +16,7 @@ ANALYTES = {
     prefix="dig", component="Digoxin", system="Serum, plasma or whole blood",
     kind_of_property="Substance concentration", unit="ng/mL (nmol/L)",
     aps_percent=3.0, aps_note="",
-    molar_mass=780.95,
+    molar_mass=780.949,
     synonyms="Digoxin, total; apparent digoxin"),
  "inr_plasma": dict(
     prefix="inr", component="International Normalized Ratio (prothrombin time)", system="Plasma or blood",

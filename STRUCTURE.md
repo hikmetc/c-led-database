@@ -239,7 +239,7 @@ Current layer: schema `1.2`, 11,583 rows, compression `zstd-19`; `slim_all.parqu
 | Analyte | Rows | slim | detail |
 |---|---|---|---|
 | `cohb` | 1,941 | 65 KB | 287 KB |
-| `dig` | 4,161 | 86 KB | 480 KB |
+| `dig` | 4,161 | 87 KB | 480 KB |
 | `inr` | 3,669 | 99 KB | 568 KB |
 | `k` | 304 | 29 KB | 134 KB |
 | `pco2` | 135 | 19 KB | 59 KB |
