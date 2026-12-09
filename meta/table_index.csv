@@ -63,6 +63,7 @@ inr_plasma,inr_fxa_interference_extraction.csv,inr.fxa_inhibitors,yes
 inr_plasma,inr_heparin_interference_extraction.csv,inr.heparin_contamination,yes
 inr_plasma,inr_temperature_interference.csv,inr.elevated_temperature,no
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,no
+oxygen_saturation_blood,oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,so2.liquid_heparin_contamination,no
 pco2_blood,pCO2_delayed_analysis_interference_extraction.csv,pco2.delayed_analysis,no
 pco2_blood,pCO2_lipid_interference_extraction.csv,pco2.tpn_lipid,yes
 pco2_blood,pco2_air_interference.csv,pco2.air_bubble,no

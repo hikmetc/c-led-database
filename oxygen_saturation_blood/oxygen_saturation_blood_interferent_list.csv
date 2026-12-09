@@ -1,2 +1,3 @@
 interferent_id,interferent,concept,evidence_rows
 so2.air_bubbles_in_sample,Air bubbles in sample,air_contamination,10
+so2.liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15
