@@ -44,6 +44,16 @@
   is not a sandbox. Sessions are started with `--strict-mcp-config`.
 
 ### Fixed
+- Build: the reporting unit of an analyte is read with the same spellings as the evidence cells
+  ("mm Hg", "pg/mL", "µg/L"), and is not taken from brackets when the first unit of the Unit text
+  is one the build does not read ("mg/L (ng/mL)").
+- Manager: after a rebuild only files the build writes are put back to their committed copy,
+  and each is named in the log; a publish stops if anything else changed while it rebuilt. A
+  session started by the previous version is still recognised. While another copy of the
+  manager works on the repository, plans say so instead of asking to commit or discard.
+- Website: a link that names a unit other than the analyte's reporting unit is read in the
+  reporting unit, without its number; the reporting unit is no longer written into links.
+- Tests for the rules that read cells, units and conversions (`manager/tests/test_rules.py`).
 - Manager: a session is recognised by process id and start time, so a reused process id is not
   taken for a running session; Stop waits for the session to end and forces it if needed.
 - Manager: a plan made on another commit is refused; one manager per repository at a time; the

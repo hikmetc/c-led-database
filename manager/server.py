@@ -897,6 +897,9 @@ def plan(body):
     op = body.get("op")
     if JOB["status"] == "running":
         raise Problem("Another operation is still running. Wait for it to finish.")
+    if busy_elsewhere():
+        raise Problem("Another copy of the manager is still finishing an operation on this repository (for example one that was running "
+                      "when the app was closed). It ends by itself; try again in a moment. Do not commit or discard anything meanwhile.")
     if op == "recover":
         j = interrupted()
         if not j:
@@ -1417,6 +1420,13 @@ def interrupted(during_job=False):
         return None
     if not during_job and busy_elsewhere():          # its journal belongs to a job that is still running
         return None
+    legacy = os.path.join(CONFIG_DIR, "journal.json")        # written by a version that kept one journal for all repositories
+    if not os.path.exists(JOURNAL) and os.path.exists(legacy):
+        try:
+            if json.load(open(legacy, encoding="utf-8")).get("root") == ROOT:
+                os.replace(legacy, JOURNAL)
+        except (OSError, ValueError):
+            pass
     try:
         j = json.load(open(JOURNAL, encoding="utf-8"))
     except (OSError, ValueError):
@@ -1458,9 +1468,13 @@ def drop_regenerated():
     part of any operation, and left as they are they would block every later one. Files that
     are not tracked are never touched. Returns the names that were put back."""
     tracked = set(git("ls-files", "-z").split("\0"))
-    stale = [f for f in IA.changed_files() if f in tracked]
+    # only what the build writes: meta/, the two top-level documents, and the per-analyte documents
+    # beside the database folders. An evidence table, a script or any other file is never touched.
+    generated = re.compile(r"^(?:meta/.+|README\.md|STRUCTURE\.md|[^/]+/[^/]+\.(?:md|csv))$")
+    stale = [f for f in IA.changed_files() if f in tracked and generated.match(f)]
     if stale:
         git("checkout", "--", *stale)
+        log("  put back to the committed copy (the build writes them differently): " + ", ".join(stale[:6]) + (f" and {len(stale) - 6} more" if len(stale) > 6 else ""))
     return stale
 
 
@@ -1720,9 +1734,10 @@ def apply_publish(_):
     still_clean()
     build_and_check()                                # what is sent has passed the checks as it is now
     stale = drop_regenerated()
-    if stale:                                        # generated documents differ from the committed ones: not sent, not kept
-        log("  note: the build regenerates " + ", ".join(stale[:4]) + (" ..." if len(stale) > 4 else "")
-            + " differently from the committed copy; the committed copy is sent as it is.")
+    other = IA.changed_files()
+    if other:                                        # something else changed while the build ran: not ours to send or to undo
+        raise Problem("A file changed while the data layer was being rebuilt (for example " + other[0] + "). Nothing was sent. "
+                      "Commit or discard that change, then publish again.")
     log("Sending to GitHub ...")
     r = sh(["git", "push", "origin", "HEAD:main"], check=False, timeout=180)
     if r.returncode != 0:

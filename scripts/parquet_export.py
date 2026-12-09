@@ -31,19 +31,41 @@ ABS_UNIT_NAMES = ["pH", "%", "mmHg", "kPa", "mmol/L", "nmol/L", "ng/mL", "ng/L",
 KPA_TO_MMHG = 760 / 101.325        # exact by definition of the two units
 
 
+# Spellings of each unit as they may stand in a registry record's `unit` text; the same
+# identities as the cell reader (textrules.ABS_UNITS): torr is mmHg, ug/L is ng/mL, pg/mL is ng/L.
+_UNIT_SPELLINGS = [
+    ("pH", r"ph(?:\s*units?)?"),
+    ("%", r"%"),
+    ("mmHg", r"mm\s*hg|torr"),
+    ("kPa", r"kpa"),
+    ("mmol/L", r"(?:mmol|meq)\s*/\s*l(?:iter|itre)?"),
+    ("nmol/L", r"nmol\s*/\s*l(?:iter|itre)?|pmol(?:e)?\s*/\s*ml"),
+    ("ng/mL", r"ng\s*/\s*ml|(?:ug|\u00b5g|\u03bcg|mcg|microgram)\s*/\s*l(?:iter|itre)?"),
+    ("ng/L", r"ng\s*/\s*l(?:iter|itre)?|pg\s*/\s*ml"),
+    ("INR", r"inr"),
+    ("s", r"seconds|second|secs|sec|s"),
+]
+
+
 def reporting_unit(analyte):
     """The unit an analyte's absolute changes are brought to, and so the unit of an absolute APS:
-    the first recognised unit named in the registry record's `unit` text ("mmHg (kPa)" -> mmHg,
-    "ng/L (pg/mL)" -> ng/L, "ratio (INR); s (PT)" -> INR, "% of total haemoglobin" -> %)."""
+    the first unit named in the registry record's `unit` text ("mmHg (kPa)" -> mmHg,
+    "ng/L (pg/mL)" -> ng/L, "ratio (INR); s (PT)" -> INR, "% of total haemoglobin" -> %).
+
+    None when that first unit is not one the build reads: "mg/L (ng/mL)" names mg/L first, and
+    taking ng/mL from the brackets would judge every row in the wrong unit."""
     import re
     text = str(analyte.get("unit") or "")
     found = []
-    for name in ABS_UNIT_NAMES:
-        pattern = {"%": r"%", "s": r"(?<![A-Za-z])s(?![A-Za-z/])", "pH": r"\bpH\b"}.get(name, r"(?<![A-Za-z/])" + re.escape(name) + r"(?![A-Za-z/])")
-        m = re.search(pattern, text)
+    for name, spelling in _UNIT_SPELLINGS:
+        # a whole token: not part of a word, of a compound unit ("nmol/L/s") or of "%CV"
+        m = re.search(r"(?<![A-Za-z0-9/'\-])(?:" + spelling + r")(?![A-Za-z0-9/\-])", text, re.I)
         if m:
             found.append((m.start(), name))
-    return min(found)[1] if found else None
+    if not found:
+        return None
+    start, name = min(found)
+    return None if "/" in text[:start] else name      # another unit, one the build does not read, stands first
 
 
 def to_reporting_unit(value, unit, analyte):

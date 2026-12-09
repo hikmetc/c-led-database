@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSpec, sameSpec, clampAps, cleanAbsolute, judge, judgeRow, measuredValue, percentSpec, resolveAps, sliderMax, summarize, summarizeValues, unitCounts, type ApsSpec } from '../../src/lib/aps';
+import { defaultSpec, sameSpec, standardChange, clampAps, cleanAbsolute, judge, judgeRow, measuredValue, percentSpec, resolveAps, sliderMax, summarize, summarizeValues, unitCounts, type ApsSpec } from '../../src/lib/aps';
 
 describe('custom-APS recomputation', () => {
 	it('never judges a missing value, and never treats it as zero', () => {
@@ -106,5 +106,23 @@ describe('the default APS of an analyte', () => {
 		expect(sameSpec({ kind: 'absolute', value: 0.03, unit: 'pH' }, { kind: 'absolute', value: 0.03, unit: 'pH' })).toBe(true);
 		expect(sameSpec({ kind: 'absolute', value: 0.03, unit: 'pH' }, { kind: 'absolute', value: 0.03, unit: 'kPa' })).toBe(false);
 		expect(sameSpec({ kind: 'percent', value: 3, unit: null }, { kind: 'absolute', value: 3, unit: '%' })).toBe(false);
+	});
+});
+
+describe('absolute changes in the reporting unit (schema 1.2)', () => {
+	const abs = (value: number, unit: string): ApsSpec => ({ kind: 'absolute', value, unit });
+	const kpaRow = { pct_change: 4, abs_change: 0.5, abs_unit: 'kPa', abs_change_std: 3.75031, abs_unit_std: 'mmHg' };
+	const seconds = { pct_change: 2, abs_change: 0.3, abs_unit: 's', abs_change_std: null, abs_unit_std: null };
+	it('a change printed in kPa is judged in mmHg by its converted value', () => {
+		expect(standardChange(kpaRow)).toEqual({ value: 3.75031, unit: 'mmHg' });
+		expect(judgeRow(kpaRow, abs(3, 'mmHg'))).toBe('exceeds');
+		expect(judgeRow(kpaRow, abs(4, 'mmHg'))).toBe('within');
+		expect(judgeRow(kpaRow, abs(0.1, 'kPa'))).toBe('not_computable');
+	});
+	it('a change that cannot be converted is not judged, although the row states one', () => {
+		expect(standardChange(seconds)).toEqual({ value: null, unit: null });
+		expect(judgeRow(seconds, abs(0.2, 'INR'))).toBe('not_computable');
+		expect(judgeRow(seconds, abs(0.2, 's'))).toBe('not_computable');
+		expect(unitCounts([kpaRow, kpaRow, seconds])).toEqual([{ unit: 'mmHg', n: 2 }]);
 	});
 });

@@ -161,7 +161,7 @@
 											<span>{f.change(change, spec)}</span>
 										{/if}
 									{:else if typeof r.abs_change === 'number'}
-										<span class="muted" title={r.abs_unit ? `Reported in ${r.abs_unit}, which cannot be converted to ${spec.unit ?? 'the unit of the APS'}.` : 'The unit of this absolute change is not recognised.'}>{f.absChange(r.abs_change, r.abs_unit)}{r.abs_unit ? '' : ' (unit?)'}</span>
+										<span class="muted" title={!r.abs_unit ? 'The unit of this absolute change is not recognised.' : r.abs_unit === spec.unit || typeof r.abs_change_std === 'number' ? `Reported in ${r.abs_unit}; it is not judged against an APS in ${spec.unit ?? 'another unit'}.` : `Reported in ${r.abs_unit}, which cannot be converted to ${spec.unit ?? 'the unit of the APS'}.`}>{f.absChange(r.abs_change, r.abs_unit)}{r.abs_unit ? '' : ' (unit?)'}</span>
 									{:else}
 										<span class="muted">No absolute change</span>
 									{/if}

@@ -14,6 +14,7 @@ trap cleanup EXIT
 
 "$PY" "$REPO/manager/tests/test_screening.py" | tail -1          # the rejection rules, directly
 "$PY" "$REPO/manager/tests/test_discovery.py" | tail -1          # literature screening: tables and workbook
+"$PY" "$REPO/manager/tests/test_rules.py" | tail -1              # the rules that read cells, units and conversions
 
 git clone -q --bare "$REPO" "$WORK/origin.git"
 git clone -q "$WORK/origin.git" "$WORK/repo"

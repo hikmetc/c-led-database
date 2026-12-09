@@ -50,14 +50,24 @@ test('a link with an absolute APS needs no unit: it is the reporting unit of the
 test('changes reported in another unit are converted, and the source value stays visible', async ({ page }) => {
 	// pO2 is reported in mmHg; a quarter of its absolute changes are printed in kPa
 	await page.goto('analyte/po2/?apsin=abs&aps=3');
+	await expect(page.getByTestId('result-summary')).toContainText('numeric results exceed the 3 mmHg APS');
 	await expect(page.getByTestId('aps-unit').locator('option')).toHaveCount(1);
+	await expect(page.getByTestId('aps-unit')).toContainText('mmHg (');
 	const n = (t: string | null) => Number(/of ([\d,]+) numeric results exceed/.exec(t ?? '')?.[1].replace(',', ''));
 	expect(n(await page.getByTestId('result-summary').textContent())).toBeGreaterThan(280);
+	await expect(page).not.toHaveURL(/apsunit=/);
 	// a converted cell carries the printed value in its title, for sighted and screen-reader users
 	const converted = page.locator('[role="rowgroup"] span[title*="In the source"]').first();
 	await expect(converted).toHaveAttribute('title', /In the source: [+\u2212][\d.]+ kPa, converted to mmHg/);
 	await converted.click();
 	await expect(page.getByTestId('abs-source')).toContainText(/In the source: [+\u2212][\d.]+ kPa, converted to mmHg/);
+});
+
+test('a link that names another unit is read in the reporting unit, without its number', async ({ page }) => {
+	await page.goto('analyte/po2/?apsin=abs&apsunit=kPa&aps=0.5');
+	await expect(page.getByTestId('aps-unit')).toHaveValue('mmHg');
+	await expect(page.getByTestId('aps-state')).toContainText('Enter an absolute APS');
+	await expect(page).not.toHaveURL(/apsunit=|aps=0\.5/);
 });
 
 test('a unit of another kind is not converted: seconds are not an INR', async ({ page }) => {

@@ -42,8 +42,8 @@
 	}
 	const noUnits = $derived(unitsReady && !units.length && !absolute);
 	function setKind(kind: 'percent' | 'absolute') {
-		if (kind === spec.kind || (kind === 'absolute' && noUnits)) return;
 		rejected = '';
+		if (kind === spec.kind || (kind === 'absolute' && noUnits)) return;
 		// the number of one kind means nothing in the other, so it is not carried over
 		if (kind === fallback.kind) return onchange({ kind, value: null, unit: fallback.unit });
 		onchange(kind === 'percent' ? { kind, value: null, unit: null } : { kind, value: null, unit: units[0]?.unit ?? null });
@@ -87,10 +87,10 @@
 			Default APS
 		{:else if absolute}
 			{Number.isFinite(spec.value) ? 'Custom, absolute' : 'Enter an absolute APS'} (default {f.apsSpec(fallback)})
-			<button type="button" class="reset" onclick={() => onchange({ kind: fallback.kind, value: null, unit: fallback.unit })}>Reset</button>
+			<button type="button" class="reset" onclick={() => { rejected = ''; onchange({ kind: fallback.kind, value: null, unit: fallback.unit }); }}>Reset</button>
 		{:else}
 			Custom (default {f.apsSpec(fallback)})
-			<button type="button" class="reset" onclick={() => onchange({ kind: fallback.kind, value: null, unit: fallback.unit })}>Reset</button>
+			<button type="button" class="reset" onclick={() => { rejected = ''; onchange({ kind: fallback.kind, value: null, unit: fallback.unit }); }}>Reset</button>
 		{/if}
 	</span>
 </div>

@@ -315,7 +315,7 @@ Current deploy set: **2.63 MB** in 23 files. GitHub Pages sites may not exceed 1
 | `pct_change_source` | `calculated` or `as_reported` |
 | `plottable` | true when `pct_change` is numeric |
 | `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the prose written during extraction; kept as a record, never used to decide or count what exceeds |
-| `exceeds_aps` | the row against its analyte's default APS: `abs(pct_change) > aps_percent`, or, for an analyte whose default is an absolute value, `abs(abs_change) > aps_absolute` for rows whose `abs_unit` is that unit; null when the row cannot be judged |
+| `exceeds_aps` | the row against its analyte's default APS: `abs(pct_change) > aps_percent`, or, for an analyte whose default is an absolute value, `abs(abs_change_std) > aps_absolute` (the change in the reporting unit); null when the row cannot be judged |
 | `abs_change` | signed absolute change: the leading number of *Absolute change (calculated)*, else of *(as reported)*; or null |
 | `abs_unit` | its unit in one spelling per unit (`pH`, `%`, `mmHg`, `kPa`, `mmol/L`, `nmol/L`, `ng/mL`, `ng/L`, `INR`, `s`); identical units are merged, nothing is converted; null when not recognised |
 | `abs_change_source` | `calculated` or `as_reported` |

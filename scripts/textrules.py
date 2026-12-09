@@ -132,7 +132,7 @@ def absolute_change(v):
         if u:
             unit, text = name, text[u.end():]
             break
-    head = text[:40]
+    head = text[:40] if len(text) <= 40 else re.sub(r"\w+$", "", text[:40])     # never judge on a word cut in two ("per|centage")
     if re.search(r"\bper\b|/\s*[-+]?\d", head):                                     # a rate, or one of several values
         return None, None
     if re.match(r"\s*(?:per\b|/)", head) or re.match(r"\s*(?:to|-)\s*[-+]?\d", head):   # a rate, or a range after the unit

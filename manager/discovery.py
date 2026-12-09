@@ -314,7 +314,15 @@ def proc_alive(pid, started=""):
     if not now:
         return False
     if started:
-        return now == started
+        if now == started:
+            return True
+        # a session started by a version that recorded the start time in the local time zone and
+        # language: compare once more the way that version read it
+        try:
+            old = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout.strip()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            old = ""
+        return bool(old) and old == started
     # recorded without a start time (an older manager, or ps gave nothing): it is our session only
     # if that pid is a Claude Code process
     return "claude" in _ps(pid, "command").lower()
@@ -451,7 +459,7 @@ def completion(d, mode, state, rows, gates, skill):
             int_db[str(q["interferent"]).lower()].add(db)
     need = {"pubmed", "crossref"}
     cat_done = sum(1 for c in cats if need <= cat_db[c])
-    names = [str(i).strip().lower() for i in log.get("interferents") or []]
+    names = [str(i).strip().lower() for i in (log.get("interferents") if isinstance(log.get("interferents"), (list, dict)) else [])]
     rounds = [q.get("round") for q in queries if isinstance(q.get("round"), int)]
     steps = [{"label": "Categories searched in both databases", "done": cat_done, "total": len(cats), "weight": 40}]
     if mode == "deep":

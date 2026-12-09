@@ -49,6 +49,13 @@
 		void import('@observablehq/plot');
 		view = decodeState(new URL(location.href).searchParams);
 		if (view.aps !== null) view.aps = (view.apsKind ?? defaultSpec(analyte).kind) === 'absolute' ? (Number.isFinite(cleanAbsolute(view.aps)) ? cleanAbsolute(view.aps) : null) : clampAps(view.aps);
+		// an absolute APS is in the analyte's reporting unit: a link that names another unit (an older
+		// link, or one made before the unit text of the analyte changed) is read without it
+		if (analyte.abs_unit && view.apsUnit !== null && view.apsUnit !== analyte.abs_unit) {
+			view.apsUnit = null;
+			view.aps = null;                  // its number was meant for that other unit
+		}
+		if (analyte.abs_unit && view.apsUnit === analyte.abs_unit) view.apsUnit = null;      // the reporting unit is never written
 		hydrated = true;
 		if (window.matchMedia('(max-width: 760px)').matches && filtersEl) filtersEl.open = false;
 	});
@@ -82,12 +89,13 @@
 	const spec = $derived<ApsSpec>({ kind, value: aps, unit });
 	const isCustom = $derived(!sameSpec(spec, fallback));
 	$effect(() => {
-		if (hydrated && kind === 'absolute' && view.apsUnit === null && unit && !(fallback.kind === 'absolute' && unit === fallback.unit)) view.apsUnit = unit;
+		// only where the data does not say what the reporting unit is (an older data layer): keep the unit in the link
+		if (hydrated && !analyte.abs_unit && kind === 'absolute' && view.apsUnit === null && unit && !(fallback.kind === 'absolute' && unit === fallback.unit)) view.apsUnit = unit;
 	});
 	function setAps(v: { kind: 'percent' | 'absolute'; value: number | null; unit: string | null }) {
 		const def = fallback;
 		view.apsKind = v.kind === def.kind ? null : v.kind;
-		view.apsUnit = v.kind === 'absolute' && !(def.kind === 'absolute' && v.unit === def.unit) ? v.unit : null;
+		view.apsUnit = v.kind === 'absolute' && v.unit !== analyte.abs_unit && !(def.kind === 'absolute' && v.unit === def.unit) ? v.unit : null;
 		// the default value of that kind and unit is not written to the URL
 		const defValue = v.kind === 'percent' ? analyte.aps_percent : def.kind === 'absolute' && v.unit === def.unit ? def.value : NaN;
 		view.aps = v.value === null || v.value === defValue ? null : v.value;
