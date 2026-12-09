@@ -19,6 +19,13 @@
 - Manager: a research run whose download closed with missing papers counts as complete.
 
 ### Added
+- Build: `scripts/check_content.py`, a content report. It lists rows where two statements of
+  the same row or source disagree (a PMID with two DOIs, a DOI split by a space, citation and
+  full reference naming different authors, a written verdict against its number, sign against
+  direction, calculated against reported change, one measurement in two tables, a comparator
+  arm stored as the interferent). It writes `build/content_report.csv`, prints a summary in the
+  build, changes nothing and never fails the build. The Manager shows its summary line in the
+  log of every operation.
 - Manager: an **Effort** choice next to the model in the Research form and in the Literature
   screening form (default, low, medium, high, extra high, maximum), passed to Claude Code as
   `--effort`. The confirmation plan and the session line name the model and the effort.

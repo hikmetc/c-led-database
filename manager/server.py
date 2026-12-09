@@ -1367,7 +1367,7 @@ def build_and_check():
     if r.returncode != 0 or "all checks passed" not in r.stdout:
         raise Problem("The build did not pass:\n" + "\n".join((r.stdout + r.stderr).strip().splitlines()[-20:]))
     for line in r.stdout.splitlines():
-        if line.startswith(("WARN", "parquet web layer", "evidence rows")):
+        if line.startswith(("WARN", "parquet web layer", "evidence rows", "content check")):
             log("  " + line)
     r = sh([PY, os.path.join(SCRIPTS, "audit_evidence.py"), ROOT], check=False)
     if r.returncode != 0:

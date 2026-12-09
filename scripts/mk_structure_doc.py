@@ -211,7 +211,8 @@ w("| 2 | `build_meta.py` | registry, evidence tables, interferents | `meta/analy
 w("| 3 | `build_dataset.py` + `parquet_export.py` | evidence tables, `meta/` | `build/` in full: the Parquet web layer, the internal SQLite, stats, legacy JSON, `meta/references.csv`, `meta/known_gaps.csv` |")
 w("| 4 | `mk_docs.py` | `meta/`, `build/` | `README.md`, every `<analyte>.md` |")
 w("| 5 | `mk_structure_doc.py` | `meta/`, `build/` | `STRUCTURE.md` |")
-w("| 6 | `validate.py` | everything | nothing; exits non-zero on failure |")
+w("| 6 | `check_content.py` | `build/cled.sqlite`, the CSVs | `build/content_report.csv`: rows where two statements of a row or of a source disagree, for the maintainer to read; never fails the build |")
+w("| 7 | `validate.py` | everything | nothing; exits non-zero on failure |")
 w("")
 w("Step 1 refuses to run if an analyte folder or an evidence table is not registered, and names "
   "exactly what is missing. It also checks the registry's own structure, so a hand-editing "

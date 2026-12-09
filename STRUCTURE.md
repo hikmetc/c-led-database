@@ -205,7 +205,8 @@ python3 scripts/audit_evidence.py . # evidence and reference audit
 | 3 | `build_dataset.py` + `parquet_export.py` | evidence tables, `meta/` | `build/` in full: the Parquet web layer, the internal SQLite, stats, legacy JSON, `meta/references.csv`, `meta/known_gaps.csv` |
 | 4 | `mk_docs.py` | `meta/`, `build/` | `README.md`, every `<analyte>.md` |
 | 5 | `mk_structure_doc.py` | `meta/`, `build/` | `STRUCTURE.md` |
-| 6 | `validate.py` | everything | nothing; exits non-zero on failure |
+| 6 | `check_content.py` | `build/cled.sqlite`, the CSVs | `build/content_report.csv`: rows where two statements of a row or of a source disagree, for the maintainer to read; never fails the build |
+| 7 | `validate.py` | everything | nothing; exits non-zero on failure |
 
 Step 1 refuses to run if an analyte folder or an evidence table is not registered, and names exactly what is missing. It also checks the registry's own structure, so a hand-editing mistake produces a plain-language message rather than a traceback.
 
