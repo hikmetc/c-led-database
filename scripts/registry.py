@@ -213,6 +213,7 @@ CANON = {
 "oxygen_saturation_blood": {
  "air_bubbles_in_sample": ("Air bubbles in sample", "air_contamination"),
  "liquid_heparin_contamination": ("liquid heparin contamination", "iv_fluid_contamination"),
+ "syringe_type_material": ("syringe type / material", "syringe_material"),
 },
 }
 
@@ -353,6 +354,7 @@ TABLE_MAP = {
 "oxygen_saturation_blood": {
  "oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv": "air_bubbles_in_sample",
  "oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv": "liquid_heparin_contamination",
+ "oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv": "syringe_type_material",
 },
 }
 

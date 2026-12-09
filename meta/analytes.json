@@ -71,9 +71,9 @@
     "abs_unit": "%",
     "aps_note": "",
     "synonyms": "",
-    "interferent_count": 2,
-    "evidence_tables": 2,
-    "evidence_rows": 25
+    "interferent_count": 3,
+    "evidence_tables": 3,
+    "evidence_rows": 45
   },
   {
     "analyte_id": "pco2",
