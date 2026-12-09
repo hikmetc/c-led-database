@@ -1861,13 +1861,13 @@ def apply_research(p):
     except OSError as e:
         prepared = []
         log(f"The skills could not be copied ({e}); the session uses the skills of your account as they are.")
-    blocking = [n for n in (SKR.PIPELINE, SKR.SCREENING, SKR.EXTRACTION) if SKR.personal_copy(n)]
+    blocking = [n for n in (SKR.current() or SKR.SETS[-1]).values() if SKR.personal_copy(n)]
     if blocking:
         log("You have your own copy of " + ", ".join(blocking) + " in ~/.claude/skills; it takes the place of the manager's copy, so the "
             "session uses your skills as they are. The inclusion rules are still given to the session in its instructions.")
     elif len(prepared) == 3:                         # all three, or none: a pipeline that calls an unprepared skill by name would not find it
-        skill = SKR.PIPELINE
-        log("The session uses the manager's copy of your skills (" + ", ".join(prepared) + "), with the inclusion rules of the database added.")
+        skill = prepared[0]                          # the pipeline of the set; it calls the other two by name
+        log("The session uses the manager's copy of your skills (" + ", ".join(prepared) + "), with the inclusion rules of the database.")
     cmd = [claude_binary(), "-p", research_prompt(p, archive, skill), "--output-format", "stream-json", "--verbose",
            "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, *(["--add-dir", skills_dir] if skill else []),
            "--allowed-tools", *RESEARCH_TOOLS, DV.edit_rule(archive)]

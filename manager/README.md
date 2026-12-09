@@ -80,7 +80,8 @@ verdict against the percent change) is not applied to such an analyte.
 ## Research
 
 The research itself is not done by the manager. It is done by Claude Code with the maintainer's
-own pipeline skill (`laboratory-interference-pipeline`): PubMed and Crossref search and screening,
+own pipeline skill (`laboratory-interference-pipeline-v2`, or `laboratory-interference-pipeline`
+where the newer one is not installed): PubMed and Crossref search and screening,
 full-text download through Firefox with the Full-Text Fetcher extension, PDF-to-Markdown
 conversion, extraction of the 29-column table, and the report, all written into the literature
 archive. The manager starts that session unattended, shows what it is doing, and can stop it.
@@ -269,12 +270,19 @@ The three literature skills (pipeline, screening, extraction) belong to your Cla
 Claude Code downloads them and never uploads a change, so they cannot be edited from this Mac
 in a way that lasts. For the sessions it starts, the manager therefore makes its own copy of
 each skill at every start, from the copy that is current on this Mac, and adds the inclusion
-rules of the database at the end (`manager/skill_rules.py`); the copies live under
+rules of the database at the end where the text does not hold them yet
+(`manager/skill_rules.py`); the copies live under
 `~/Library/Application Support/EFLM-LED-Manager/research/skills/`. Your account's skills are not
-changed. To have the same rules in sessions you start by hand, run
-`python3 manager/skill_rules.py`: it writes the three skills with the rules added into
-"EFLM skills with inclusion rules" on your Desktop, ready to be uploaded in the Claude app
-(Customize, Skills).
+changed.
+
+Two sets of the three skills are known, and the newest one that is complete on this Mac is used:
+`laboratory-interference-pipeline-v2` with `laboratory-interference-screening-combined-v3` and
+`laboratory-interference-pdf-extraction-v3` (these carry the inclusion rules in the account
+itself), otherwise `laboratory-interference-pipeline` with
+`laboratory-interference-screening-combined-v2` and `laboratory-interference-pdf-extraction-v2`.
+The sets are never mixed, because a pipeline calls the other two skills by name. Run
+`python3 manager/skill_rules.py` to write the set in use, with the rules, into
+"EFLM skills with inclusion rules" on your Desktop.
 
 A Research session started from the manager is told the inclusion rules of the database (human
 specimens only, the analyte's specimen, one measurement under one cause, no comparator arm as

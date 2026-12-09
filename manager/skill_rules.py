@@ -12,9 +12,17 @@ from a folder given with --add-dir) and returns the names it could prepare.
 """
 import glob, os, re, shutil
 
-PIPELINE = "laboratory-interference-pipeline"
-SCREENING = "laboratory-interference-screening-combined-v2"
-EXTRACTION = "laboratory-interference-pdf-extraction-v2"
+PIPELINE, SCREENING, EXTRACTION = "pipeline", "screening", "extraction"       # the three roles
+# The names the three skills have had, newest first. The newest set carries the rules below in
+# the account itself (and its pipeline calls the screening and extraction skills of the same
+# set); the older set is the one without them. A set is used only when all three are on this Mac.
+SETS = (
+    {PIPELINE: "laboratory-interference-pipeline-v2", SCREENING: "laboratory-interference-screening-combined-v3",
+     EXTRACTION: "laboratory-interference-pdf-extraction-v3"},
+    {PIPELINE: "laboratory-interference-pipeline", SCREENING: "laboratory-interference-screening-combined-v2",
+     EXTRACTION: "laboratory-interference-pdf-extraction-v2"},
+)
+ROLES = (PIPELINE, SCREENING, EXTRACTION)
 MARK = "<!-- inclusion rules of the EFLM Laboratory Error Database, added by its manager -->"
 
 RULES = {
@@ -132,25 +140,41 @@ def personal_copy(name):
     return os.path.isfile(os.path.join(os.path.expanduser("~"), ".claude", "skills", name, "SKILL.md"))
 
 
+def role_of(name):
+    return next((r for s in SETS for r in ROLES if s[r] == name), None)
+
+
+def current():
+    """The names of the newest set of the three skills that is complete on this Mac, as
+    {role: name}; None when no set is complete."""
+    return next((s for s in SETS if all(find_skill(s[r]) for r in ROLES)), None)
+
+
 def patched(name, text):
     """The skill's text with the database's rules added (once)."""
     if MARK in text:
         return text
-    if name == SCREENING:
+    role = role_of(name)
+    if role == SCREENING:
         # the one sentence of the skill that says the opposite of the database
         text = re.sub(r"in human or animal(\s+)blood/specimens", r"in human\1blood/specimens (animal studies are excluded)", text)
-    return text.rstrip() + "\n\n" + MARK + "\n" + RULES[name].strip() + "\n"
+    return text.rstrip() + "\n\n" + MARK + "\n" + RULES[role].strip() + "\n"
 
 
 def prepare(dest):
-    """Write the three skills, with the rules added, under <dest>/.claude/skills/. Returns the
-    list of skills prepared; a skill that is not on this Mac is left out."""
+    """Write the three skills of the newest complete set, with the rules added where they are not
+    in the text yet, under <dest>/.claude/skills/. Returns the names prepared, the pipeline
+    first; nothing when no set is complete on this Mac."""
     done = []
     base = os.path.join(dest, ".claude", "skills")
-    for name in (PIPELINE, SCREENING, EXTRACTION):
+    for s in SETS:                                   # never leave the copy of an earlier start, or of another set, behind
+        for name in s.values():
+            out = os.path.join(base, name)
+            if os.path.isdir(out) and not os.path.islink(out):
+                shutil.rmtree(out)
+    use = current()
+    for name in ([use[r] for r in ROLES] if use else []):
         out = os.path.join(base, name)
-        if os.path.isdir(out) and not os.path.islink(out):
-            shutil.rmtree(out)                       # never leave the copy of an earlier start behind
         src = find_skill(name)
         if not src or os.path.realpath(src) == os.path.realpath(out):
             continue
