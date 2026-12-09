@@ -50,6 +50,22 @@ Importing uses `scripts/import_archive.py`, so the same rules apply as on the co
   "Restore…", which puts them back to the last commit after you confirm. Until then nothing else
   can be changed.
 
+## Publishing and discarding
+
+- **Publish** works from the branch `main` only. Before anything is sent the data layer is
+  rebuilt and validated once more; a failing build stops the publish. The plan says when the
+  unpublished changes hold more than data (the manager program, the build scripts, the website):
+  they are sent together, the app cannot split them.
+- **Discard all** first keeps a backup reference (`refs/manager-backup/<time>`) and names it in
+  the log, so what was discarded can be brought back with `git reset --hard <that reference>`.
+  The plan says when the list holds program changes as well as data.
+- A plan belongs to the commit it was made on. If the repository moved to another commit before
+  you confirm, the operation is refused and has to be reviewed again.
+- Only one manager works on a repository at a time (`.git/manager.lock`).
+- A session is recognised by its process id together with its start time, so a number reused
+  by another program is never taken for a running session, and Stop never signals such a
+  program. Stop waits until the session has ended and forces it when it does not.
+
 ## Research
 
 The research itself is not done by the manager. It is done by Claude Code with the maintainer's
@@ -67,10 +83,13 @@ What it needs, and checks before it starts:
   (you do this yourself; the manager only reports whether Firefox has answered recently);
 - the PDF to Markdown converter (optional: without it the PDFs are read directly).
 
-What the unattended session is allowed to do: read and write files, use the two search servers,
-and run a short list of shell commands (`python3`, `sleep`, `ls`, `cat`, `head`, `tail`, `grep`,
-`wc`, `find`, `mkdir`, `cp`, `date`, `echo`, `pdftotext`, `pdftoppm`, `pdfinfo`). It has no other
-web access and cannot use git. It runs in the archive folder and never touches the database:
+What the unattended session is allowed to use: reading and writing files, the two search
+servers (and no other MCP server: `--strict-mcp-config`), and a list of shell commands (`python3`,
+`sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`, `find`, `mkdir`, `cp`, `date`, `echo`,
+`pdftotext`, `pdftoppm`, `pdfinfo`). This is a list of tools, not a sandbox: `python3` can run any
+code with your user's rights, and the session reads text that comes from publishers. It is
+instructed to work in the archive folder only; nothing enforces that. In normal use it never
+touches the database:
 a finished run appears under "New from archive" and goes through screening and import there.
 
 The model is chosen in the form. The list is not fixed: it is read from the installed Claude
@@ -135,7 +154,8 @@ What it needs, and checks before it starts: Claude Code, the two search servers,
 (looked for in `~/.claude/skills/` and in the folders where the Claude desktop app unpacks
 skills). The skill itself is not part of this repository. The session may read and write files,
 use the two search servers and run `python3`, `sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`,
-`find`, `mkdir`, `cp`, `date`, `echo`; it has no other web access and cannot use git. With the
+`find`, `mkdir`, `cp`, `date`, `echo`, and no MCP server other than the two search servers. As in
+Research, this is a list of tools, not a sandbox (`python3` can run any code). With the
 `pubmed-search` server only search and single-article lookup exist, so the skill's steps that
 need related-article, id-conversion or full-text tools are skipped and named in the report.
 
@@ -157,7 +177,7 @@ the Research section, one interferent at a time.
   interferent at a time, so the button says so while a session is running.
 - The list shows what became of each interferent: research started (with the time), research
   unfinished, in the archive but not imported, in the database. A run is matched on its names:
-  the interferent has to be the same, the analyte the same or one name contained in the other
+  the interferent has to be the same, the analyte the same once a qualifier in brackets is left out
   ("oxygen saturation (blood)" and "Oxygen saturation"). A research started from the list is
   found by the names it was given, even if you changed them in the form. A run you named
   differently by hand is not recognised.

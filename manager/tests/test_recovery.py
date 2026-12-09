@@ -100,6 +100,16 @@ ok(job["status"] == "failed" and "changed since this plan was made" in "\n".join
    "a change that appears between plan and confirmation stops the operation before it starts")
 ok(os.path.exists(stray) and git("rev-parse", "HEAD").strip() == head0 and dirty() == "?? stray-note.txt", "the foreign file is neither committed nor deleted")
 os.remove(stray)
+t = edit("recovery test two b")
+git("commit", "-q", "--allow-empty", "-m", "made in a terminal while the review sheet was open")
+code, err = call("/api/apply", {"token": t})
+ok(code == 400 and "moved to another commit" in err["error"], "a plan made on another commit is refused: its rows may no longer be the ones reviewed")
+git("reset", "-q", "--hard", head0)
+git("checkout", "-q", "-b", "side-branch")
+code, err = call("/api/plan", {"op": "publish"})
+ok(code == 400 and "not on main" in err["error"], "publishing is refused on a branch other than main")
+git("checkout", "-q", "main")
+git("branch", "-q", "-D", "side-branch")
 stop()
 
 # --- 3. the back end is killed in the middle of an operation

@@ -17,7 +17,7 @@ Rules it enforces
 Run:  .venv/bin/python manager/server.py            (prints the address to open)
 """
 import argparse, collections, csv, datetime, difflib, glob, http.server, importlib.util, io, json, os, re, secrets, shutil
-import signal, subprocess, sys, threading, time, urllib.parse, urllib.request
+import fcntl, signal, subprocess, sys, threading, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -526,8 +526,8 @@ def registry_rename_cause(folder, key, name, concept):
 RESEARCH_DIR = os.path.join(CONFIG_DIR, "research")
 RESEARCH_STATE = os.path.join(RESEARCH_DIR, "current.json")
 SKILL = "anthropic-skills:laboratory-interference-pipeline"
-# what the unattended session may use: files, the two search servers, and a short list of
-# shell commands the skills need. No web access, no git, no deleting.
+# what the unattended session may use: files, the two search servers, and a list of shell
+# commands the skills need. This is a list of tools, not a sandbox: python3 can run any code.
 RESEARCH_TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Skill", "Agent", "Task", "TodoWrite",
                   "mcp__pubmed-search__pubmed_search", "mcp__pubmed-search__pubmed_get_article",
                   "mcp__crossref-search__crossref_search", "mcp__crossref-search__crossref_get_work"] + [
@@ -640,12 +640,16 @@ def check_models():
             ok = r.returncode == 0 and "error" not in out.lower()[:200]
             if not ok:
                 why = clip(re.sub(r"\s+", " ", out), 160)
+                # a usage limit, a dropped connection or an expired sign-in says nothing about the
+                # model: only an answer that the model is unknown or not permitted disables it
+                if not re.search(r"not_found|not found|unknown model|invalid model|does not exist|not available|permission|not have access|\b40[34]\b", out, re.I):
+                    ok = None
         except subprocess.TimeoutExpired:
-            why = "no answer within two minutes"
+            ok, why = None, "no answer within two minutes"
         except OSError as e:
-            why = str(e)
+            ok, why = None, str(e)
         with lock:
-            results[mid] = {"ok": ok, **({"why": why} if why else {})}
+            results[mid] = {**({} if ok is None else {"ok": ok}), **({"why": why} if why else {})}
             MODEL_CHECK["done"] += 1
 
     def work():
@@ -754,13 +758,7 @@ def research_state():
         st = json.load(open(RESEARCH_STATE, encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    alive = False
-    if st.get("pid"):
-        try:
-            os.kill(st["pid"], 0)
-            alive = True
-        except OSError:
-            alive = False
+    alive = DV.proc_alive(st.get("pid"), st.get("pstart", ""))
     st["running"] = alive and not st.get("stopped")
     return st
 
@@ -785,7 +783,9 @@ def research_view():
         if st["params"].get("continue_run"):
             if d.get("run_id") == st["params"]["continue_run"]:
                 newest = (d.get("created", ""), f, d)
-        elif d.get("created", "") >= started[:16] and (newest is None or d.get("created", "") > newest[0]):
+        elif d.get("created", "") >= started[:16] and (newest is None or d.get("created", "") > newest[0]) and all(
+                not d.get(k) or not st["params"].get(k) or re.sub(r"[^a-z0-9]+", " ", str(d[k]).lower()).strip()
+                == re.sub(r"[^a-z0-9]+", " ", str(st["params"][k]).lower()).strip() for k in ("analyte", "interferent")):
             newest = (d.get("created", ""), f, d)
     if newest:
         d = newest[2]
@@ -864,7 +864,7 @@ PLANS = {}
 def new_plan(op, params, title, lines, warnings=(), where=()):
     token = secrets.token_urlsafe(16)
     PLANS.clear()                       # one pending plan at a time
-    PLANS[token] = {"op": op, "params": params, "at": time.time()}
+    PLANS[token] = {"op": op, "params": params, "at": time.time(), "head": git("rev-parse", "HEAD", check=False).strip()}
     return {"token": token, "title": title, "lines": list(lines), "warnings": list(warnings), "where": list(where)}
 
 
@@ -1129,9 +1129,10 @@ def plan(body):
                             "phase starts; without it the full texts cannot be fetched and the run stops at the download.")
         if not ready["converter_ready"]:
             warnings.append("The PDF to Markdown converter is not ready; the extraction would read the PDFs directly.")
-        warnings.append("The session works on its own with a fixed set of permissions: it may read and write files, use the PubMed and "
-                        "Crossref tools, and run a short list of shell commands (python3, sleep, ls, cat, pdftotext and similar). "
-                        "It has no other web access, cannot delete files with shell commands and cannot use git.")
+        warnings.append("The session works on its own with a list of allowed tools: reading and writing files, the PubMed and Crossref tools, "
+                        "and a list of shell commands (python3, ls, cat, find, cp and similar). This list is not a sandbox: python3 can run "
+                        "any code with your user's rights, and the session reads text that comes from publishers. It is instructed to work "
+                        "only in its own folder; nothing enforces that.")
         where = ["The literature archive: a new run folder is written (never an existing file).",
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
@@ -1193,9 +1194,10 @@ def plan(body):
         rs = research_state()
         if rs and rs["running"]:
             warnings.append("A research session (Research section) is running at the same time; both draw on the same usage.")
-        warnings.append("The session works on its own with a fixed set of permissions: it may read and write files, use the PubMed and "
-                        "Crossref tools, and run a short list of shell commands (python3, ls, cat and similar). "
-                        "It has no other web access, cannot delete files with shell commands and cannot use git.")
+        warnings.append("The session works on its own with a list of allowed tools: reading and writing files, the PubMed and Crossref tools, "
+                        "and a list of shell commands (python3, ls, cat, find, cp and similar). This list is not a sandbox: python3 can run "
+                        "any code with your user's rights, and the session reads text that comes from publishers. It is instructed to work "
+                        "only in its own folder; nothing enforces that.")
         where = ["The manager's own folder: the working files and the result of this search (" + DV.DIR + ").",
                  "This Mac's database, the literature archive, GitHub and the website: not touched.",
                  "You can close the manager; the session goes on and is shown again when you come back."]
@@ -1220,7 +1222,7 @@ def plan(body):
                          f"Result so far: {info['interferents']} interferents, {info['rows']} evidence rows", "",
                          "The folder of this search, with its working files, table and report, is moved to the Trash."],
                         ["Files you already saved to Downloads are not affected."],
-                        ["The manager's own folder: this search is removed (it can be put back from the Trash).",
+                        ["The manager's own folder: this search is removed (it stays in the Trash until you empty it).",
                          "Database, archive, GitHub and website: not touched."])
 
     if op == "research_stop":
@@ -1234,6 +1236,9 @@ def plan(body):
     if op == "publish":
         if IA.changed_files():
             raise Problem("There are uncommitted changes that this app did not make. Commit or discard them first.")
+        branch = git("rev-parse", "--abbrev-ref", "HEAD", check=False).strip()
+        if branch != "main":
+            raise Problem(f"This repository is on the branch \"{branch}\", not on main. Publishing works from main only.")
         fetch_origin(force=True)
         commits = git("log", "--format=%h  %s", "origin/main..HEAD").strip().splitlines()
         if not commits:
@@ -1245,18 +1250,35 @@ def plan(body):
         lines = [f"Send {len(commits)} local change{'s' if len(commits) != 1 else ''} to GitHub:"] + ["   " + c for c in commits]
         if stat:
             lines += ["Evidence tables affected:"] + ["   " + s.strip() for s in stat[:-1]][:20]
-        where = [f"GitHub (github.com/{owner}/{repo}): updated at once. The repository is public.",
-                 "Website: GitHub rebuilds the data and the site and runs the tests; the change is visible a few minutes later.",
-                 "This cannot be undone from the app. A published change stays in the public history."]
-        return new_plan(op, body, "Publish to GitHub and the website", lines, [], where)
+        files = git("diff", "--name-only", "origin/main", "HEAD").split("\n")
+        code = [(label, sum(1 for f in files if f.startswith(prefix))) for label, prefix in
+                (("the manager program (manager/)", "manager/"), ("the build scripts (scripts/)", "scripts/"),
+                 ("the website (site/)", "site/"), ("the GitHub workflows", ".github/"))]
+        code = [(label, n) for label, n in code if n]
+        warnings = []
+        if code:
+            lines += ["", "Not only data: this also sends changes to"] + [f"   {label}: {n} file{'s' if n != 1 else ''}" for label, n in code]
+            warnings.append("This publish contains program changes as well as data. They go to the public repository together; "
+                            "the app cannot send one without the other.")
+        lines += ["", "Before anything is sent, the data layer is rebuilt and validated once more (about half a minute)."]
+        return new_plan(op, body, "Publish to GitHub and the website", lines, warnings,
+                        [f"GitHub (github.com/{owner}/{repo}): updated at once. The repository is public.",
+                         "Website: GitHub rebuilds the data and the site and runs the tests; the change is visible a few minutes later.",
+                         "This cannot be undone from the app. A published change stays in the public history."])
 
     if op == "discard":
         commits = git("log", "--format=%h  %s", "origin/main..HEAD").strip().splitlines()
         if not commits:
             raise Problem("There is nothing unpublished to discard.")
         lines = [f"Throw away {len(commits)} unpublished local change{'s' if len(commits) != 1 else ''}:"] + ["   " + c for c in commits]
-        return new_plan(op, body, "Discard unpublished changes", lines,
-                        ["This cannot be undone. The local database goes back to exactly what is on GitHub."],
+        files = git("diff", "--name-only", "origin/main", "HEAD").split("\n")
+        n_code = sum(1 for f in files if f.startswith(("manager/", "scripts/", "site/", ".github/")))
+        warnings = ["Everything in the list is removed from this Mac, and the repository goes back to exactly what is on GitHub."]
+        if n_code:
+            warnings.append(f"The list is not only data: {n_code} file{'s' if n_code != 1 else ''} of the manager program, the build scripts or the website "
+                            "would go back to the GitHub version too.")
+        warnings.append("A backup reference is kept on this Mac (refs/manager-backup/...), from which the discarded changes can be brought back with git.")
+        return new_plan(op, body, "Discard unpublished changes", lines, warnings,
                         ["This Mac: the listed changes are removed.", "GitHub and the website: not touched."])
 
     if op == "pull":
@@ -1274,6 +1296,7 @@ def plan(body):
 
 # ----------------------------------------------------------------------------- applying
 JOB = {"id": None, "status": "idle", "log": [], "result": None, "title": ""}
+REPO_LOCK = None                                    # held while a job runs (.git/manager.lock)
 LOCK = threading.Lock()
 
 
@@ -1529,10 +1552,11 @@ def apply_research(p):
     sid = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     mcp = os.path.join(RESEARCH_DIR, "mcp.json")
     json.dump({"mcpServers": search_servers()}, open(mcp, "w", encoding="utf-8"))
+    os.chmod(mcp, 0o600)                               # the server definitions may hold keys
     log_path = os.path.join(RESEARCH_DIR, f"{sid}.jsonl")
     model = str(p.get("model") or "").strip()
     cmd = [claude_binary(), "-p", research_prompt(p, archive), "--output-format", "stream-json", "--verbose",
-           "--mcp-config", mcp, "--add-dir", archive, "--allowed-tools", *RESEARCH_TOOLS]
+           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, "--allowed-tools", *RESEARCH_TOOLS]
     if model:
         cmd += ["--model", model]
     effort = str(p.get("effort") or "").strip()
@@ -1542,7 +1566,7 @@ def apply_research(p):
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
-    json.dump({"id": sid, "pid": proc.pid, "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model, "effort": effort,
+    json.dump({"id": sid, "pid": proc.pid, "pstart": DV.proc_started(proc.pid), "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model, "effort": effort,
                "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "log": log_path},
               open(RESEARCH_STATE, "w", encoding="utf-8"))
     src = p.get("from_discovery")
@@ -1555,10 +1579,8 @@ def apply_research(p):
 def apply_research_stop(_):
     st = research_state()
     if st and st["running"]:
-        try:
-            os.killpg(st["pid"], signal.SIGTERM)
-        except OSError:
-            pass
+        if not DV.end_process(st["pid"], st.get("pstart", "")):
+            raise Problem("The session did not stop. Try again in a moment.")
         st["stopped"] = True
         json.dump({k: v for k, v in st.items() if k != "running"}, open(RESEARCH_STATE, "w", encoding="utf-8"))
     log("The session was stopped. What it wrote so far is in the archive.")
@@ -1581,8 +1603,16 @@ def apply_discovery_delete(p):
 
 
 def apply_publish(_):
+    if git("rev-parse", "--abbrev-ref", "HEAD", check=False).strip() != "main":
+        raise Problem("This repository is not on the branch main. Nothing was sent.")
+    build_and_check()                                # what is sent has passed the checks as it is now
+    stale = IA.changed_files()
+    if stale:                                        # generated documents differ from the committed ones: not sent, not kept
+        restore_to_last_commit()
+        log("  note: the build regenerates " + ", ".join(stale[:4]) + (" ..." if len(stale) > 4 else "")
+            + " differently from the committed copy; the committed copy is sent as it is.")
     log("Sending to GitHub ...")
-    r = sh(["git", "push"], check=False, timeout=180)
+    r = sh(["git", "push", "origin", "HEAD:main"], check=False, timeout=180)
     if r.returncode != 0:
         raise Problem("The push failed; your changes are still saved on this Mac.\n" + r.stderr.strip()[-600:])
     fetch_origin(force=True)
@@ -1620,6 +1650,9 @@ def apply_publish(_):
 
 
 def apply_discard(_):
+    ref = "refs/manager-backup/" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    git("update-ref", ref, "HEAD")
+    log(f"Backup of what is discarded: {ref} (bring it back with: git reset --hard {ref})")
     git("reset", "--hard", "origin/main")
     log("Local changes discarded. Rebuilding ...")
     sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
@@ -1677,8 +1710,18 @@ def start(token):
     p = PLANS.pop(token, None)
     if not p:
         raise Problem("This plan is no longer valid (the data changed or another plan was made). Review the operation again.")
+    if p.get("head") and git("rev-parse", "HEAD", check=False).strip() != p["head"]:
+        raise Problem("The repository moved to another commit since this plan was made, so its row numbers and files may no longer "
+                      "be the ones you reviewed. Nothing was done. Review the operation again.")
     if not LOCK.acquire(blocking=False):
         raise Problem("Another operation is still running.")
+    try:                                             # a second manager working on the same repository
+        global REPO_LOCK
+        REPO_LOCK = open(os.path.join(ROOT, ".git", "manager.lock"), "w")
+        fcntl.flock(REPO_LOCK, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        LOCK.release()
+        raise Problem("Another copy of the manager is working on this repository. Wait for it to finish, or close it.")
     JOB.update(id=secrets.token_hex(6), status="running", log=[], result=None, title=p["op"])
 
     def work():
@@ -1695,6 +1738,11 @@ def start(token):
             JOB["status"] = "failed"
         finally:
             _fetch["at"] = 0
+            try:
+                fcntl.flock(REPO_LOCK, fcntl.LOCK_UN)
+                REPO_LOCK.close()
+            except (OSError, AttributeError):
+                pass
             LOCK.release()
             if STOPPING.is_set():                    # the app quit while this ran: it is finished now
                 os._exit(0)

@@ -781,9 +781,10 @@ const plainName = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' 
 function researchMark(entry, analyte, runs) {
 	const h = entry.handoff;
 	const names = new Set([plainName(entry.interferent), h ? plainName(h.interferent) : ''].filter(Boolean));
-	const words = (t) => new Set(plainName(t).split(' ').filter(Boolean));
-	const within = (a, b) => a.size > 0 && [...a].every((w) => b.has(w));
-	const sameAnalyte = (t) => [analyte, h?.analyte].filter(Boolean).some((mine) => { const a = words(t), b = words(mine); return within(a, b) || within(b, a); });
+	// the same analyte: the names agree once a qualifier in brackets is left out, so "oxygen
+	// saturation (blood)" is "Oxygen saturation", but "Calcium" is not "Ionized calcium"
+	const core = (t) => plainName(String(t ?? '').replace(/\([^)]*\)/g, ' '));
+	const sameAnalyte = (t) => [analyte, h?.analyte].filter(Boolean).some((mine) => core(t) !== '' && core(t) === core(mine));
 	const found = (runs || []).filter((r) => r.interferent && names.has(plainName(r.interferent)) && sameAnalyte(r.analyte || r.topic.split('__')[0]));
 	const rank = { imported: 0, update: 1, new: 2, no_table: 3, rejected: 4, invalid: 5 };
 	found.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));

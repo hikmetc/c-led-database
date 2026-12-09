@@ -20,8 +20,8 @@ EFFORTS = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra hig
 COLUMNS = ["Interferent", "Category", "Testing phase", "Mechanism", "Direction of effect", "Affected method/platform",
            "Reported effect", "Sample type", "Evidence type", "Citation", "PMID", "DOI", "Found in", "Data source"]
 RUN_ID = re.compile(r"\d{8}-\d{6}_[a-z0-9-]+")
-# what the unattended session may use: files, the two search servers and a short list of shell
-# commands the skill's scripts need. No web access, no git, no deleting.
+# what the unattended session may use: files, the two search servers and a list of shell commands
+# the skill's scripts need. This is a list of tools, not a sandbox: python3 can run any code.
 TOOLS = ["Read", "Glob", "Grep", "Write", "Edit", "Skill", "Agent", "Task", "TodoWrite",
          "mcp__pubmed-search__pubmed_search", "mcp__pubmed-search__pubmed_get_article",
          "mcp__crossref-search__crossref_search", "mcp__crossref-search__crossref_get_work"] + [
@@ -94,15 +94,7 @@ def load_session(d):
     last = st["attempts"][-1] if st.get("attempts") else {}
     alive = False
     if last.get("pid"):
-        try:
-            os.waitpid(last["pid"], os.WNOHANG)        # a session this manager started and that has ended is released here
-        except OSError:
-            pass                                       # started by an earlier launch of the manager: not ours to release
-        try:
-            os.kill(last["pid"], 0)
-            alive = True
-        except OSError:
-            alive = False
+        alive = proc_alive(last["pid"], last.get("pstart", ""))
     st["running"] = alive and not st.get("stopped")
     return st
 
@@ -201,7 +193,9 @@ def _read_stream(path):
             chunk = fh.read()
         end = chunk.rfind(b"\n") + 1                       # an unfinished last line waits for the next call
         c["pos"] += end
-        for raw in chunk[:end].decode("utf-8", errors="replace").splitlines():
+        # split on the line feed only: publisher text holds other Unicode line separators, which
+        # JSON does not escape, and splitlines() would cut one event in two
+        for raw in chunk[:end].decode("utf-8", errors="replace").split("\n"):
             raw = raw.strip()
             if not raw:
                 continue
@@ -225,7 +219,10 @@ def _read_stream(path):
                 result = {"ok": not ev.get("is_error"), "text": ev.get("result", ""), "turns": ev.get("num_turns"),
                           "cost_usd": ev.get("total_cost_usd"), "minutes": round((ev.get("duration_ms") or 0) / 60000, 1)}
             elif ev.get("type") == "rate_limit_event":
-                note_quota(ev.get("rate_limit_info"), ev.get("written_at"))
+                try:
+                    note_quota(ev.get("rate_limit_info"), ev.get("written_at"))
+                except Exception:                  # an odd usage event must not hide the rest of the log
+                    pass
     except OSError:
         pass
     del lines[:-600]
@@ -275,6 +272,51 @@ def pipeline_completion(run, state):
         steps.append(step)
         total += part
     return {"percent": 100 if state == "done" and total == len(PIPELINE) else min(99, round(100 * total / len(PIPELINE))), "steps": steps}
+
+
+def proc_started(pid):
+    """When the process with this pid started, as ps prints it ('' when there is none). A pid is
+    reused by the system, so a pid alone does not identify a session; pid and start time do."""
+    try:
+        return subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+
+
+def proc_alive(pid, started=""):
+    """Is the session we started still running? `started` is what proc_started gave at its start;
+    sessions recorded before that was kept are judged by the pid alone."""
+    if not pid:
+        return False
+    try:
+        os.waitpid(pid, os.WNOHANG)                # a child of this manager that has ended is released here
+    except OSError:
+        pass                                       # started by an earlier launch of the manager: not ours to release
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    now = proc_started(pid)
+    return bool(now) and (not started or now == started)
+
+
+def end_process(pid, started="", patience=6.0):
+    """Ask the session's process group to end, wait for it, and force it when it does not.
+    Returns True when it is gone. Never signals a pid that now belongs to another program."""
+    import time
+    if not proc_alive(pid, started):
+        return True
+    for sig, wait in ((signal.SIGTERM, patience), (signal.SIGKILL, 3.0)):
+        try:
+            os.killpg(pid, sig)
+        except OSError:
+            pass
+        until = time.time() + wait
+        while time.time() < until:
+            if not proc_alive(pid, started):
+                return True
+            time.sleep(0.2)
+    return not proc_alive(pid, started)
 
 
 def evidence_rows(d):
@@ -602,9 +644,10 @@ def start(p, claude, servers):
         resumed = False
     mcp = os.path.join(d, "mcp.json")
     json.dump({"mcpServers": servers}, open(mcp, "w", encoding="utf-8"))
+    os.chmod(mcp, 0o600)                               # the server definitions may hold keys
     log_path = os.path.join(d, f"session-{len(st['attempts']) + 1}.jsonl")
     cmd = [claude, "-p", prompt(st, d, skill, resumed), "--output-format", "stream-json", "--verbose",
-           "--mcp-config", mcp, "--add-dir", skill, "--allowed-tools", *TOOLS]
+           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", skill, "--allowed-tools", *TOOLS]
     if model:
         cmd += ["--model", model]
     if effort:
@@ -613,7 +656,7 @@ def start(p, claude, servers):
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
-    st["attempts"].append({"started": now.astimezone().isoformat(timespec="seconds"), "pid": proc.pid, "log": log_path,
+    st["attempts"].append({"started": now.astimezone().isoformat(timespec="seconds"), "pid": proc.pid, "pstart": proc_started(proc.pid), "log": log_path,
                            "mode": st["mode"], "model": model, "effort": effort})
     save_session(d, st)
     return st["id"]
@@ -634,16 +677,15 @@ def stop(rid):
     d = run_dir(rid)
     st = load_session(d)
     if st["running"]:
-        try:
-            os.killpg(st["attempts"][-1]["pid"], signal.SIGTERM)
-        except OSError:
-            pass
+        last = st["attempts"][-1]
+        if not end_process(last["pid"], last.get("pstart", "")):
+            raise Problem("The session did not stop. Try again in a moment.")
         st["stopped"] = True
         save_session(d, st)
 
 
 def delete(rid):
-    """Move the folder of a search to the Trash (it can be put back from there)."""
+    """Move the folder of a search to the Trash (it stays there until the Trash is emptied)."""
     d = run_dir(rid)
     if load_session(d)["running"]:
         raise Problem("Stop the search before deleting it.")

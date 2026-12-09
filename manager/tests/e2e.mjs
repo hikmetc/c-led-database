@@ -285,7 +285,7 @@ await page.click('#start');
 p = await plan({ confirm: false });
 ok(/Model: claude-test-9-1/.test(p.text) && /Effort: Extra high/.test(p.text), 'the Research plan names the chosen model and effort');
 ok((await page.inputValue('#r-effort')) === 'xhigh', 'cancelling keeps the chosen effort');
-ok(/uses your own Claude account/.test(p.text) && /fixed set of permissions/.test(p.text) && /not touched/.test(p.text), 'the plan explains the usage, the permissions and that the database is not touched');
+ok(/uses your own Claude account/.test(p.text) && /not a sandbox/.test(p.text) && /not touched/.test(p.text), 'the plan explains the usage, the permissions and that the database is not touched');
 ok((await page.inputValue('#r-an')) === 'Potassium', 'cancelling keeps what was typed');
 await page.click('#start');
 p = await plan();
