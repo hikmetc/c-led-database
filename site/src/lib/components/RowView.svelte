@@ -2,12 +2,12 @@
 	import { base } from '$app/paths';
 	import { getSite } from '$lib/context';
 	import { rowDetail, type RowDetail } from '$lib/data/queries';
-	import { judge } from '$lib/aps';
+	import { judgeRow, percentSpec, type ApsSpec } from '$lib/aps';
 	import { analyteIdOfRow } from '$lib/rowid';
 	import * as f from '$lib/format';
 	import StateBlock from './StateBlock.svelte';
 
-	let { rowId, aps, heading = 'h1' }: { rowId: string; aps?: number; heading?: 'h1' | 'h2' } = $props();
+	let { rowId, spec, heading = 'h1' }: { rowId: string; spec?: ApsSpec; heading?: 'h1' | 'h2' } = $props();
 	const site = getSite();
 	let result = $state<RowDetail | null>(null);
 	let status = $state<'loading' | 'ready' | 'missing' | 'error'>('loading');
@@ -44,8 +44,11 @@
 	const interferent = $derived(slim ? site.index?.interferentById.get(String(slim.interferent_id)) : null);
 	const pctChange = $derived(typeof slim?.pct_change === 'number' ? (slim.pct_change as number) : null);
 	const defaultAps = $derived(typeof slim?.aps_percent === 'number' ? (slim.aps_percent as number) : (analyte?.aps_percent ?? NaN));
-	const activeAps = $derived(aps ?? defaultAps);
-	const verdict = $derived(judge(pctChange, activeAps));
+	const absChange = $derived(typeof slim?.abs_change === 'number' ? (slim.abs_change as number) : null);
+	const absUnit = $derived(slim?.abs_unit ? String(slim.abs_unit) : null);
+	const active = $derived<ApsSpec>(spec ?? percentSpec(defaultAps));
+	const isCustom = $derived(!!spec && (spec.kind === 'absolute' || spec.value !== defaultAps));
+	const verdict = $derived(judgeRow({ pct_change: pctChange, abs_change: absChange, abs_unit: absUnit }, active));
 	const doi = $derived(slim?.doi ? String(slim.doi) : null);
 	const pmid = $derived(slim?.pmid ? String(slim.pmid) : null);
 	const permalink = $derived(`${base}/row/${rowId}/`);
@@ -93,15 +96,22 @@
 				<span class="caption">Change</span>
 				<strong class:muted={pctChange === null}>{f.pct(pctChange)}</strong>
 			</div>
+			{#if absChange !== null}
+				<div>
+					<span class="caption">Absolute change</span>
+					<strong data-testid="abs-change">{f.absChange(absChange, absUnit)}</strong>
+					{#if !absUnit}<span class="caption">The unit is not recognised, so this value is not used with an absolute APS.</span>{/if}
+				</div>
+			{/if}
 			<div>
 				<span class="caption">Direction</span>
 				<strong>{f.directionLabel(slim?.direction as string)}</strong>
 			</div>
 			<div>
-				<span class="caption">Against APS {Number.isFinite(activeAps) ? f.aps(activeAps) : ''}{aps !== undefined && aps !== defaultAps ? ' (custom)' : ''}</span>
+				<span class="caption">Against APS {active.kind === 'absolute' || Number.isFinite(active.value) ? f.apsSpec(active) : ''}{isCustom ? ' (custom)' : ''}</span>
 				{#if verdict === 'not_computable'}
 					<strong class="muted">Not computable</strong>
-					<span class="caption">No numeric percent change is reported, so this row cannot be judged against the APS.</span>
+					<span class="caption">{active.kind === 'absolute' ? (Number.isFinite(active.value) ? `This row reports no absolute change in ${active.unit ?? 'the chosen unit'}, so it cannot be judged against an absolute APS in that unit.` : 'No absolute APS has been entered.') : 'No numeric percent change is reported, so this row cannot be judged against the APS.'}</span>
 				{:else}
 					<strong class:ex={verdict === 'exceeds'}>{verdict === 'exceeds' ? '◆ Exceeds' : '○ Within'}</strong>
 				{/if}

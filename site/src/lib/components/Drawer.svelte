@@ -31,7 +31,7 @@
 		<div class="panel">
 			<button class="close btn" type="button" onclick={() => dialog?.close()} aria-label="Close">Close</button>
 			{#key $drawerRow.id}
-				<RowView rowId={$drawerRow.id} aps={$drawerRow.aps} heading="h2" />
+				<RowView rowId={$drawerRow.id} spec={$drawerRow.spec} heading="h2" />
 			{/key}
 		</div>
 	{/if}

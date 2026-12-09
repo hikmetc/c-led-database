@@ -18,6 +18,22 @@ export function aps(v: number): string {
 	return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(v)} %`;
 }
 
+const absFmt = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
+/** An APS as text: "1.5 %" or "0.03 pH". */
+export function apsSpec(spec: { kind: string; value: number; unit: string | null }): string {
+	if (spec.kind !== 'absolute') return aps(spec.value);
+	return Number.isFinite(spec.value) ? `${absFmt.format(spec.value)} ${spec.unit ?? ''}`.trim() : `absolute${spec.unit ? ` (${spec.unit})` : ''}, not entered`;
+}
+/** A signed absolute change with its unit, e.g. "+0.03 pH". */
+export function absChange(v: number | null | undefined, unit: string | null | undefined): string {
+	if (typeof v !== 'number' || !Number.isFinite(v)) return NOT_REPORTED;
+	return `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${absFmt.format(Math.abs(v))}${unit ? ` ${unit}` : ''}`;
+}
+/** The change a kind of APS is compared with, formatted. */
+export function change(v: number | null | undefined, spec: { kind: string; unit: string | null }): string {
+	return spec.kind === 'absolute' ? absChange(v, spec.unit) : pct(v);
+}
+
 export function share(v: number | null): string {
 	if (v === null || !Number.isFinite(v)) return 'n/a';
 	return `${Math.round(v * 100)} %`;

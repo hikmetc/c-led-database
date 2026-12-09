@@ -13,24 +13,34 @@
 		label: string;
 		aps: number;
 	}
-	let { points, groups, scale, onselect, beyond = $bindable(0) }: {
+	let { points, groups, scale, onselect, beyond = $bindable(0), unit = '%', least = 1 }: {
 		points: StripPoint[];
 		groups: StripGroup[];
 		scale: 'symlog' | 'linear';
 		onselect?: (id: string) => void;
 		/** number of values drawn at the axis edge (linear scale only) */
 		beyond?: number;
+		/** unit of the plotted change: '%' or the unit of an absolute APS */
+		unit?: string;
+		/** smallest half-width of the axis: 1 for percentages, 0 for absolute changes */
+		least?: number;
 	} = $props();
 
 	const layout = $derived.by(() => {
 		const values = points.map((p) => p.pct);
-		const maxAps = Math.max(1, ...groups.map((g) => g.aps).filter(Number.isFinite));
+		const maxAps = Math.max(least, ...groups.map((g) => g.aps).filter(Number.isFinite));
 		let lo = Math.min(-maxAps * 1.5, ...values);
 		let hi = Math.max(maxAps * 1.5, ...values);
 		if (scale === 'linear') {
-			const bound = clipBound(values, maxAps);
+			const bound = clipBound(values, maxAps, 0.95, least);
 			lo = Math.max(lo, -bound);
 			hi = Math.min(hi, bound);
+		}
+		if (!(hi > lo)) {
+			// every value is the same (for example all 0): give the axis some width
+			const pad = Math.abs(hi) || 1;
+			lo -= pad;
+			hi += pad;
 		}
 		const apsOf = new Map(groups.map((g) => [g.key, g.aps]));
 		let n = 0;
@@ -45,7 +55,7 @@
 		beyond = layout.n;
 	});
 
-	const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+	const fmt = $derived(new Intl.NumberFormat('en-US', unit === '%' ? { maximumFractionDigits: 1 } : { maximumSignificantDigits: 3 }));
 	function build(Plot: typeof import('@observablehq/plot'), width: number) {
 		const { data, lo, hi } = layout;
 		const single = groups.length === 1;
@@ -68,7 +78,7 @@
 				...(scale === 'symlog' ? { constant: 1, ticks: symlogTicks(lo, hi) } : { ticks: Math.max(4, Math.floor(width / 110)) }),
 				domain: [lo, hi],
 				tickFormat: (d: number) => (d > 0 ? '+' : d < 0 ? '−' : '') + fmt.format(Math.abs(d)),
-				label: scale === 'symlog' ? 'Change in measured value, % (symmetric log scale)' : 'Change in measured value, % (linear scale, clipped)',
+				label: scale === 'symlog' ? `Change in measured value, ${unit} (symmetric log scale)` : `Change in measured value, ${unit} (linear scale, clipped)`,
 				labelAnchor: 'center',
 				tickSize: 4
 			},

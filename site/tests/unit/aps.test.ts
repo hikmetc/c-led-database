@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampAps, judge, resolveAps, sliderMax, summarize } from '../../src/lib/aps';
+import { clampAps, cleanAbsolute, judge, judgeRow, measuredValue, percentSpec, resolveAps, sliderMax, summarize, summarizeValues, unitCounts, type ApsSpec } from '../../src/lib/aps';
 
 describe('custom-APS recomputation', () => {
 	it('never judges a missing value, and never treats it as zero', () => {
@@ -54,5 +54,42 @@ describe('custom-APS recomputation', () => {
 		expect(sliderMax(13.6, [10, 20, 80, 90])).toBe(100);
 		expect(sliderMax(3, [])).toBe(10);
 		expect(sliderMax(3, [5000, 6000, 7000])).toBe(200);
+	});
+});
+
+describe('percent or absolute APS', () => {
+	const ph = { pct_change: -1.2, abs_change: -0.09, abs_unit: 'pH' };
+	const kpa = { pct_change: 4, abs_change: 0.5, abs_unit: 'kPa' };
+	const noAbs = { pct_change: 9, abs_change: null, abs_unit: null };
+	const unknownUnit = { pct_change: 9, abs_change: 2, abs_unit: null };
+	const abs = (value: number, unit: string): ApsSpec => ({ kind: 'absolute', value, unit });
+
+	it('a percentage is compared with the percent change only', () => {
+		expect(judgeRow(ph, percentSpec(1.5))).toBe('within');
+		expect(judgeRow(ph, percentSpec(1))).toBe('exceeds');
+		expect(judgeRow({ pct_change: null, abs_change: 5, abs_unit: 'pH' }, percentSpec(1))).toBe('not_computable');
+	});
+	it('an absolute APS is compared with the absolute change, strictly, sign ignored', () => {
+		expect(judgeRow(ph, abs(0.04, 'pH'))).toBe('exceeds');
+		expect(judgeRow(ph, abs(0.09, 'pH'))).toBe('within');
+		expect(judgeRow(ph, abs(0.1, 'pH'))).toBe('within');
+	});
+	it('a row in another unit, with no absolute change or with an unrecognised unit is not judged', () => {
+		expect(judgeRow(kpa, abs(3, 'mmHg'))).toBe('not_computable');
+		expect(judgeRow(noAbs, abs(3, 'mmHg'))).toBe('not_computable');
+		expect(judgeRow(unknownUnit, abs(1, 'mmHg'))).toBe('not_computable');
+		expect(measuredValue(kpa, 'absolute', 'kPa')).toBe(0.5);
+		expect(measuredValue(kpa, 'absolute', null)).toBe(null);
+	});
+	it('an absolute APS that has not been entered judges nothing', () => {
+		expect(judgeRow(ph, abs(NaN, 'pH'))).toBe('not_computable');
+		expect(cleanAbsolute(0)).toBeNaN();
+		expect(cleanAbsolute(-1)).toBeNaN();
+		expect(cleanAbsolute(0.0300000001)).toBe(0.03);
+	});
+	it('counts and lists units from the rows, most frequent first', () => {
+		expect(unitCounts([ph, kpa, kpa, noAbs, unknownUnit])).toEqual([{ unit: 'kPa', n: 2 }, { unit: 'pH', n: 1 }]);
+		const s = summarizeValues([0.5, -0.02, null, 0.03], 0.03);
+		expect([s.rows, s.plottable, s.exceeds, s.within, s.notPlottable]).toEqual([4, 3, 1, 2, 1]);
 	});
 });

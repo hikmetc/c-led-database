@@ -7,7 +7,7 @@
 	import type { Interferent, SlimRow } from '$lib/types';
 	import { analyteFacets, analyteRows, exportRows, warmAnalyte, type FacetOption } from '$lib/data/queries';
 	import { decodeState, defaultState, encodeState, activeFilterCount, emptyFilters, FILTER_KEYS, type FilterKey, type ViewState } from '$lib/urlstate';
-	import { judge, sliderMax, summarize, clampAps } from '$lib/aps';
+	import { measuredValue, sliderMax, summarizeValues, clampAps, cleanAbsolute, unitCounts, type ApsSpec } from '$lib/aps';
 	import { quantile } from '$lib/scales';
 	import { drawerRow } from '$lib/stores';
 	import * as f from '$lib/format';
@@ -48,7 +48,7 @@
 		if (site.data.manifest) warmAnalyte(site.data.manifest, analyte.analyte_id);
 		void import('@observablehq/plot');
 		view = decodeState(new URL(location.href).searchParams);
-		if (view.aps !== null) view.aps = clampAps(view.aps);
+		if (view.aps !== null) view.aps = view.apsKind === 'absolute' ? (Number.isFinite(cleanAbsolute(view.aps)) ? cleanAbsolute(view.aps) : null) : clampAps(view.aps);
 		hydrated = true;
 		if (window.matchMedia('(max-width: 760px)').matches && filtersEl) filtersEl.open = false;
 	});
@@ -66,7 +66,15 @@
 		}
 	});
 
-	const aps = $derived(view.aps ?? analyte.aps_percent);
+	// The APS is a percentage or an absolute value in a unit, as the reader chooses. The units
+	// offered are those in which the rows of this analyte report an absolute change.
+	let allUnits = $state<{ unit: string; n: number }[]>([]);
+	const kind = $derived<'percent' | 'absolute'>(view.apsKind === 'absolute' ? 'absolute' : 'percent');
+	const unit = $derived(kind === 'absolute' ? (view.apsUnit ?? allUnits[0]?.unit ?? null) : null);
+	const aps = $derived(kind === 'absolute' ? (view.aps ?? NaN) : (view.aps ?? analyte.aps_percent));
+	const spec = $derived<ApsSpec>({ kind, value: aps, unit });
+	const isCustom = $derived(kind === 'absolute' || view.aps !== null);
+	const changeUnit = $derived(kind === 'absolute' ? (unit ?? '') : '%');
 	// The numbers follow the slider at once; the strip chart (thousands of marks) is redrawn
 	// only when the slider rests, so dragging stays smooth.
 	let chartAps = $state(NaN);
@@ -80,6 +88,13 @@
 		return () => clearTimeout(t);
 	});
 	const filterKey = $derived(JSON.stringify(view.filters));
+	// every row with the change this kind of APS is compared with (null = cannot be judged)
+	type JRow = SlimRow & { value: number | null };
+	const jrows: JRow[] = $derived.by(() => {
+		const k = kind;
+		const u = unit;
+		return rows.map((r) => ({ ...r, value: measuredValue(r, k, u) }));
+	});
 
 	$effect(() => {
 		const manifest = site.data.manifest;
@@ -109,6 +124,13 @@
 		void attempt;
 		analyteFacets(manifest, analyte.analyte_id, fixed).then((x) => (facets = x)).catch(() => {});
 	});
+	$effect(() => {
+		// units of the whole analyte (or interferent), not of the filtered selection, so the list is stable
+		const manifest = site.data.manifest;
+		if (!hydrated || !manifest) return;
+		void attempt;
+		analyteRows(manifest, analyte.analyte_id, emptyFilters(), fixed).then((r) => (allUnits = unitCounts(r))).catch(() => {});
+	});
 
 	function labelOf(key: FilterKey, value: string): string {
 		if (key === 'interferent') return site.index?.interferentById.get(value)?.interferent_canonical ?? value;
@@ -121,21 +143,22 @@
 		view.filters[key] = values;
 	}
 
-	const summary = $derived(summarize(rows, aps));
-	const plottable = $derived(rows.filter((r) => r.pct_change !== null));
+	const summary = $derived(summarizeValues(jrows.map((r) => r.value), aps));
+	const plottable = $derived(jrows.filter((r) => r.value !== null));
 	$effect(() => {
-		const abs = plottable.map((r) => Math.abs(r.pct_change!));
+		if (kind !== 'percent') return;
+		const abs = plottable.map((r) => Math.abs(r.value!));
 		apsCeiling = Math.max(untrack(() => apsCeiling), sliderMax(analyte.aps_percent, abs));
 	});
 
 	interface Group {
 		key: string;
 		label: string;
-		rows: SlimRow[];
+		rows: JRow[];
 	}
 	const groups = $derived.by(() => {
 		const m = new Map<string, Group>();
-		for (const r of rows) {
+		for (const r of jrows) {
 			let g = m.get(r.interferent_id);
 			if (!g) m.set(r.interferent_id, (g = { key: r.interferent_id, label: r.interferent_canonical, rows: [] }));
 			g.rows.push(r);
@@ -145,7 +168,7 @@
 	const ranked: Ranked[] = $derived(
 		groups
 			.map((g) => {
-				const s = summarize(g.rows, aps);
+				const s = summarizeValues(g.rows.map((r) => r.value), aps);
 				return { key: g.key, label: g.label, href: interferent ? undefined : `${base}/interferent/${g.key}/`, rows: s.rows, plottable: s.plottable, exceeds: s.exceeds, share: s.share };
 			})
 			.sort((a, b) => (b.share ?? -1) - (a.share ?? -1) || b.plottable - a.plottable || a.label.localeCompare(b.label))
@@ -156,7 +179,7 @@
 	const stripGroups = $derived.by(() => {
 		const a = Number.isFinite(chartAps) ? chartAps : aps;
 		return groups
-			.map((g) => ({ g, s: summarize(g.rows, a) }))
+			.map((g) => ({ g, s: summarizeValues(g.rows.map((r) => r.value), a) }))
 			.filter((x) => x.s.plottable > 0)
 			.sort((x, y) => (y.s.share ?? 0) - (x.s.share ?? 0) || y.s.plottable - x.s.plottable || x.g.label.localeCompare(y.g.label))
 			.map(({ g, s }) => ({ key: g.key, label: `${g.label}  ·  ${s.exceeds}/${s.plottable}`, aps: a }));
@@ -166,14 +189,14 @@
 		plottable.map((r) => ({
 			id: r.row_id,
 			group: r.interferent_id,
-			pct: r.pct_change!,
-			tip: `${f.pct(r.pct_change)} · ${f.directionLabel(r.direction)}\nAnalyzer: ${cut(r.analyzer)}\nPlatform: ${cut(r.platform)}\n${r.doi ? `DOI ${r.doi}` : r.pmid ? `PMID ${r.pmid}` : 'Full reference only'}`
+			pct: r.value!,
+			tip: `${f.change(r.value, spec)} · ${f.directionLabel(r.direction)}\nAnalyzer: ${cut(r.analyzer)}\nPlatform: ${cut(r.platform)}\n${r.doi ? `DOI ${r.doi}` : r.pmid ? `PMID ${r.pmid}` : 'Full reference only'}`
 		}))
 	);
 	const stripTable = $derived(
 		rankedWithValues.map((r) => {
-			const v = groups.find((g) => g.key === r.key)!.rows.filter((x) => x.pct_change !== null).map((x) => x.pct_change!).sort((a, b) => a - b);
-			return [r.label, r.plottable, r.exceeds, f.share(r.share), f.pct(v[0]), f.pct(quantile(v, 0.5)), f.pct(v[v.length - 1])];
+			const v = groups.find((g) => g.key === r.key)!.rows.filter((x) => x.value !== null).map((x) => x.value!).sort((a, b) => a - b);
+			return [r.label, r.plottable, r.exceeds, f.share(r.share), f.change(v[0], spec), f.change(quantile(v, 0.5), spec), f.change(v[v.length - 1], spec)];
 		})
 	);
 
@@ -197,13 +220,18 @@
 		return Object.entries(totals).sort((a, b) => b[1] - a[1])[0] ?? null;
 	});
 
-	const tableRows = $derived(numeric === 'all' ? rows : rows.filter((r) => (r.pct_change !== null) === (numeric === 'with')));
-	const apsText = $derived(`${f.aps(aps)} APS${view.aps === null ? ' (default)' : ' (custom)'}`);
+	const tableRows = $derived(numeric === 'all' ? jrows : jrows.filter((r) => (r.value !== null) === (numeric === 'with')));
+	const apsText = $derived(`${f.apsSpec(spec)} APS${isCustom ? ' (custom)' : ' (default)'}`);
+	const unset = $derived(kind === 'absolute' && !Number.isFinite(aps));
+	// what a row needs to be judged, in words
+	const needs = $derived(kind === 'absolute' ? `an absolute change in ${unit ?? 'the chosen unit'}` : 'a numeric percent change');
 	const live = $derived(
-		status !== 'ready' ? '' : `${f.int(rows.length)} evidence ${rows.length === 1 ? 'row' : 'rows'}. ${f.int(summary.exceeds)} of ${f.int(summary.plottable)} numeric results exceed the ${apsText}.`
+		status !== 'ready' ? '' : unset ? `${f.int(rows.length)} evidence ${rows.length === 1 ? 'row' : 'rows'}. Enter an absolute APS to judge them.` : `${f.int(rows.length)} evidence ${rows.length === 1 ? 'row' : 'rows'}. ${f.int(summary.exceeds)} of ${f.int(summary.plottable)} numeric results exceed the ${apsText}.`
 	);
 	const chartCaption = $derived(
-		`n = ${f.int(summary.plottable)} results with a numeric change, judged against the ${apsText}. ${f.int(summary.notPlottable)} ${summary.notPlottable === 1 ? 'row has' : 'rows have'} no numeric value and ${summary.notPlottable === 1 ? 'is' : 'are'} not drawn.`
+		unset
+			? `No absolute APS has been entered, so no row is judged yet. ${f.int(plottable.length)} of ${f.int(rows.length)} rows report ${needs}.`
+			: `n = ${f.int(summary.plottable)} results with ${needs}, judged against the ${apsText}. ${f.int(summary.notPlottable)} ${summary.notPlottable === 1 ? 'row has' : 'rows have'} none and ${summary.notPlottable === 1 ? 'is' : 'are'} not drawn.`
 	);
 
 	function listNotPlottable() {
@@ -215,8 +243,8 @@
 		if (!manifest || downloading) return;
 		downloading = true;
 		try {
-			let out = await exportRows(manifest, analyte.analyte_id, view.filters, fixed, aps);
-			if (numeric !== 'all') out = out.filter((r) => (r.pct_change !== null) === (numeric === 'with'));
+			let out = await exportRows(manifest, analyte.analyte_id, view.filters, fixed, spec);
+			if (numeric !== 'all') out = out.filter((r) => (measuredValue(r as unknown as SlimRow, kind, unit) !== null) === (numeric === 'with'));
 			const cols = out.length ? Object.keys(out[0]) : [];
 			const blob = new Blob([f.toCsv(cols, out)], { type: 'text/csv;charset=utf-8' });
 			const a = document.createElement('a');
@@ -236,7 +264,7 @@
 
 <div class="toolbar">
 	<div class="wrap bar">
-		<ApsControl value={aps} defaultAps={analyte.aps_percent} max={apsCeiling || 20} onchange={(v) => (view.aps = v)} />
+		<ApsControl {spec} defaultAps={analyte.aps_percent} max={apsCeiling || 20} units={allUnits} onchange={(v) => { view.apsKind = v.kind === 'absolute' ? 'absolute' : null; view.apsUnit = v.kind === 'absolute' ? v.unit : null; view.aps = v.value; }} />
 		<details class="filters" open bind:this={filtersEl}>
 			<summary class="btn">Filters{#if activeFilterCount(view.filters)}<span class="n">{activeFilterCount(view.filters)}</span>{/if}</summary>
 			<div class="menus">
@@ -277,7 +305,7 @@
 	{:else}
 		{#if !interferent}
 			<ChartFrame
-				title="{majority} of {rankedWithValues.length} interferents exceed the {f.aps(aps)} APS in at least half of their numeric results"
+				title={unset ? 'Enter an absolute APS to rank the interferents' : `${majority} of ${rankedWithValues.length} interferents exceed the ${f.apsSpec(spec)} APS in at least half of their numeric results`}
 				caption={chartCaption}
 				columns={['Interferent', 'Rows', 'Numeric results', 'Exceed APS', 'Share']}
 				rows={ranked.map((r) => [r.label, r.rows, r.plottable, r.exceeds, f.share(r.share)])}
@@ -286,30 +314,33 @@
 			</ChartFrame>
 		{/if}
 
-		{#if summary.plottable > 0}
+		{#if plottable.length > 0}
 			<ChartFrame
 				image
-				title="{f.int(summary.exceeds)} of {f.int(summary.plottable)} {interferent ? '' : ''}numeric results exceed the {f.aps(aps)} APS"
-				alt="Strip chart of percent change per interferent. {f.int(summary.exceeds)} of {f.int(summary.plottable)} numeric results lie outside the band of plus or minus {f.aps(aps)}. Use View as table for the numbers."
-				caption="{chartCaption} Each mark is one evidence row; the shaded band is ±{f.aps(aps)}. ◆ outside the band, ○ inside."
+				title={unset ? `${f.int(plottable.length)} rows report an absolute change in ${unit ?? 'the chosen unit'}` : `${f.int(summary.exceeds)} of ${f.int(summary.plottable)} numeric results exceed the ${f.apsSpec(spec)} APS`}
+				alt="Strip chart of {kind === 'absolute' ? 'absolute' : 'percent'} change per interferent. {unset ? 'No APS band is drawn.' : `${f.int(summary.exceeds)} of ${f.int(summary.plottable)} numeric results lie outside the band of plus or minus ${f.apsSpec(spec)}.`} Use View as table for the numbers."
+				caption="{chartCaption} Each mark is one evidence row{unset ? '' : `; the shaded band is ±${f.apsSpec(spec)}. ◆ outside the band, ○ inside`}."
 				columns={['Interferent', 'Numeric results', 'Exceed APS', 'Share', 'Minimum', 'Median', 'Maximum']}
 				rows={stripTable}
 			>
 				{#snippet controls()}
-					<div class="scale" role="group" aria-label="Axis scale">
-						<button class="btn" type="button" aria-pressed={view.scale === 'symlog'} onclick={() => (view.scale = 'symlog')}>Symmetric log</button>
-						<button class="btn" type="button" aria-pressed={view.scale === 'linear'} onclick={() => (view.scale = 'linear')}>Linear, clipped</button>
-					</div>
+					{#if kind === 'percent'}
+						<div class="scale" role="group" aria-label="Axis scale">
+							<button class="btn" type="button" aria-pressed={view.scale === 'symlog'} onclick={() => (view.scale = 'symlog')}>Symmetric log</button>
+							<button class="btn" type="button" aria-pressed={view.scale === 'linear'} onclick={() => (view.scale = 'linear')}>Linear, clipped</button>
+						</div>
+					{/if}
 				{/snippet}
-				<EffectStrip points={stripPoints} groups={stripGroups} scale={view.scale} bind:beyond onselect={(id) => drawerRow.set({ id, aps })} />
+				<!-- absolute changes are small numbers of one unit: a linear axis, never the percent-tuned log axis -->
+				<EffectStrip points={stripPoints} groups={stripGroups} scale={kind === 'absolute' ? 'linear' : view.scale} unit={changeUnit} least={kind === 'absolute' ? 0 : 1} bind:beyond onselect={(id) => drawerRow.set({ id, spec })} />
 				{#snippet extra()}
-					{#if view.scale === 'linear' && beyond > 0}<strong data-testid="beyond-note">{f.int(beyond)} {beyond === 1 ? 'value' : 'values'} beyond axis, drawn as ▶ at the edge.</strong>{/if}
-					{#if summary.notPlottable > 0}<button type="button" class="linkbtn" onclick={listNotPlottable}>List the {f.int(summary.notPlottable)} rows without a numeric value</button>{/if}
+					{#if (view.scale === 'linear' || kind === 'absolute') && beyond > 0}<strong data-testid="beyond-note">{f.int(beyond)} {beyond === 1 ? 'value' : 'values'} beyond axis, drawn as ▶ at the edge.</strong>{/if}
+					{#if rows.length - plottable.length > 0}<button type="button" class="linkbtn" onclick={listNotPlottable}>List the {f.int(rows.length - plottable.length)} rows without {kind === 'absolute' ? `an absolute change in ${unit ?? 'the chosen unit'}` : 'a numeric value'}</button>{/if}
 				{/snippet}
 			</ChartFrame>
 		{:else}
 			<div class="chartless">
-				<StateBlock kind="empty" message="None of the {f.int(rows.length)} rows in this selection reports a numeric change, so there is nothing to plot. They are listed in the table below." />
+				<StateBlock kind="empty" message="None of the {f.int(rows.length)} rows in this selection reports {needs}, so there is nothing to plot. They are listed in the table below." />
 			</div>
 		{/if}
 
@@ -335,7 +366,7 @@
 				</div>
 			</div>
 			{#if tableRows.length}
-				<EvidenceTable rows={tableRows} {aps} showInterferent={!interferent} />
+				<EvidenceTable rows={tableRows} {spec} showInterferent={!interferent} />
 			{:else}
 				<StateBlock kind="empty" message="No row of this kind in the selection." />
 			{/if}

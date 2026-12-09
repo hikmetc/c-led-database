@@ -234,19 +234,19 @@ How the files are cut, and why:
 | `slim/<id>.parquet` | `interferent_id`, `row_id` | 10,000 rows | an analyte page: table, facets, charts, custom APS |
 | `detail/<id>.parquet` | `row_id` | 2,000 rows | the row drawer and row permalinks; one row reads one row group, not the file |
 
-Current layer: schema `1.0`, 11,583 rows, compression `zstd-19`; `slim_all.parquet` 0.26 MB.
+Current layer: schema `1.1`, 11,583 rows, compression `zstd-19`; `slim_all.parquet` 0.28 MB.
 
 | Analyte | Rows | slim | detail |
 |---|---|---|---|
-| `cohb` | 1,941 | 57 KB | 287 KB |
-| `dig` | 4,161 | 74 KB | 480 KB |
-| `inr` | 3,669 | 91 KB | 568 KB |
-| `k` | 304 | 26 KB | 134 KB |
-| `pco2` | 135 | 17 KB | 59 KB |
-| `ph` | 172 | 19 KB | 76 KB |
-| `po2` | 512 | 26 KB | 152 KB |
-| `so2` | 10 | 11 KB | 24 KB |
-| `tn` | 679 | 25 KB | 111 KB |
+| `cohb` | 1,941 | 61 KB | 287 KB |
+| `dig` | 4,161 | 80 KB | 480 KB |
+| `inr` | 3,669 | 96 KB | 568 KB |
+| `k` | 304 | 28 KB | 134 KB |
+| `pco2` | 135 | 18 KB | 59 KB |
+| `ph` | 172 | 20 KB | 76 KB |
+| `po2` | 512 | 28 KB | 152 KB |
+| `so2` | 10 | 12 KB | 24 KB |
+| `tn` | 679 | 27 KB | 111 KB |
 
 Slim columns and types:
 
@@ -270,6 +270,9 @@ Slim columns and types:
 | `aps_percent` | float64 |
 | `aps_verdict` | string |
 | `exceeds_aps` | bool |
+| `abs_change` | float64 |
+| `abs_unit` | string |
+| `abs_change_source` | string |
 | `realistic_concentration` | string |
 | `design_appropriate` | string |
 | `clinically_significant` | string |
@@ -288,7 +291,7 @@ Detail columns: `row_id`, `analyte_id`, `interferent_id`, `reference_full_resolv
 
 The website publishes exactly this set and nothing else: `build/parquet/` plus `analytes.json`, `interferents.json` and `stats.json`.
 
-Current deploy set: **2.55 MB** in 23 files. GitHub Pages sites may not exceed 1 GB; `validate.py` warns from 500 MB and fails at 900 MB. Measured against the current data, a 50-fold growth projects to well under 100 MB.
+Current deploy set: **2.60 MB** in 23 files. GitHub Pages sites may not exceed 1 GB; `validate.py` warns from 500 MB and fails at 900 MB. Measured against the current data, a 50-fold growth projects to well under 100 MB.
 
 ### 8.3 Internal and legacy outputs - never published
 
@@ -311,6 +314,9 @@ Current deploy set: **2.55 MB** in 23 files. GitHub Pages sites may not exceed 1
 | `plottable` | true when `pct_change` is numeric |
 | `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the prose written during extraction; kept as a record, never used to decide or count what exceeds |
 | `exceeds_aps` | `abs(pct_change) > aps_percent`, or null |
+| `abs_change` | signed absolute change: the leading number of *Absolute change (calculated)*, else of *(as reported)*; or null |
+| `abs_unit` | its unit in one spelling per unit (`pH`, `%`, `mmHg`, `kPa`, `mmol/L`, `nmol/L`, `ng/mL`, `ng/L`, `INR`, `s`); identical units are merged, nothing is converted; null when not recognised |
+| `abs_change_source` | `calculated` or `as_reported` |
 | `has_effect_data` | false when the row carries no direction, magnitude or percent change |
 | `doi`, `pmid`, `reference_status`, `reference_origin` | see section 11 |
 | `pdf_path` | relative path to the local full text, null in a distributed checkout |
@@ -327,6 +333,7 @@ CREATE TABLE evidence(
   direction TEXT, direction_study TEXT, direction_aps TEXT,
   pct_change REAL, pct_change_source TEXT, plottable INT,
   aps_percent REAL, aps_verdict TEXT, exceeds_aps INT,
+  abs_change REAL, abs_unit TEXT, abs_change_source TEXT,
   realistic_concentration TEXT, design_appropriate TEXT, clinically_significant TEXT, real_world TEXT,
   doi TEXT, pmid TEXT, reference_status TEXT, reference_origin TEXT, has_effect_data INT,
   reference_full TEXT, citation TEXT,
@@ -545,6 +552,7 @@ Every page that can be known at build time is prerendered from `manifest.json` a
 - The site reads only the web deploy set (section 8.2), copied into `site/static/data/` at build time by `site/scripts/copy-data.mjs`, plus `meta/data_dictionary.json` for column definitions. `site/scripts/check-budget.mjs` fails the deployment if anything else appears under `data/`.
 - `parquet/manifest.json` decides which analytes exist and which file each view reads. Its `schema_version` is checked: a major version the site does not know produces an error banner instead of data.
 - Nulls stay nulls. A missing `pct_change` is shown as "Not reported", is never drawn and never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.
+- The reader chooses the kind of APS: a percentage (compared with `pct_change`) or an absolute value in a unit (compared with `abs_change`, only for rows whose `abs_unit` is that unit). The URL keeps it (`?aps=0.03&apsin=abs&apsunit=pH`).
 - Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pct_change` is numeric. Nothing else decides it: other rows are marked not computable, whatever their recorded wording says. The override is kept in the URL (`?aps=5`).
 - Effect sizes span several orders of magnitude, so the default x scale is symmetric log. The alternative linear scale is clipped at a data-driven bound; values beyond it are drawn at the edge with their own marker and counted in a note, never dropped.
 - Source columns are shown verbatim in the row view, under their data-dictionary names.

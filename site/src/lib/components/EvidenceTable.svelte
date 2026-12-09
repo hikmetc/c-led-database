@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { SlimRow } from '$lib/types';
-	import { judge } from '$lib/aps';
+	import { judge, measuredValue, type ApsSpec } from '$lib/aps';
 	import { drawerRow } from '$lib/stores';
 	import * as f from '$lib/format';
 
-	let { rows, aps, showInterferent = true }: { rows: SlimRow[]; aps: number; showInterferent?: boolean } = $props();
+	let { rows, spec, showInterferent = true }: { rows: SlimRow[]; spec: ApsSpec; showInterferent?: boolean } = $props();
+	const valueOf = (r: SlimRow) => measuredValue(r, spec.kind, spec.unit);
 
 	interface Column {
 		key: string;
@@ -22,9 +23,9 @@
 		{ key: 'platform', label: 'Platform / method', track: 'minmax(190px, 1.4fr)', on: true, sort: (r) => text(r.platform) },
 		{ key: 'analyzer', label: 'Analyzer', track: 'minmax(150px, 1fr)', on: true, sort: (r) => text(r.analyzer) },
 		{ key: 'sample_type', label: 'Sample type', track: 'minmax(170px, 1.2fr)', on: false, sort: (r) => text(r.sample_type) },
-		{ key: 'pct_change', label: 'Change', track: '104px', on: true, num: true, sort: (r) => r.pct_change },
+		{ key: 'pct_change', label: 'Change', track: '104px', on: true, num: true, sort: (r) => valueOf(r) },
 		{ key: 'direction', label: 'Direction', track: '108px', on: true, sort: (r) => r.direction },
-		{ key: 'verdict', label: 'APS verdict', track: '132px', on: true, sort: (r) => judge(r.pct_change, aps) },
+		{ key: 'verdict', label: 'APS verdict', track: '132px', on: true, sort: (r) => judge(valueOf(r), spec.value) },
 		{ key: 'reference', label: 'Reference', track: '150px', on: true, sort: (r) => r.doi ?? r.pmid ?? null }
 	]);
 	const visible = $derived(columns.filter((c) => c.on && (showInterferent || c.key !== 'interferent')));
@@ -79,7 +80,7 @@
 
 	let chooser = $state<HTMLDetailsElement | undefined>();
 	function open(r: SlimRow) {
-		drawerRow.set({ id: r.row_id, aps });
+		drawerRow.set({ id: r.row_id, spec });
 	}
 	const shortId = (id: string) => {
 		const parts = id.split('.');
@@ -134,7 +135,8 @@
 			</div>
 			<div role="rowgroup" class="tbody" style="height:{sorted.length * rowH}px">
 				{#each slice as r, i (r.row_id)}
-					{@const v = judge(r.pct_change, aps)}
+					{@const change = valueOf(r)}
+					{@const v = judge(change, spec.value)}
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
 					<div role="row" class="tr" aria-rowindex={start + i + 2} style="transform:translateY({(start + i) * rowH}px); height:{rowH}px" onclick={() => open(r)}>
 						{#each visible as c (c.key)}
@@ -150,13 +152,13 @@
 								{:else if c.key === 'sample_type'}
 									<span class="clip" class:muted={f.isNotReported(r.sample_type)} title={r.sample_type}>{f.isNotReported(r.sample_type) ? f.NOT_REPORTED : r.sample_type}</span>
 								{:else if c.key === 'pct_change'}
-									<span class:muted={r.pct_change === null}>{f.pct(r.pct_change)}</span>
+									<span class:muted={change === null}>{f.change(change, spec)}</span>
 								{:else if c.key === 'direction'}
 									<span class:muted={f.isNotReported(r.direction)}>{f.directionLabel(r.direction)}</span>
 								{:else if c.key === 'verdict'}
 									{#if v === 'exceeds'}<span class="tag exceeds">◆ Exceeds</span>
 									{:else if v === 'within'}<span class="tag">○ Within</span>
-									{:else}<span class="tag nc" title="No numeric change is reported, so this row cannot be judged against the APS.">Not computable</span>{/if}
+									{:else}<span class="tag nc" title={spec.kind === 'absolute' ? (Number.isFinite(spec.value) ? `This row reports no absolute change in ${spec.unit ?? 'the chosen unit'}, so it cannot be judged against an absolute APS in that unit.` : 'Enter an absolute APS to judge the rows.') : 'No numeric percent change is reported, so this row cannot be judged against the APS.'}>Not computable</span>{/if}
 								{:else if c.key === 'reference'}
 									{#if r.doi}<a href={f.doiUrl(r.doi)} rel="noopener" class="clip" onclick={(e) => e.stopPropagation()} title={r.doi}>DOI</a>{/if}
 									{#if r.pmid}<a href={f.pmidUrl(r.pmid)} rel="noopener" onclick={(e) => e.stopPropagation()}>PMID</a>{/if}

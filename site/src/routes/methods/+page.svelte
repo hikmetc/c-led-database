@@ -42,10 +42,10 @@
 		<li>its specimen is not the one the analyte is defined for, for example venous blood for an analyte defined in arterial blood (unless the specimen is itself the interference under study);</li>
 		<li>the maintainer finds that the source did not measure the analyte, that the cited file is not the article, or that the row is out of scope.</li>
 	</ul>
-	<p>The first eight are decided automatically from the row; the last three need a person. Animal studies are excluded altogether. Rejected rows are kept, in full, in the repository (<code>meta/rejected_rows.csv</code>).</p>
+	<p>The first eight are decided automatically from the row; the last three need a person. The screening is applied when a table is imported; tables that were in the database before it was introduced have not all been screened again. Animal studies are excluded altogether. Rejected rows are kept, in full, in the repository (<code>meta/rejected_rows.csv</code>).</p>
 
 	<h2>The analytical performance specification</h2>
-	<p>Each analyte carries one APS: a relative allowable bias, in percent. A row with a numeric percent change exceeds the APS when the absolute change is greater than it. The APS is data, so this site can re-judge every row against an APS you choose. Nothing else decides it: a row that reports no numeric change cannot be judged against any APS and is marked "not computable". The wording written during extraction is kept in the data as a record and is never used to decide or count what exceeds.</p>
+	<p>Each analyte carries one default APS: a relative allowable bias, in percent. A row with a numeric percent change exceeds the APS when the absolute value of that change is greater than it. The APS is data, so this site can re-judge every row against an APS you choose, and you choose its kind: a percentage, or an absolute value in a unit (for example 0.03 pH, 1 percentage point of COHb, 0.2 INR, 0.5 kPa). An absolute APS is compared with the absolute change of a row, and only with rows that report that change in the same unit; units are never converted, so a row in another unit, or with no absolute change, is "not computable" under it. Nothing else decides it: a row that reports no numeric change cannot be judged against any APS and is marked "not computable". The wording written during extraction is kept in the data as a record and is never used to decide or count what exceeds.</p>
 	{#if index}
 		<div class="table-scroll">
 			<table class="plain-table">

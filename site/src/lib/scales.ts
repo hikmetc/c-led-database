@@ -37,10 +37,11 @@ function niceCeil(v: number): number {
  * Data-driven bound of the clipped linear axis: the 95th percentile of |value|, rounded up
  * to a round number. `floor` keeps the reference band (the APS) on the axis.
  */
-export function clipBound(values: number[], floor = 0, p = 0.95): number {
+export function clipBound(values: number[], floor = 0, p = 0.95, least = 1): number {
 	const abs = values.filter((v) => Number.isFinite(v)).map(Math.abs).sort((a, b) => a - b);
 	const q = abs.length ? quantile(abs, p) : 0;
-	return niceCeil(Math.max(q, floor * 1.5, 1));
+	// `least` is 1 for percentages; absolute changes can be far smaller (0.02 pH), so they pass 0
+	return niceCeil(Math.max(q, floor * 1.5, least));
 }
 
 export interface Clipped {

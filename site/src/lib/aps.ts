@@ -1,4 +1,9 @@
-/** Custom-APS logic. A row exceeds when abs(pct_change) > APS; a missing value is never zero. */
+/**
+ * APS logic. The APS is either a percentage or an absolute value in a unit, as the reader
+ * chooses. A row exceeds when the absolute value of its change is greater than the APS: the
+ * percent change against a percentage, the absolute change against an absolute value (and only
+ * when the row reports that change in the same unit). A missing value is never zero.
+ */
 export type Judgement = 'exceeds' | 'within' | 'not_computable';
 
 export const APS_MIN = 0.1;
@@ -12,6 +17,64 @@ export function isNumber(v: unknown): v is number {
 export function judge(pctChange: number | null | undefined, aps: number): Judgement {
 	if (!isNumber(pctChange) || !isNumber(aps)) return 'not_computable';
 	return Math.abs(pctChange) > aps ? 'exceeds' : 'within';
+}
+
+export type ApsKind = 'percent' | 'absolute';
+export interface ApsSpec {
+	kind: ApsKind;
+	/** NaN while an absolute APS has not been entered yet */
+	value: number;
+	/** the unit of an absolute APS; null for a percentage */
+	unit: string | null;
+}
+export interface Measured {
+	pct_change: number | null;
+	abs_change?: number | null;
+	abs_unit?: string | null;
+}
+
+export function percentSpec(value: number): ApsSpec {
+	return { kind: 'percent', value, unit: null };
+}
+
+/** The change of a row that this kind of APS is compared with, or null when the row has none. */
+export function measuredValue(row: Measured, kind: ApsKind, unit: string | null): number | null {
+	if (kind === 'percent') return isNumber(row.pct_change) ? row.pct_change : null;
+	return isNumber(row.abs_change) && !!unit && row.abs_unit === unit ? row.abs_change : null;
+}
+
+export function judgeValue(value: number | null | undefined, aps: number): Judgement {
+	return judge(value, aps);
+}
+
+export function judgeRow(row: Measured, spec: ApsSpec): Judgement {
+	return judge(measuredValue(row, spec.kind, spec.unit), spec.value);
+}
+
+export function summarizeValues(values: Iterable<number | null>, aps: number): ApsSummary {
+	let n = 0;
+	let exceeds = 0;
+	let within = 0;
+	for (const v of values) {
+		n += 1;
+		const j = judge(v, aps);
+		if (j === 'exceeds') exceeds += 1;
+		else if (j === 'within') within += 1;
+	}
+	const plottable = exceeds + within;
+	return { rows: n, plottable, notPlottable: n - plottable, exceeds, within, share: plottable ? exceeds / plottable : null };
+}
+
+/** The units in which the rows report an absolute change, most frequent first. */
+export function unitCounts(rows: Iterable<Measured>): { unit: string; n: number }[] {
+	const m = new Map<string, number>();
+	for (const r of rows) if (isNumber(r.abs_change) && r.abs_unit) m.set(r.abs_unit, (m.get(r.abs_unit) ?? 0) + 1);
+	return [...m.entries()].map(([unit, n]) => ({ unit, n })).sort((a, b) => b.n - a.n || a.unit.localeCompare(b.unit));
+}
+
+/** An absolute APS as typed: any positive number, kept to six significant digits. */
+export function cleanAbsolute(v: number): number {
+	return Number.isFinite(v) && v > 0 ? Number(v.toPrecision(6)) : NaN;
 }
 
 /** Snap to the 0.1 % step and keep within the allowed range. */

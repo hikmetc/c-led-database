@@ -3,6 +3,16 @@
 ## Unreleased
 
 ### Changed
+- The APS can be a percentage or an absolute value. On every analyte and interferent page the
+  reader chooses "Percent" or "Absolute"; an absolute APS is entered with one of the units in
+  which the rows report an absolute change (for example 0.03 pH, 1 % point of COHb, 0.2 INR,
+  0.5 kPa) and is compared with the absolute change of each row, only for rows in that unit.
+  Units are never converted: a row in another unit, or with no absolute change, is "not
+  computable". The choice is kept in the URL (`?aps=0.03&apsin=abs&apsunit=pH`). The default
+  APS of every analyte is still a percentage.
+- Web data layer, schema 1.1: the slim files carry `abs_change`, `abs_unit` and
+  `abs_change_source`, read from the "Absolute change" columns of the evidence tables. The
+  evidence tables themselves are unchanged.
 - "Exceeds the APS" is decided in one way everywhere: the absolute value of the numeric percent
   change is greater than the APS. The per-analyte documents counted rows by the wording written
   during extraction; they now count by this rule and add the number of rows that cannot be

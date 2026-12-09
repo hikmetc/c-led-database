@@ -1,5 +1,6 @@
 /** The questions the pages ask of the data. Each reads one Parquet file of the deploy set. */
 import type { Manifest, SlimRow } from '../types';
+import { judgeRow, type ApsSpec, type Measured } from '$lib/aps';
 import type { Filters } from '../urlstate';
 import { analyteIdOfRow } from '../rowid';
 import { readRow, readTable, warm, type Row } from './store';
@@ -112,12 +113,14 @@ export async function rowDetail(manifest: Manifest, rowId: string): Promise<RowD
 }
 
 /** Every slim column of the current selection, for the CSV download. */
-export async function exportRows(manifest: Manifest, analyteId: string, filters: Filters, fixed: Record<string, string>, aps: number): Promise<Row[]> {
+export async function exportRows(manifest: Manifest, analyteId: string, filters: Filters, fixed: Record<string, string>, spec: ApsSpec): Promise<Row[]> {
 	const f = slimFile(manifest, analyteId);
 	const rows = applyFilters(await readTable(f.path, f.bytes), filters, fixed);
 	return rows.map((r) => ({
 		...r,
-		active_aps_percent: aps,
-		verdict_at_active_aps: typeof r.pct_change !== 'number' ? 'not_computable' : Math.abs(r.pct_change) > aps ? 'exceeds' : 'within'
+		active_aps_percent: spec.kind === 'percent' ? spec.value : null,
+		active_aps_absolute: spec.kind === 'absolute' && Number.isFinite(spec.value) ? spec.value : null,
+		active_aps_unit: spec.kind === 'absolute' ? spec.unit : null,
+		verdict_at_active_aps: judgeRow(r as unknown as Measured, spec)
 	}));
 }

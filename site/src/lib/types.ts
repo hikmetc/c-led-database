@@ -78,6 +78,9 @@ export interface SlimRow {
 	sample_type: string | null;
 	direction: string | null;
 	pct_change: number | null;
+	/** absolute change and its unit, where the row reports one (schema 1.1) */
+	abs_change?: number | null;
+	abs_unit?: string | null;
 	plottable: boolean;
 	aps_percent: number;
 	aps_verdict: string | null;

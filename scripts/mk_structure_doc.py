@@ -305,6 +305,9 @@ w("| `pct_change_source` | `calculated` or `as_reported` |")
 w("| `plottable` | true when `pct_change` is numeric |")
 w("| `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the prose written during extraction; kept as a record, never used to decide or count what exceeds |")
 w("| `exceeds_aps` | `abs(pct_change) > aps_percent`, or null |")
+w("| `abs_change` | signed absolute change: the leading number of *Absolute change (calculated)*, else of *(as reported)*; or null |")
+w("| `abs_unit` | its unit in one spelling per unit (`pH`, `%`, `mmHg`, `kPa`, `mmol/L`, `nmol/L`, `ng/mL`, `ng/L`, `INR`, `s`); identical units are merged, nothing is converted; null when not recognised |")
+w("| `abs_change_source` | `calculated` or `as_reported` |")
 w("| `has_effect_data` | false when the row carries no direction, magnitude or percent change |")
 w("| `doi`, `pmid`, `reference_status`, `reference_origin` | see section 11 |")
 w("| `pdf_path` | relative path to the local full text, null in a distributed checkout |")
@@ -614,6 +617,8 @@ w("- `parquet/manifest.json` decides which analytes exist and which file each vi
   "instead of data.")
 w("- Nulls stay nulls. A missing `pct_change` is shown as \"Not reported\", is never drawn and "
   "never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.")
+w("- The reader chooses the kind of APS: a percentage (compared with `pct_change`) or an absolute value in a unit "
+  "(compared with `abs_change`, only for rows whose `abs_unit` is that unit). The URL keeps it (`?aps=0.03&apsin=abs&apsunit=pH`).")
 w("- Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pct_change` is "
   "numeric. Nothing else decides it: other rows are marked not computable, whatever their recorded wording says. The "
   "override is kept in the URL (`?aps=5`).")

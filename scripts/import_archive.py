@@ -434,11 +434,10 @@ def main():
 
     def undo(reason):
         say(f"\n{reason}\nUndoing every change of this import ...")
-        git("checkout", "--", ".")
-        for line in git("status", "--porcelain").splitlines():
-            if line.startswith("??"):
-                p = os.path.join(ROOT, line[3:].strip().strip('"'))
-                shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+        git("reset", "-q", "--hard", "HEAD")              # staged changes too
+        for name in git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+            if name:
+                os.remove(os.path.join(ROOT, name))
         run([sys.executable, os.path.join(HERE, "build_all.py")], env=build_env, capture_output=True)
         say("The repository is back to its last commit.")
 

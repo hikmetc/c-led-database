@@ -8,6 +8,8 @@ describe('URL state', () => {
 	it('round-trips a full state', () => {
 		const state: ViewState = {
 			aps: 5,
+			apsKind: null,
+			apsUnit: null,
 			scale: 'linear',
 			filters: { interferent: ['tn.hemolysis', 'tn.biotin'], concept: ['hemolysis'], platform: ['Roche Elecsys Troponin T Gen 5 STAT (sandwich)'], analyzer: ["MDA 180 (bioMérieux, Marcy l'Etoile, France)"], sample: ['Serum & plasma = 50%'], direction: ['up', 'not_reported'], ref: ['doi'] }
 		};
@@ -92,5 +94,24 @@ describe('formatting', () => {
 			{ text: 'Hemo', hit: true }, { text: 'lysis (', hit: false }, { text: 'hemo', hit: true }, { text: 'globin)', hit: false }
 		]);
 		expect(highlightParts('abc', '')).toEqual([{ text: 'abc', hit: false }]);
+	});
+});
+
+describe('URL state of an absolute APS', () => {
+	it('writes the kind and the unit beside the value, and reads them back', () => {
+		const state: ViewState = { ...defaultState(), aps: 0.03, apsKind: 'absolute', apsUnit: 'pH' };
+		const qs = encodeState(state).toString();
+		expect(qs).toBe('aps=0.03&apsin=abs&apsunit=pH');
+		expect(decodeState(new URLSearchParams(qs))).toEqual(state);
+	});
+	it('a percentage writes neither, and an unknown kind is read as a percentage', () => {
+		expect(encodeState({ ...defaultState(), aps: 2 }).toString()).toBe('aps=2');
+		const s = decodeState(new URLSearchParams('aps=2&apsin=weird&apsunit=pH'));
+		expect(s.apsKind).toBe(null);
+		expect(s.apsUnit).toBe(null);
+	});
+	it('an absolute APS with no value yet is kept, so the choice survives a reload', () => {
+		const state: ViewState = { ...defaultState(), apsKind: 'absolute', apsUnit: 'mmHg' };
+		expect(decodeState(encodeState(state))).toEqual(state);
 	});
 });

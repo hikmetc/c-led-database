@@ -59,6 +59,50 @@ def number(v):
         return None
     return f if -1e6 < f < 1e6 else None
 
+# The unit written after an absolute change, read into one spelling per unit. Only identities
+# are merged (ug/L is ng/mL, pg/mL is ng/L, mEq/L of a monovalent ion is mmol/L, torr is mmHg);
+# nothing is converted. A unit that is not listed here stays unrecognised (None), and such a row
+# cannot be judged against an absolute APS.
+ABS_UNITS = [
+    (r"ph(\s*units?)?", "pH"),
+    (r"(co-?hb\s*)?%.*|percentage\s*points?", "%"),
+    (r"(mm\s*hg|torr)", "mmHg"),
+    (r"kpa", "kPa"),
+    (r"(mmol|meq)\s*/\s*l(iter|itre)?", "mmol/L"),
+    (r"nmol\s*/\s*l(iter|itre)?|pmol(e)?\s*/\s*ml", "nmol/L"),
+    (r"(ng\s*/\s*ml|ng\s*ml\s*-1|(ug|\u00b5g|\u03bcg|mcg|microgram)\s*/\s*l(iter|itre)?)", "ng/mL"),
+    (r"(ng\s*/\s*l(iter|itre)?|pg\s*/\s*ml)", "ng/L"),
+    (r"inr", "INR"),
+    (r"(s|sec|secs|second|seconds)", "s"),
+]
+ABS_RE = re.compile(r"\s*([-+]?\d+(?:\.\d+)?)\s*(.*)", re.S)
+
+
+def absolute_change(v):
+    """(number, unit) from a cell such as "+0.12 INR", "-0.05 pH units (venous - arterial)" or
+    "+2.40 % (COHb percentage points)"; (None, None) when the cell holds no leading number,
+    (number, None) when its unit is not one of the recognised ones."""
+    v = (v or "").strip().replace("\u2212", "-")
+    if not v or re.match(r"(?i)not (reported|comput|calcul|applic|stated)", v):
+        return None, None
+    m = ABS_RE.match(v)
+    if not m:
+        return None, None
+    try:
+        n = float(m.group(1))
+    except ValueError:
+        return None, None
+    if not -1e9 < n < 1e9:
+        return None, None
+    rest = m.group(2).strip().lower()
+    rest = re.sub(r"^(?:\+/-|\u00b1)\s*\d+(?:\.\d+)?\s*", "", rest)      # "-3 +/- 5 mm Hg": the unit follows the spread
+    rest = rest.lstrip("( ")                                            # "+0.12 (INR)", "-0.02 (pH units; ...)"
+    for pattern, unit in ABS_UNITS:
+        if re.match(r"(?:" + pattern + r")(?![a-z/])", rest):
+            return n, unit
+    return n, None
+
+
 NOT_EXCEED = re.compile(r"\b(?:(?:does|do|did|would|will|can|could)\s+)?(?:not|never)\s+exceed(?:s|ed|ing)?\b|n't\s+exceed(?:s|ed|ing)?\b", re.I)
 
 
@@ -173,6 +217,11 @@ for a in sorted(R.TABLE_MAP):
                     pct = number(raw.get("Percentage change (as reported)")); pct_src = "as_reported"
                 if pct is None: pct_src = None
                 verdict = aps_verdict(raw.get("Clinical significance vs user APS"))
+                abs_change, abs_unit = absolute_change(raw.get("Absolute change (calculated)"))
+                abs_src = "calculated"
+                if abs_change is None:
+                    abs_change, abs_unit = absolute_change(raw.get("Absolute change (as reported)")); abs_src = "as_reported"
+                if abs_change is None: abs_src = None
 
                 rec_dir = direction(raw.get("Direction of effect"))
                 rid = f"{d['prefix']}.{stem}.{seq:04d}"
@@ -196,6 +245,7 @@ for a in sorted(R.TABLE_MAP):
                  "plottable": pct is not None,
                  "aps_verdict": verdict,
                  "exceeds_aps": (abs(pct) > d["aps_percent"]) if pct is not None else None,
+                 "abs_change": abs_change, "abs_unit": abs_unit, "abs_change_source": abs_src,
                  "realistic_concentration": appraisal(raw.get("Physiologically realistic concentration?")),
                  "design_appropriate": appraisal(raw.get("Study design appropriate?")),
                  "clinically_significant": appraisal(raw.get("Clinically significant effect?")),
@@ -321,6 +371,7 @@ CREATE TABLE evidence(
   direction TEXT, direction_study TEXT, direction_aps TEXT,
   pct_change REAL, pct_change_source TEXT, plottable INT,
   aps_percent REAL, aps_verdict TEXT, exceeds_aps INT,
+  abs_change REAL, abs_unit TEXT, abs_change_source TEXT,
   realistic_concentration TEXT, design_appropriate TEXT, clinically_significant TEXT, real_world TEXT,
   doi TEXT, pmid TEXT, reference_status TEXT, reference_origin TEXT, has_effect_data INT,
   reference_full TEXT, citation TEXT,
@@ -346,6 +397,7 @@ cur.executemany("INSERT INTO interferent VALUES(?,?,?,?,?,?,?)",
 EV = ["row_id","analyte_id","analyte_folder","interferent_id","concept","interferent_verbatim",
  "analyte_verbatim","platform","analyzer","sample_type","direction","direction_study","direction_aps",
  "pct_change","pct_change_source","plottable","aps_percent","aps_verdict","exceeds_aps",
+ "abs_change","abs_unit","abs_change_source",
  "realistic_concentration","design_appropriate","clinically_significant","real_world",
  "doi","pmid","reference_status","reference_origin","has_effect_data",
  "reference_full","citation","source_pdf","pdf_path",

@@ -16,7 +16,7 @@ to record the Parquet column name of every source column in the data dictionary)
 """
 import json, os, re, shutil
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"          # 1.1 adds abs_change, abs_unit, abs_change_source to the slim files
 ZSTD_LEVEL = 19                 # decompression speed does not depend on the level
 ROW_GROUP_ANALYTE = 10_000      # rows per row group in per-analyte files
 ROW_GROUP_ALL = 8_192           # rows per row group in slim_all (sorted, so filters prune)
@@ -60,6 +60,9 @@ SLIM_FIELDS = [
     ("aps_percent", "float64"),
     ("aps_verdict", "string"),
     ("exceeds_aps", "bool"),
+    ("abs_change", "float64"),
+    ("abs_unit", "string"),
+    ("abs_change_source", "string"),
     ("realistic_concentration", "string"),
     ("design_appropriate", "string"),
     ("clinically_significant", "string"),
