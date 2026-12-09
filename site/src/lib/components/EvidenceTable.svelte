@@ -25,7 +25,7 @@
 		{ key: 'sample_type', label: 'Sample type', track: 'minmax(170px, 1.2fr)', on: false, sort: (r) => text(r.sample_type) },
 		{ key: 'pct_change', label: 'Change', track: '104px', on: true, num: true, sort: (r) => valueOf(r) },
 		{ key: 'direction', label: 'Direction', track: '108px', on: true, sort: (r) => r.direction },
-		{ key: 'verdict', label: 'APS verdict', track: '132px', on: true, sort: (r) => judge(valueOf(r), spec.value) },
+		{ key: 'verdict', label: 'APS verdict', track: '132px', on: true, sort: (r) => ({ exceeds: 0, within: 1, not_computable: null })[judge(valueOf(r), spec.value)] },
 		{ key: 'reference', label: 'Reference', track: '150px', on: true, sort: (r) => r.doi ?? r.pmid ?? null }
 	]);
 	const visible = $derived(columns.filter((c) => c.on && (showInterferent || c.key !== 'interferent')));

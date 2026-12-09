@@ -105,10 +105,17 @@ access. The file-editing tools are allowed for the archive only (`Edit(//<archiv
 "Write" would let them write anywhere). The archive's `_system` folder and the Full-Text
 Fetcher's settings are closed to both, so the session cannot change the one program that runs
 outside the sandbox: the archive tool (`_system/tools/literature_archive.py`), which moves
-downloaded files and starts the PDF converter. It is exempt only when called alone, for this
-archive, in the form the session is told to use. The session can read files elsewhere on the
-Mac, except your keys (`~/.ssh` and similar) and the search servers' settings; its only way to
-the network is the PubMed and Crossref tools. To switch the sandbox off (for example if a step of your pipeline needs
+downloaded files and starts the PDF converter. The session does not call that tool itself but
+the manager's guard (`manager/archive_guard.py`), and only the guard is exempt, when called
+alone: it fixes the archive, refuses a second `--archive` and the `migrate` command, and passes
+a path argument (`--run-dir`, `--json-file`, `--input`, `--csv`, `--summary-file`) on only when
+it lies inside the archive or the temporary folder, so the tool cannot be used to copy another
+file of this Mac into the archive. The session can read files elsewhere on the Mac, except the
+usual places of keys, tokens and browser sign-ins (`~/.ssh`, `~/.aws`, the browsers' profile
+folders and similar; the list is `SECRET_PLACES` in `manager/discovery.py`, and a secret kept
+elsewhere is not covered) and the search servers' settings; its only way to the network is the
+PubMed and Crossref tools. Inside the archive the session can write to any run folder, not only
+its own: it is told never to overwrite a file, but nothing enforces that. To switch the sandbox off (for example if a step of your pipeline needs
 something it blocks), set `"sandbox": false` in
 `~/Library/Application Support/EFLM-LED-Manager/config.json`; the plan then says so. The session
 never touches the database:

@@ -353,7 +353,8 @@ def main():
                                  "reason": " | ".join(e["detail"] for e in res["reject"]), "decided": "automatic"})
     rejected_entries = []
     if rejected:
-        all_rows = list(csv.reader(io.StringIO(text, newline="")))
+        # numbered as the screening numbers them (csv.DictReader): a blank line is not a row
+        all_rows = [row for row in csv.reader(io.StringIO(text, newline="")) if row]
         drop = {int(r["row"]) for r in rejected}
         if any(not (1 <= i < len(all_rows)) for i in drop):
             raise Stop("the list of rejected rows does not match the table; screen it again")
@@ -417,7 +418,7 @@ def main():
         say(f"  WARNING: this run was extracted against an APS of {run_aps} %, the database uses {db_aps} % for this analyte.\n"
             "           Verdict text inside the table refers to the run's APS; numeric verdicts are recomputed.")
     if updating:
-        say("  WARNING: replacing a table can shift row numbers, so permalinks to its rows may point to other rows.")
+        say("  NOTE: rows that stay unchanged keep their row ids; a changed row is a new row with a new id, and the id of a row that is gone is retired.")
         if old_rows is not None and n_rows < old_rows:
             say(f"  WARNING: the new version has FEWER rows ({n_rows}) than the table it replaces ({old_rows}). "
                 f"{old_rows - n_rows} rows would disappear. Make sure this version is a complete table and not an addendum.")

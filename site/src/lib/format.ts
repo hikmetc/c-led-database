@@ -19,15 +19,24 @@ export function aps(v: number): string {
 }
 
 const absFmt = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
+/**
+ * The unit of an absolute change or absolute APS as shown. An analyte reported in percent (a
+ * haemoglobin fraction, a saturation) has "%" as its unit; shown bare it would read as a relative
+ * change, so it is written as percentage points.
+ */
+export function absUnit(unit: string | null | undefined): string {
+	return unit === '%' ? '% points' : (unit ?? '');
+}
 /** An APS as text: "1.5 %" or "0.03 pH". */
 export function apsSpec(spec: { kind: string; value: number; unit: string | null }): string {
 	if (spec.kind !== 'absolute') return aps(spec.value);
-	return Number.isFinite(spec.value) ? `${absFmt.format(spec.value)} ${spec.unit ?? ''}`.trim() : `absolute${spec.unit ? ` (${spec.unit})` : ''}, not entered`;
+	const unit = absUnit(spec.unit);
+	return Number.isFinite(spec.value) ? `${absFmt.format(spec.value)} ${unit}`.trim() : `absolute${unit ? ` (${unit})` : ''}, not entered`;
 }
 /** A signed absolute change with its unit, e.g. "+0.03 pH". */
 export function absChange(v: number | null | undefined, unit: string | null | undefined): string {
 	if (typeof v !== 'number' || !Number.isFinite(v)) return NOT_REPORTED;
-	return `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${absFmt.format(Math.abs(v))}${unit ? ` ${unit}` : ''}`;
+	return `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${absFmt.format(Math.abs(v))}${unit ? ` ${absUnit(unit)}` : ''}`;
 }
 /** The change a kind of APS is compared with, formatted. */
 export function change(v: number | null | undefined, spec: { kind: string; unit: string | null }): string {

@@ -581,7 +581,13 @@ def registry_rename_cause(folder, key, name, concept):
 # database: a finished run appears under "New from archive" and is imported from there.
 RESEARCH_DIR = os.path.join(CONFIG_DIR, "research")
 RESEARCH_STATE = os.path.join(RESEARCH_DIR, "current.json")
-SKILL = "anthropic-skills:laboratory-interference-pipeline"
+def fallback_skill():
+    """The pipeline skill as a session finds it when it did not get the manager's copy: the
+    newest set that is on this Mac, under the name Claude Code lists it."""
+    names = SKR.current() or SKR.SETS[-1]
+    return SKR.session_name(names[SKR.PIPELINE])
+
+
 # what the unattended session may use: files, the two search servers, and a list of shell
 # commands the skills need. This is a list of tools, not a sandbox: python3 can run any code.
 RESEARCH_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Task", "TodoWrite",   # writing is granted for the archive only, see DV.edit_rule()
@@ -753,16 +759,20 @@ def sandbox_on():
     return load_config().get("sandbox", True) is not False
 
 
+ARCHIVE_GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "archive_guard.py")
+
+
 def research_sandbox(archive, mcp=None):
     """How a research session is confined. The archive tool is a trusted local program that moves
-    downloads out of ~/Downloads and starts the PDF converter, so it runs outside the sandbox,
-    and only when called for this archive in the form the session is told to use. Everything
-    else runs inside: python3 with any code, find, cp. The tool's own folder (_system) is closed
-    to the session, so it cannot change the program that is allowed to run outside."""
-    tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
+    downloads out of ~/Downloads and starts the PDF converter, so it runs outside the sandbox -
+    but only through the manager's guard (archive_guard.py), which fixes the archive and lets a
+    path argument through only when it lies inside the archive: called freely, the tool could be
+    made to copy any file of this Mac into the archive. Everything else runs inside: python3
+    with any code, find, cp. The tool's own folder (_system) is closed to the session, and the
+    guard lies outside every folder the session can write to."""
     return DV.sandbox_settings(
         writable=[archive, "~/Library/Logs/FullTextFetcher"],
-        unsandboxed=[f'python3 "{tool}" --archive "{archive}" *'],
+        unsandboxed=[f'python3 "{ARCHIVE_GUARD}" "{archive}" *'],
         protected=[os.path.join(archive, "_system"), "~/Library/Application Support/FullTextFetcher"],
         unreadable=[mcp] if mcp else [])
 
@@ -779,7 +789,7 @@ def session_confinement(kind):
     where = ("the literature archive" if kind == "research" else "its own folder")
     return ("The session works on its own and is confined. It can write only into " + where + " and the temporary folder, with the "
             "file tools and with shell commands alike; its shell commands run in a sandbox and have no network access. It can read "
-            "files elsewhere on this Mac, except your keys and the search servers' settings. Its only way out to the network is the "
+            "files elsewhere on this Mac, except the usual places of keys, tokens and browser sign-ins, and the search servers' settings. Its only way out to the network is the "
             "PubMed and Crossref tools, which receive the search terms it sends. "
             + ("The archive tool itself runs outside the sandbox, because it moves the downloaded files and starts the PDF "
                "converter; the session cannot change that tool. " if kind == "research" else "")
@@ -839,8 +849,7 @@ def research_rules(p):
 
 
 def research_prompt(p, archive, skill=None):
-    skill = skill or SKILL
-    tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
+    skill = skill or fallback_skill()
     specimen, precheck_extra, known_folder = research_rules(p)
     precheck = os.path.join(SCRIPTS, "screen_table.py")
     analyte = known_folder or str(p.get("analyte") or "").replace('"', "'")     # the database's own name when it has the analyte
@@ -851,7 +860,12 @@ running unattended, directly on the user's Mac in Claude Code, not in a cloud co
 - The literature archive is {archive} and it is your working directory. It is already connected:
   skip Phase 0 step 1.
 - Where the skill says device_bash, use the Bash tool. Run the archive tool as one plain command,
-  without shell variables:  python3 "{tool}" --archive "{archive}" <command> ...
+  without shell variables, through the manager's guard and never directly:
+      python3 "{ARCHIVE_GUARD}" "{archive}" <command> ...
+  This stands for every "literature_archive.py --archive ... <command> ..." of the skills: same
+  commands, same options, but no --archive (the guard sets it). Paths you pass (--run-dir,
+  --json-file, --input, --csv, --summary-file) must lie inside the archive; the guard refuses
+  others, and the migrate command.
 - Where the skill says to create a file under /mnt/user-data/outputs and commit it with
   device_commit_files, write it directly to the path that next-name returns inside the run folder.
   Where it says device_stage_files, read the files where they are.
@@ -859,7 +873,7 @@ running unattended, directly on the user's Mac in Claude Code, not in a cloud co
   mkdir, cp, date, echo, pdftotext, pdftoppm, pdfinfo. There is no web access other than the
   PubMed and Crossref tools.
 - Shell commands run in a sandbox: they can write only inside the archive and the temporary
-  folder and have no network. The archive tool is the one exception, and only when it is called
+  folder and have no network. The archive tool, called through the guard, is the one exception, and only when it is called
   alone, exactly in the form shown above (no pipe, no redirect, no cd, no second command on the
   line): then it runs outside the sandbox, which its download and conversion steps need. If a
   command fails with "Operation not permitted", do not look for a way around it: write what
@@ -902,7 +916,7 @@ skills; where a skill says otherwise, these rules win.
   corrections, and put its final summary, with the rows that remain and why, into the report
   under the heading "Pre-check against the inclusion criteria"."""
     if p.get("continue_run"):
-        return f"/{skill}\ndevam et {p['continue_run']}\n{note}"
+        return f"/{skill}\ncontinue the run {p['continue_run']} from its first unfinished phase\n{note}"
     scope = "".join(f"\n{k}: {p[k]}" for k in ("sample_type", "date_range", "platforms") if p.get(k))
     return (f"/{skill}\nuse this skill and prepare table for :\nanalyte: {p['analyte']}\ninterferent: {p['interferent']}\n"
             f"analytical performance specification: {p['aps']}{scope}\n{note}")
@@ -1066,6 +1080,7 @@ def plan(body):
             warnings[-1] += " " + " ".join(cont)
         lines = [l.strip() for l in lines if "WARNING" not in l and not l.startswith("           ")]
         lines.append("Rows without any evidence (all 11 data fields empty) are removed before the import.")
+        body = dict(body, _source=source_print(body["path"]))
         return new_plan(op, body, "Import a run of the archive", lines, warnings, LOCAL_ONLY)
 
     if op == "change_table":
@@ -1285,6 +1300,9 @@ def plan(body):
             raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
         if not ready["archive_tool"]:
             raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
+        if not os.environ.get("MANAGER_CLAUDE") and not SKR.current():
+            raise Problem("The three literature skills (pipeline, screening, extraction) were not found on this Mac as one complete set. "
+                          "Install them in the Claude desktop app, open a session that uses the pipeline once, and try again.")
         model = str(body.get("model") or "").strip()
         if model and not re.fullmatch(r"[A-Za-z0-9._\-]+", model):
             raise Problem("The model name may only hold letters, digits, dots and hyphens.")
@@ -1322,7 +1340,7 @@ def plan(body):
         if not ready["converter_ready"]:
             warnings.append("The PDF to Markdown converter is not ready; the extraction would read the PDFs directly.")
         warnings.append(session_confinement("research"))
-        where = ["The literature archive: a new run folder is written (never an existing file).",
+        where = ["The literature archive: the session writes into the run's folder. It is told never to overwrite a file, and the archive's own tools (_system) are closed to it; other run folders of the archive are not technically closed.",
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
 
@@ -1563,6 +1581,11 @@ def interrupted(during_job=False):
         return None
     files = IA.changed_files()
     if not files:
+        journal_clear()
+        return None
+    # the commit of the operation is there: it was cut off after its work was saved, so whatever
+    # is changed now was changed later and is not its leftover (Restore would wipe it)
+    if j.get("head") and j["head"] != git("rev-parse", "HEAD", check=False).strip():
         journal_clear()
         return None
     return {"title": j.get("title", ""), "started": j.get("started", ""), "files": files}
@@ -1864,7 +1887,7 @@ def apply_research(p):
     blocking = [n for n in (SKR.current() or SKR.SETS[-1]).values() if SKR.personal_copy(n)]
     if blocking:
         log("You have your own copy of " + ", ".join(blocking) + " in ~/.claude/skills; it takes the place of the manager's copy, so the "
-            "session uses your skills as they are. The inclusion rules are still given to the session in its instructions.")
+            f"session uses your skills as they are (it is started with /{fallback_skill()}). The inclusion rules are still given to the session in its instructions.")
     elif len(prepared) == 3:                         # all three, or none: a pipeline that calls an unprepared skill by name would not find it
         skill = prepared[0]                          # the pipeline of the set; it calls the other two by name
         log("The session uses the manager's copy of your skills (" + ", ".join(prepared) + "), with the inclusion rules of the database.")
@@ -1983,6 +2006,21 @@ def on_main():
         raise Problem(f"This repository is on the branch \"{branch}\", not on main. This works from main only.")
 
 
+def rebuilt_as_committed():
+    """Rebuild after the commit changed under us (pull, discard) and say what the build found.
+    The commit that arrived is not changed here: a build that fails, or that would write the row
+    id ledger differently, is reported, and the ledger is put back as committed so that the next
+    operation is not refused for a change nobody made."""
+    r = sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
+    drop_regenerated()
+    if "meta/row_ids.csv" in IA.changed_files():
+        git("checkout", "--", "meta/row_ids.csv")
+        log("NOTE: the tables of this commit and its row id ledger (meta/row_ids.csv) do not agree: a table was changed without a build. "
+            "The ledger was left as committed. Run a build and commit the ledger before the next change.")
+    if r.returncode != 0:
+        log("NOTE: the build of this commit did not pass its checks:\n" + (r.stdout + r.stderr).strip()[-600:])
+
+
 def apply_discard(_):
     on_main()
     still_clean()
@@ -1991,8 +2029,7 @@ def apply_discard(_):
     log(f"Backup of what is discarded: {ref} (bring it back with: git reset --hard {ref})")
     git("reset", "--hard", "origin/main")
     log("Local changes discarded. Rebuilding ...")
-    sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
-    drop_regenerated()
+    rebuilt_as_committed()
     log("This Mac now matches GitHub.")
 
 
@@ -2003,13 +2040,23 @@ def apply_pull(_):
     if r.returncode != 0:
         raise Problem("Could not update from GitHub:\n" + r.stderr.strip()[-600:])
     log("Updated. Rebuilding ...")
-    sh([PY, os.path.join(SCRIPTS, "build_all.py")], check=False, env=BUILD_ENV)
-    drop_regenerated()
+    rebuilt_as_committed()
     log("This Mac now has everything that is on GitHub.")
+
+
+def source_print(path):
+    """[file, sha-256] of the extraction table an import would read now."""
+    _, src, _ = IA.resolve_source(path)
+    return [src, hashlib.sha256(open(src, "rb").read()).hexdigest()]
 
 
 def apply_import(p):
     still_clean()
+    # the plan (and the rows ticked for rejection, which are row numbers) belongs to the table as
+    # it was when the plan was made: a newer version, or changed rows, need a new plan
+    if p.get("_source") and source_print(p["path"]) != p["_source"]:
+        raise Problem("The extraction table of this run changed after the plan was made (a research session may still be writing it). "
+                      "Nothing was imported. Open the run again, screen it again and make a new plan.")
     journal_write("Import from the archive")
     r = subprocess.Popen([PY, "-u", os.path.join(SCRIPTS, "import_archive.py"), *importer_args(p), "--commit-only"],
                          cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=BUILD_ENV)

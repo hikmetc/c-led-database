@@ -17,6 +17,7 @@ trap cleanup EXIT
 "$PY" "$REPO/manager/tests/test_rowids.py" | tail -1            # permanent row ids
 "$PY" "$REPO/manager/tests/test_rules.py" | tail -1              # the rules that read cells, units and conversions
 "$PY" "$REPO/manager/tests/test_skills.py" | tail -1             # the manager's copy of the literature skills
+"$PY" "$REPO/manager/tests/test_guard.py" | tail -1              # the guard in front of the archive tool
 
 git clone -q --bare "$REPO" "$WORK/origin.git"
 git clone -q "$WORK/origin.git" "$WORK/repo"

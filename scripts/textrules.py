@@ -7,6 +7,37 @@ Nothing here changes a source cell or guesses a value: a cell that cannot be rea
 certainty yields None."""
 import re
 
+# ------------------------------------------------------------------------------ PubMed ID
+PMID_RE = re.compile(r"PMID[\s_:]*(\d{6,8})", re.I)
+
+
+def find_pmid(*texts):
+    """The PubMed ID the texts name, or None. Source files carry the PubMed ID of their article in
+    their name, and a citation may name several files (the article and one it cites), so when
+    the texts name more than one PubMed ID none of them is taken: which one is the row's own
+    article cannot be read with certainty."""
+    found = []
+    for t in texts:
+        for n in PMID_RE.findall(t or ""):
+            if n not in found:
+                found.append(n)
+    return found[0] if len(found) == 1 else None
+
+
+def correction_for(corrections, doi, *texts):
+    """The row of meta/identifier_corrections.csv for this DOI, or None. A correction whose
+    printed DOI is only the first part of a DOI (a DOI broken by the PDF text layer, the stem of a
+    supplement) names in `only_where` a text the reference of the row must contain, so that it
+    never reaches another article with the same stem."""
+    c = corrections.get((doi or "").lower())
+    if not c:
+        return None
+    need = (c.get("only_where") or "").strip().lower()
+    if need and need not in " ".join(t or "" for t in texts).lower():
+        return None
+    return c
+
+
 # ------------------------------------------------------------------------------ DOI
 DOI_RE = re.compile(r"10\.\d{4,9}/[^\s,;\"'\]\u201c\u201d\u2018\u2019]+")
 

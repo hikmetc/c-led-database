@@ -126,3 +126,16 @@ describe('absolute changes in the reporting unit (schema 1.2)', () => {
 		expect(unitCounts([kpaRow, kpaRow, seconds])).toEqual([{ unit: 'mmHg', n: 2 }]);
 	});
 });
+
+describe('an absolute value in percent is not written like a relative one', () => {
+	it('writes the unit "%" of an absolute APS or change as percentage points', async () => {
+		const f = await import('../../src/lib/format');
+		expect(f.apsSpec({ kind: 'percent', value: 1, unit: null })).toBe('1 %');
+		expect(f.apsSpec({ kind: 'absolute', value: 1, unit: '%' })).toBe('1 % points');
+		expect(f.apsSpec({ kind: 'absolute', value: 0.03, unit: 'pH' })).toBe('0.03 pH');
+		expect(f.apsSpec({ kind: 'absolute', value: NaN, unit: '%' })).toBe('absolute (% points), not entered');
+		expect(f.absChange(2.4, '%')).toBe('+2.4 % points');
+		expect(f.absChange(-3, 'mmHg')).toBe('−3 mmHg');
+		expect(f.absUnit(null)).toBe('');
+	});
+});

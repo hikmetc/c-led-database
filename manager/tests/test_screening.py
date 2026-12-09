@@ -44,6 +44,9 @@ check("'Blood (arterial)' points out a mixed description", kind("Blood (arterial
 check("'Blood (arterial or venous)' accepts venous blood", kind("Blood (arterial or venous)", "Venous whole blood"), None)
 check("an unstated sample type is never a mismatch", kind("Serum", "not reported in the information source"), None)
 check("a sample type naming both whole blood and plasma keeps both", S.specimen_profile("Whole blood and plasma from the same donors")[1], {"blood", "plasma"})
+check("a description that leads with blood stays blood when it quotes 'serum'", kind("Blood", "Blood from a 3-month-old girl (abstract: 'serum COHb')"), None)
+check("red cells resuspended in plasma are not a plasma specimen", kind("Blood", "Human erythrocytes resuspended in plasma (heparinized arterial blood)"), None)
+check("serum that came from blood is still serum", kind("Blood", "Serum (blood drawn after 1 h)"), "matrix")
 check("the form explains 'Plasma or blood'", "accepts plasma, whole blood" in S.accepted_specimens("Plasma or blood"), True)
 check("the form explains a text without a rule", S.accepted_specimens("Urine").startswith("No specimen rule"), True)
 
@@ -55,7 +58,8 @@ for text in ["Rat serum (Wistar male rats)", "Equine arterial blood (facial arte
 for text in ["Human serum", "Pooled normal plasma, spiked with sodium heparin (porcine intestinal mucosa)",
              "Digoxin-free human serum spiked with digoxin and digoxin immune Fab (ovine)", "Serum containing bovine serum albumin",
              "Phosphate saline buffer pH 7.4 containing bovine gamma-globulin", "Citrated plasma; rabbit brain thromboplastin",
-             "Plasma from patients treated with ovine Fab fragments", "Cells in fetal bovine serum", "Whole blood, heparinized"]:
+             "Plasma from patients treated with ovine Fab fragments", "Cells in fetal bovine serum", "Whole blood, heparinized",
+             "Serum, VACUETTE 5 ml CAT Serum Separator Clot Activator tubes"]:
     check(f"not an animal specimen: {text[:40]}", bool(S.animal_specimen(text)), False)
 
 # ---- a whole row: reasons, and the exception for causes that are about the specimen
@@ -161,6 +165,17 @@ with tempfile.TemporaryDirectory() as root:
 check("every criterion has its own number", len({c["no"] for c in S.CRITERIA.values()}), len(S.CRITERIA))
 check("the criteria a person decides are never applied automatically",
       [k for k in ("comparator_arm", "same_result_elsewhere", "source_conflict", "direction_conflict", "change_conflict", "secondary_source", "modelled_value") if S.CRITERIA[k]["auto"]], [])
+
+# ---- identifiers: one PubMed ID or none, and corrections that cannot reach another article
+import textrules as _TR
+check("one PubMed ID is read", _TR.find_pmid("Smith 2020, PMID 12345678"), "12345678")
+check("the same PubMed ID twice is one", _TR.find_pmid("PMID12345678_Smith.pdf", "PMID: 12345678"), "12345678")
+check("two PubMed IDs in one citation are none", _TR.find_pmid("insert, PMID15650033_Ellis.pdf & PMID36628561_Broz.pdf"), None)
+_corr = {"10.5937/jom": {"only_where": "b0-56377", "doi": "10.5937/jomb0-56377"}, "10.1/x": {"only_where": "", "doi": "10.1/y"}}
+check("a correction keyed on a DOI stem applies where its text stands", bool(_TR.correction_for(_corr, "10.5937/JOM", "DOI 10.5937/jom b0-56377")), True)
+check("...and not to another article with the same stem", _TR.correction_for(_corr, "10.5937/jom", "DOI 10.5937/jom b0-11111"), None)
+check("a correction without a condition applies to its DOI", bool(_TR.correction_for(_corr, "10.1/x", "")), True)
+check("no correction for an unknown or missing DOI", (_TR.correction_for(_corr, "10.9/z"), _TR.correction_for(_corr, None)), (None, None))
 
 print("\nscreening tests:", "all passed" if not failed else f"{failed} FAILED")
 sys.exit(1 if failed else 0)

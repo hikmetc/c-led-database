@@ -71,6 +71,18 @@ def load(path):
     return out
 
 
+def committed_active(root):
+    """The ids that are active in the ledger of the last commit (empty outside a git checkout)."""
+    import io, subprocess
+    try:
+        out = subprocess.run(["git", "-C", root, "show", "HEAD:meta/row_ids.csv"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return frozenset()
+    if out.returncode != 0:
+        return frozenset()
+    return frozenset(e["row_id"] for e in csv.DictReader(io.StringIO(out.stdout, newline="")) if e.get("status") == "active")
+
+
 def save(path, ledger):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -84,10 +96,15 @@ def save(path, ledger):
     os.replace(tmp, path)
 
 
-def assign(ledger, prefix, stem, rows, today, write=True):
+def assign(ledger, prefix, stem, rows, today, write=True, revivable=()):
     """ids for the rows of one table, in order. rows: list of cell tuples (the 29 cells, in the
     order of the header). With write=True the ledger is updated in memory (new ids, retired ids,
-    corrected rows); with write=False nothing changes and a row the ledger does not know gets ''."""
+    corrected rows); with write=False nothing changes and a row the ledger does not know gets ''.
+
+    revivable: ids that are active in the last commit. A build between two saves of a table can
+    retire rows that are back, unchanged, at the next build; such a row takes its id again instead
+    of a new one, because the retirement was never part of the record. An id retired in a commit
+    is not in this set and never returns."""
     key = table_key(prefix, stem)
     entries = ledger.get(key, [])
     active = [e for e in entries if e["status"] == "active"]
@@ -99,6 +116,17 @@ def assign(ledger, prefix, stem, rows, today, write=True):
     for i, s in enumerate(shas):                         # 1. the same row, wherever it stands
         if by_sha.get(s):
             got[i] = by_sha[s].pop(0)
+    if revivable and any(g is None for g in got):       # 1b. the same row, retired but never committed as retired
+        undo = {}
+        for e in entries:
+            if e["status"] == "retired" and e["row_id"] in revivable:
+                undo.setdefault(e["sha"], []).append(e)
+        for i, s in enumerate(shas):
+            if got[i] is None and undo.get(s):
+                e = undo[s].pop(0)
+                got[i] = e
+                if write:
+                    e.update(status="active", cols=_cols(rows[i]), retired="")
     used = {id(e) for e in got if e is not None}
     lost = [e for e in active if id(e) not in used]
 

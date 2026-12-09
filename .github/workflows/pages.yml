@@ -38,6 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # the row-id ledger is compared with earlier commits
 
       - uses: actions/setup-python@v5
         with:
@@ -48,6 +50,9 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Build the data layer and validate it
+        env:
+          # the commit this push or pull request started from: no row id of it may be missing or reused
+          CLED_LEDGER_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/build_all.py
 
       # Row ids are permanent and recorded in meta/row_ids.csv. If the build has to change that
@@ -99,6 +104,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # the row-id ledger is compared with earlier commits
 
       - uses: actions/setup-python@v5
         with:
@@ -109,6 +116,9 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Build the data layer and validate it
+        env:
+          # the commit this push or pull request started from: no row id of it may be missing or reused
+          CLED_LEDGER_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/build_all.py
 
       # Row ids are permanent and recorded in meta/row_ids.csv. If the build has to change that

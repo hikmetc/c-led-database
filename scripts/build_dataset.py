@@ -9,6 +9,7 @@ ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import registry as R
 import parquet_export as PX
+import textrules
 from textrules import find_doi, aps_verdict, absolute_change
 import rowids as RID
 
@@ -19,7 +20,6 @@ os.makedirs(BUILD, exist_ok=True)
 os.makedirs(os.path.join(BUILD, "evidence"), exist_ok=True)
 
 csv.field_size_limit(10 ** 7)
-PMID_RE = re.compile(r"PMID[\s_:]*(\d{6,8})", re.I)
 PDF_RE  = re.compile(r"([A-Za-z0-9][\w\.\-\+\(\)]*\.pdf)")
 ARROW   = {"↑": "up", "↓": "down", "↔": "none"}
 
@@ -99,6 +99,7 @@ if not os.path.exists(LEDGER_PATH) and os.environ.get("CLED_NEW_LEDGER") != "1":
     sys.exit("\nBUILD STOPPED: meta/row_ids.csv (the ledger of permanent row ids) is missing.\n"
              "Restore it from git (git checkout -- meta/row_ids.csv). Only for a database that never had one: CLED_NEW_LEDGER=1.\n")
 LEDGER = RID.load(LEDGER_PATH)
+COMMITTED_ACTIVE = RID.committed_active(DST)      # ids a not-yet-committed retirement may give back
 import datetime as _dt
 TODAY = os.environ.get("CLED_BUILD_DATE") or _dt.date.today().isoformat()
 _tables_present = set()
@@ -108,11 +109,11 @@ for a in sorted(R.TABLE_MAP):
     for table in sorted(R.TABLE_MAP[a]):
         path = os.path.join(DST, a, "database", table)
         stem = re.sub(r"\.csv$", "", table)
-        with open(path, newline="", encoding="utf-8") as fh:
+        with open(path, newline="", encoding="utf-8-sig") as fh:      # a byte order mark is not part of the first column name
             rd = csv.DictReader(fh)
             if HDR is None: HDR = rd.fieldnames
             table_rows = [raw for raw in rd if RID.has_content(raw)]
-            row_ids = RID.assign(LEDGER, d["prefix"], stem, [tuple((raw.get(c) or "") for c in rd.fieldnames) for raw in table_rows], TODAY)
+            row_ids = RID.assign(LEDGER, d["prefix"], stem, [tuple((raw.get(c) or "") for c in rd.fieldnames) for raw in table_rows], TODAY, revivable=COMMITTED_ACTIVE)
             _tables_present.add(RID.table_key(d["prefix"], stem))
             seq = 0
             for raw in table_rows:
@@ -127,8 +128,7 @@ for a in sorted(R.TABLE_MAP):
                 doif = (raw.get("doi") or "").strip()
                 blob = " ".join([doif, cit, full])
                 doi = find_doi(doif, blob)
-                mp = PMID_RE.search(blob)
-                pmid = mp.group(1) if mp else None
+                pmid = textrules.find_pmid(blob)
                 pdfs = PDF_RE.findall(cit) + PDF_RE.findall(full)
                 pdf_rel = find_pdf(a, pdfs[0]) if pdfs else None
                 ref_full = full if full and not full.lower().startswith("not reported") else None
@@ -148,7 +148,7 @@ for a in sorted(R.TABLE_MAP):
                         origin = "enriched"
                 # identifiers the public record corrects (meta/identifier_corrections.csv): the cell
                 # of the table stays as printed; the derived DOI and PubMed ID are the registered ones
-                _c = CORRECT.get((doi or "").lower())
+                _c = textrules.correction_for(CORRECT, doi, blob)
                 if _c:
                     if _c["doi"] and _c["doi"] != doi:
                         doi, origin = _c["doi"], "corrected"

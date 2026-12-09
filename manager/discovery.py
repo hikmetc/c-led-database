@@ -347,8 +347,14 @@ def end_process(pid, started="", patience=6.0):
     return not proc_alive(pid, started)
 
 
+# Keys, tokens and the browsers' sign-ins: closed to an unattended session for reading. The list
+# names the usual places; a secret kept somewhere else on this Mac is not covered by it.
 SECRET_PLACES = ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh", "~/.netrc", "~/Library/Keychains",
-                 "~/Library/Application Support/Claude/claude_desktop_config.json"]
+                 "~/Library/Application Support/Claude/claude_desktop_config.json",
+                 "~/.git-credentials", "~/.config/git/credentials", "~/.config/gcloud", "~/.azure", "~/.kube", "~/.docker",
+                 "~/.npmrc", "~/.pypirc", "~/.claude/.credentials.json", "~/.claude.json",
+                 "~/Library/Application Support/Firefox", "~/Library/Application Support/Google/Chrome",
+                 "~/Library/Safari", "~/Library/Cookies"]
 
 
 def sandbox_settings(writable=(), unsandboxed=(), protected=(), unreadable=()):
@@ -713,7 +719,9 @@ def start(p, claude, servers, sandbox=True):
     if effort:
         cmd += ["--effort", effort]
     if sandbox:                                        # the search writes only into its own folder
-        cmd += ["--settings", json.dumps(sandbox_settings(unreadable=[mcp]))]
+        # the skill's folder is given to the session for reading; it is closed for writing, because
+        # the manager itself runs the skill's two check scripts afterwards, outside any sandbox
+        cmd += ["--settings", json.dumps(sandbox_settings(protected=[skill], unreadable=[mcp]))]
     env = dict(os.environ)
     env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     proc = subprocess.Popen(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),

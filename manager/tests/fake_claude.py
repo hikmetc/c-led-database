@@ -87,10 +87,10 @@ if "laboratory-interference-discovery" in prompt:      # a literature screening:
           "total_cost_usd": 0.0, "duration_ms": 3000})
     sys.exit(0)
 
-say("Parametreler alındı. Çalışma klasörü açılıyor.")
+say("Parameters received. Opening the run folder.")
 tool("Bash", command="python3 literature_archive.py init-run")
 if "interferent: slow" in prompt:
-    say("Uzun bir tarama başlıyor.")
+    say("A long search is starting.")
     time.sleep(600)                      # the test stops this session
     sys.exit(0)
 
@@ -114,6 +114,6 @@ for i, r in enumerate(rows[1:4]):
     out.append(r)
 with open(os.path.join(run_dir, "04_extraction", f"{run_id}_extraction_table.csv"), "w", encoding="utf-8", newline="") as fh:
     csv.writer(fh).writerows(out)
-say("Tablo hazır: 3 satır. Rapor yazıldı.")
-emit({"type": "result", "subtype": "success", "is_error": False, "result": "Tamamlandı: 3 satır.", "num_turns": 4,
+say("Table ready: 3 rows. Report written.")
+emit({"type": "result", "subtype": "success", "is_error": False, "result": "Done: 3 rows.", "num_turns": 4,
       "total_cost_usd": 0.0, "duration_ms": 2000})

@@ -48,6 +48,12 @@
 		if (site.data.manifest) warmAnalyte(site.data.manifest, analyte.analyte_id);
 		void import('@observablehq/plot');
 		view = decodeState(new URL(location.href).searchParams);
+		// this page is one interferent: a filter on interferent or concept has no menu and no chip here,
+		// so one carried in by a link is not applied unseen
+		if (interferent) {
+			view.filters.interferent = [];
+			view.filters.concept = [];
+		}
 		if (view.aps !== null) view.aps = (view.apsKind ?? defaultSpec(analyte).kind) === 'absolute' ? (Number.isFinite(cleanAbsolute(view.aps)) ? cleanAbsolute(view.aps) : null) : clampAps(view.aps);
 		// an absolute APS is in the analyte's reporting unit: a link that names another unit (an older
 		// link, or one made before the unit text of the analyte changed) is read without it
@@ -358,7 +364,7 @@
 					{/if}
 				{/snippet}
 				<!-- absolute changes are small numbers of one unit: a linear axis, never the percent-tuned log axis -->
-				<EffectStrip points={stripPoints} groups={stripGroups} scale={kind === 'absolute' ? 'linear' : view.scale} unit={changeUnit} least={kind === 'absolute' ? 0 : 1} bind:beyond onselect={(id) => drawerRow.set({ id, spec })} />
+				<EffectStrip points={stripPoints} groups={stripGroups} scale={kind === 'absolute' ? 'linear' : view.scale} unit={changeUnit} unitText={kind === 'absolute' ? f.absUnit(unit) : '%'} least={kind === 'absolute' ? 0 : 1} bind:beyond onselect={(id) => drawerRow.set({ id, spec })} />
 				{#snippet extra()}
 					{#if (view.scale === 'linear' || kind === 'absolute') && beyond > 0}<strong data-testid="beyond-note">{f.int(beyond)} {beyond === 1 ? 'value' : 'values'} beyond axis, drawn as ▶ at the edge.</strong>{/if}
 					{#if rows.length - plottable.length > 0}<button type="button" class="linkbtn" onclick={listNotPlottable}>List the {f.int(rows.length - plottable.length)} rows without {kind === 'absolute' ? `an absolute change in ${unit ?? 'the chosen unit'}` : 'a numeric value'}</button>{/if}

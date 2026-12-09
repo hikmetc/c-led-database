@@ -159,7 +159,7 @@ w("| `file_index.csv` | one row per evidence table with its analyte, default int
 w("| `data_dictionary.csv` / `.json` | the definition of every source column; checked against the real header by the build |")
 w("| `references.csv` | every distinct reference, with DOI and PubMed ID |")
 w("| `references_enriched.csv` | identifiers recovered outside the source tables, each with its resolution method and what it was verified against |")
-w("| `identifier_corrections.csv` | DOIs and PubMed IDs that the public record corrects (a printed DOI that is not registered, a DOI broken by the PDF text layer, a source file name carrying another article's PubMed ID), each with the article, the method and the check. Applied to the derived `doi` and `pmid` only; the tables keep what the source prints |")
+w("| `identifier_corrections.csv` | DOIs and PubMed IDs that the public record corrects (a printed DOI that is not registered, a DOI broken by the PDF text layer, a source file name carrying another article's PubMed ID), each with the article, the method and the check. `only_where` holds a text the reference of a row must contain for the correction to apply (used where the printed DOI is only the first part of a DOI). Applied to the derived `doi` and `pmid` only; the tables keep what the source prints |")
 w("| `row_ids.csv` | the ledger of permanent row ids: every id ever given, active or retired (see `scripts/rowids.py`). Read and updated by the build; not regenerated from scratch; never edited by hand |")
 w("| `known_gaps.csv` | rows whose source carries no usable identifier (empty when there are none) |")
 w("| `pdf_issues.csv` | PDFs that hold the wrong document, or are duplicates |")
@@ -665,7 +665,8 @@ w("- Concentration and change columns keep their units inside the text and are n
   "comparable across sources.")
 w("- `aps_verdict` is parsed from prose written during extraction, so `other` and "
   "`not_computable` both occur.")
-w("- `row_id` shifts if rows are inserted in the middle of a table rather than appended.")
+w("- `row_id` is permanent while the table keeps its file name: a renamed table gets new ids and the old ones are retired. "
+  "A row corrected by hand in place keeps its id, so an id can show a corrected value later.")
 w("- Some interferent names in the sources carry a non-English gloss in brackets, kept verbatim. "
   "All canonical names, concepts and documentation are English.")
 w("")

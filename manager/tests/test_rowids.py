@@ -122,4 +122,17 @@ with tempfile.TemporaryDirectory() as tmp:
     ok(R.assign(back, "x", "table", [a, row("unknown")], "", write=False) == ["x.table.0001", ""], "looking ids up changes nothing and gives '' for a row the ledger does not know")
     R.retire_missing_tables(back, set(), "gone")
     ok(all(x["status"] == "retired" for x in back["x.table."]), "the ids of a table that no longer exists are retired")
+
+# ---- a retirement that was never committed is undone when the row is back
+L2 = {}
+p1, p2, p3 = row("p1"), row("p2"), row("p3")
+ok(nums(R.assign(L2, "x", "table", [p1, p2, p3], "d1")) == ["0001", "0002", "0003"], "three rows")
+committed = frozenset(e["row_id"] for e in L2["x.table."])
+R.assign(L2, "x", "table", [p1, p3], "d2", revivable=committed)                       # a build while the row was missing
+ok(nums(R.assign(L2, "x", "table", [p1, p2, p3], "d3", revivable=committed)) == ["0001", "0002", "0003"],
+   "a row retired by a build that was not committed takes its id again")
+ok(all(e["status"] == "active" and not e["retired"] for e in L2["x.table."]), "...and is active, with no retirement date")
+R.assign(L2, "x", "table", [p1, p3], "d4")
+ok(nums(R.assign(L2, "x", "table", [p1, p2, p3], "d5", revivable=frozenset(["x.table.0001", "x.table.0003"]))) == ["0001", "0004", "0003"],
+   "a row whose retirement is in the last commit never gets its id back")
 print(f"row id checks: all {n} passed")

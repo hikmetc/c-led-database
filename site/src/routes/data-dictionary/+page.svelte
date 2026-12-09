@@ -7,7 +7,7 @@
 	const slim = $derived(site.data.manifest?.slim_columns ?? []);
 	// Meaning of the derived fields, as documented in STRUCTURE.md (section 8).
 	const DERIVED: Record<string, string> = {
-		row_id: 'Stable identifier of the row: <analyte_id>.<table stem>.<row number in that table>.',
+		row_id: 'Permanent identifier of the row: <analyte_id>.<table stem>.<number>. The number is assigned once and never reused; it is not the position of the row in its table (that is source_row).',
 		analyte_id: 'Short identifier of the analyte.',
 		interferent_id: 'Identifier of the canonical interference cause: <analyte_id>.<key>.',
 		interferent_canonical: 'Canonical name of the interference cause.',
@@ -18,7 +18,7 @@
 		direction_aps: 'Direction judged against the database APS, normalised.',
 		pct_change: 'Signed percent change, numeric or null.',
 		pct_change_source: 'Where pct_change comes from: calculated or as_reported.',
-		plottable: 'True when pct_change is numeric.',
+		plottable: 'True when pct_change is numeric. With a percent APS only these rows are drawn and judged; with an absolute APS the rows with an absolute change in the reporting unit are.',
 		aps_percent: 'The analyte’s analytical performance specification, in percent.',
 		aps_verdict: 'exceeds, within, not_computable, not_reported or other, parsed from the prose written during extraction. A record only: the site never uses it to decide or count what exceeds.',
 		exceeds_aps: 'The row against its analyte’s default APS: abs(pct_change) > aps_percent, or, where the default is an absolute value, abs(abs_change_std) > that value (the change in the reporting unit). Null when the row cannot be judged.',

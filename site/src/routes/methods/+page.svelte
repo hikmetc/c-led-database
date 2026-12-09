@@ -85,7 +85,7 @@
 		<li>A numeric percent change is present for only part of the rows (see above).</li>
 		<li>Concentration and change columns keep their units inside the text and are not directly comparable across sources.</li>
 		<li>The recorded APS verdict is parsed from prose written during extraction, so "other" and "not computable" both occur.</li>
-		<li>A row identifier shifts if rows are inserted in the middle of a table rather than appended, so a row permalink is stable only while rows are appended.</li>
+		<li>A row identifier is permanent: it stays with its row when other rows are added or removed, and the identifier of a removed row is never given to another row. A corrected row keeps its identifier, so a row permalink can show a corrected value later.</li>
 		<li>Some interferent names in the sources carry a non-English gloss in brackets, kept verbatim.</li>
 	</ul>
 

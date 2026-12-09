@@ -15,7 +15,7 @@
 		label: string;
 		aps: number;
 	}
-	let { points, groups, scale, onselect, beyond = $bindable(0), unit = '%', least = 1 }: {
+	let { points, groups, scale, onselect, beyond = $bindable(0), unit = '%', unitText, least = 1 }: {
 		points: StripPoint[];
 		groups: StripGroup[];
 		scale: 'symlog' | 'linear';
@@ -24,6 +24,8 @@
 		beyond?: number;
 		/** unit of the plotted change: '%' or the unit of an absolute APS */
 		unit?: string;
+		/** the unit as written on the axis, where that differs from `unit` */
+		unitText?: string;
 		/** smallest half-width of the axis: 1 for percentages, 0 for absolute changes */
 		least?: number;
 	} = $props();
@@ -49,7 +51,7 @@
 		const data = points.map((p) => {
 			const clipped = p.pct > hi ? 1 : p.pct < lo ? -1 : 0;
 			if (clipped) n += 1;
-			return { ...p, x: clipped > 0 ? hi : clipped < 0 ? lo : p.pct, y: jitter(p.id), clipped, exceeds: p.exceeds ?? Math.abs(p.pct) > (apsOf.get(p.group) ?? Infinity) };
+			return { ...p, x: clipped > 0 ? hi : clipped < 0 ? lo : p.pct, y: jitter(p.id), clipped, exceeds: p.exceeds ?? Math.abs(p.pct) > (apsOf.get(p.group) ?? Infinity), judged: p.exceeds != null || !Number.isNaN(apsOf.get(p.group) ?? Infinity) };
 		});
 		return { data, lo, hi, n };
 	});
@@ -64,8 +66,10 @@
 		const rowH = single ? 150 : 56;
 		const maxChars = Math.max(18, Math.floor(width / 6.6));
 		const short = (s: string) => (s.length > maxChars ? s.slice(0, maxChars - 1) + '…' : s);
-		const within = data.filter((d) => !d.exceeds && !d.clipped);
-		const exceeds = data.filter((d) => d.exceeds && !d.clipped);
+		const within = data.filter((d) => d.judged && !d.exceeds && !d.clipped);
+		// no APS entered: the marks are drawn, but in neither the "within" nor the "exceeds" colour
+		const unjudged = data.filter((d) => !d.judged && !d.clipped);
+		const exceeds = data.filter((d) => d.judged && d.exceeds && !d.clipped);
 		const clipped = data.filter((d) => d.clipped);
 		return {
 			width,
@@ -80,7 +84,7 @@
 				...(scale === 'symlog' ? { constant: 1, ticks: symlogTicks(lo, hi) } : { ticks: Math.max(4, Math.floor(width / 110)) }),
 				domain: [lo, hi],
 				tickFormat: (d: number) => (d > 0 ? '+' : d < 0 ? '−' : '') + fmt.format(Math.abs(d)),
-				label: scale === 'symlog' ? `Change in measured value, ${unit} (symmetric log scale)` : `Change in measured value, ${unit} (linear scale, clipped)`,
+				label: scale === 'symlog' ? `Change in measured value, ${unitText ?? unit} (symmetric log scale)` : `Change in measured value, ${unitText ?? unit} (linear scale, clipped)`,
 				labelAnchor: 'center',
 				tickSize: 4
 			},
@@ -90,8 +94,9 @@
 				Plot.rect(groups.filter((g) => Number.isFinite(g.aps)), { x1: (g: any) => Math.max(lo, -g.aps), x2: (g: any) => Math.min(hi, g.aps), fy: 'key', fill: 'var(--band)' }),
 				Plot.ruleX([0], { stroke: 'var(--control)', strokeOpacity: 0.6 }),
 				Plot.dot(within, { x: 'x', y: 'y', fy: 'group', r: 2.4, fill: 'none', stroke: 'var(--within)', strokeWidth: 1.1 }),
+				Plot.dot(unjudged, { x: 'x', y: 'y', fy: 'group', r: 2.4, fill: 'none', stroke: 'var(--control)', strokeWidth: 1.1 }),
 				Plot.dot(exceeds, { x: 'x', y: 'y', fy: 'group', r: 3, symbol: 'diamond', fill: 'var(--exceeds)', fillOpacity: 0.85 }),
-				Plot.dot(clipped, { x: 'x', y: 'y', fy: 'group', r: 4.5, symbol: 'triangle', rotate: (d: any) => (d.clipped > 0 ? 90 : -90), fill: 'var(--exceeds)', stroke: 'var(--text)', strokeWidth: 1 }),
+				Plot.dot(clipped, { x: 'x', y: 'y', fy: 'group', r: 4.5, symbol: 'triangle', rotate: (d: any) => (d.clipped > 0 ? 90 : -90), fill: (d: any) => (d.judged ? 'var(--exceeds)' : 'var(--control)'), stroke: 'var(--text)', strokeWidth: 1 }),
 				Plot.text(groups, { fy: 'key', text: (g: any) => short(g.label), frameAnchor: 'top-left', dy: -13, dx: -2, fontSize: 12.5, fill: 'var(--text)', textAnchor: 'start' }),
 				Plot.tip(data, Plot.pointer({ x: 'x', y: 'y', fy: 'group', title: 'tip', maxRadius: 28, fill: 'var(--bg)', stroke: 'var(--control)', textPadding: 10, lineWidth: 24 }))
 			]

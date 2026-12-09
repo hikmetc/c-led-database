@@ -303,7 +303,7 @@ ok(p.title === 'Done', 'confirming starts the session');
 await page.waitForFunction(() => /Last session: finished/.test(document.querySelector('#main').textContent), null, { timeout: 60000 });
 const live = await page.textContent('#live');
 ok(/Started with effort xhigh/.test(live) && /model claude-test-9-1 · effort extra high/.test(await page.textContent('#main')), 'the research session is started with the chosen effort, and the session line shows model and effort');
-ok(/pubmed_search/.test(live) && /Tablo hazır/.test(live), 'the steps and messages of the session are shown');
+ok(/pubmed_search/.test(live) && /Table ready/.test(live), 'the steps and messages of the session are shown');
 ok(/Literature search: completed/.test(await page.textContent('.steps')) && /2 of 3/.test(await page.textContent('.steps')), 'the stages of the run are shown from the archive');
 ok(/5-hour window/.test(await page.textContent('#usage')) && /30 % used · resets/.test(await page.textContent('#usage')) && /87 % used/.test(await page.textContent('#usage')) && (await page.$$('#usage .meter.high')).length === 1, 'the plan usage that the session reported is shown for both windows, a nearly full one marked');
 ok(/% of the steps done/.test(await page.textContent('#completion')) && /Full texts: 2 of 3/.test(await page.textContent('#completion')) && /✓ Literature search/.test(await page.textContent('#completion')), 'the completion of the run is counted in the stages of the pipeline');

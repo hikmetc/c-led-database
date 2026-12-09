@@ -20,11 +20,13 @@
 	const absolute = $derived(spec.kind === 'absolute');
 	const isDefault = $derived(sameSpec(spec, fallback));
 
-	function setPercent(raw: string) {
-		const n = Number(raw);
-		if (!Number.isFinite(n) || n <= 0) return;
-		const v = clampAps(n);
-		onchange({ kind: 'percent', value: v, unit: null });
+	function setPercent(el: HTMLInputElement) {
+		const n = Number(el.value);
+		const v = Number.isFinite(n) && n > 0 ? clampAps(n) : NaN;
+		// an unusable entry (0, a negative number) is not left standing in the box as if it applied;
+		// a usable one is shown as it is applied (clamped to the allowed range and step)
+		el.value = String(Number.isFinite(v) ? v : spec.value);
+		if (Number.isFinite(v)) onchange({ kind: 'percent', value: v, unit: null });
 	}
 	let rejected = $state('');
 	function setAbsolute(el: HTMLInputElement) {
@@ -65,11 +67,11 @@
 			max={Math.max(max, spec.value)}
 			step={APS_STEP}
 			value={spec.value}
-			oninput={(e) => setPercent(e.currentTarget.value)}
+			oninput={(e) => setPercent(e.currentTarget)}
 			aria-label="Analytical performance specification, percent (slider)"
 		/>
 		<span class="field">
-			<input id="{uid}-n" type="number" min={APS_MIN} max={APS_MAX} step={APS_STEP} value={spec.value} onchange={(e) => setPercent(e.currentTarget.value)} inputmode="decimal" aria-label="Analytical performance specification, percent" data-testid="aps-input" />
+			<input id="{uid}-n" type="number" min={APS_MIN} max={APS_MAX} step={APS_STEP} value={spec.value} onchange={(e) => setPercent(e.currentTarget)} inputmode="decimal" aria-label="Analytical performance specification, percent" data-testid="aps-input" />
 			<span aria-hidden="true">%</span>
 		</span>
 	{:else}

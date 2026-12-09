@@ -27,7 +27,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | Rows within the 13.6% APS | 188 |
 | Rows that cannot be judged against it | 266 |
 | Rows with a DOI | 591 |
-| Rows with a PubMed ID | 149 |
+| Rows with a PubMed ID | 148 |
 
 ## Interference causes
 

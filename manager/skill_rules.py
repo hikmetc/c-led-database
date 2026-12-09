@@ -146,8 +146,16 @@ def role_of(name):
 
 def current():
     """The names of the newest set of the three skills that is complete on this Mac, as
-    {role: name}; None when no set is complete."""
-    return next((s for s in SETS if all(find_skill(s[r]) for r in ROLES)), None)
+    {role: name}; None when no set is complete. A skill counts whether it comes from the account
+    or is the user's own copy in ~/.claude/skills."""
+    return next((s for s in SETS if all(find_skill(s[r]) or personal_copy(s[r]) for r in ROLES)), None)
+
+
+def session_name(name):
+    """The name under which a session that did not get the manager's copy finds this skill: the
+    plain name for the user's own copy, <name>:<name> for the copy of the account (Claude Code
+    lists an account skill under its own name as namespace)."""
+    return name if personal_copy(name) else f"{name}:{name}"
 
 
 def patched(name, text):

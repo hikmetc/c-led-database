@@ -131,7 +131,8 @@ HUMAN_SPECIMEN = re.compile(r"\b(human|patients?|volunteers?|donors?|neonat\w*|i
 def animal_specimen(sample_type):
     """The animal the specimen came from, or None. Deliberately strict: it answers yes only when
     the sample-type text itself says so, and never when that text also names humans."""
-    t = sample_type or ""
+    # "CAT" in capitals is a tube (clot activator tube), not an animal
+    t = re.sub(r"\bCAT\b", "tube", sample_type or "")
     if HUMAN_SPECIMEN.search(t):
         return None
     for rx in (ANIMAL_SPECIMEN, ANIMAL_DONOR, ANIMAL_AFTER, ANIMAL_INVIVO):
@@ -173,8 +174,13 @@ def specimen_profile(text, definition=False):
     usually tells where the serum came from ("Serum (blood drawn after 1 h)"), so it counts as a
     matrix of its own only when the text says "whole blood" or names neither serum nor plasma."""
     matrices = _tags(text, _MATRIX)
-    if not definition and matrices & {"serum", "plasma"} and not re.search(r"\bwhole[- ]blood\b", (text or "").lower()):
-        matrices.discard("blood")
+    low = (text or "").lower()
+    if not definition and matrices & {"serum", "plasma"} and not re.search(r"\bwhole[- ]blood\b", low):
+        # ...unless the description leads with blood ("Blood from a 3-month-old girl (abstract:
+        # 'serum COHb')") or the specimen is red cells, which only blood holds
+        first = re.search(r"\b(blood|serum|sera|plasma)\b", low)
+        if not (first and first.group(1) == "blood") and not re.search(r"\berythrocytes?\b|\bred (?:blood )?cells?\b", low):
+            matrices.discard("blood")
     return _tags(text, _VESSEL), matrices
 
 
@@ -289,8 +295,7 @@ def source_key(row):
 
 def row_pmid(row):
     blob = " ".join([(row.get("doi") or ""), (row.get("Citation") or ""), (row.get("Full reference (from PDF)") or "")])
-    m = PMID_RE.search(blob)
-    return m.group(1) if m else None
+    return TR.find_pmid(blob)
 
 
 def row_result_key(row):
@@ -457,8 +462,8 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
         doif = (r.get("doi") or "").strip()
         blob = " ".join([doif, cit, full])
         doi = row_doi(r)
-        pmid = (PMID_RE.search(blob) or [None, None])[1] if PMID_RE.search(blob) else None
-        fix = corrections.get((doi or "").lower())       # an identifier the public record corrects is judged as corrected
+        pmid = TR.find_pmid(blob)
+        fix = TR.correction_for(corrections, doi, blob)   # an identifier the public record corrects is judged as corrected
         if fix:
             doi, pmid = fix["doi"] or doi, fix["pmid"] or pmid
         ref_full = full if full and not full.lower().startswith("not reported") else None

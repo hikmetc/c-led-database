@@ -14,7 +14,7 @@
 | Evidence rows | 11,583 |
 | Rows with a numeric effect size | 6,470 |
 | Distinct references | 764 |
-| Rows with a DOI or PubMed ID | 7,189 |
+| Rows with a DOI or PubMed ID | 7,188 |
 
 ## Analytes
 
@@ -126,8 +126,8 @@ The site publishes only the **web deploy set**: `build/parquet/` plus `analytes.
 | reference_status | Rows | Meaning |
 |---|---|---|
 | `doi` | 5,995 | DOI present |
-| `pmid` | 1,194 | no DOI, PubMed ID present |
-| `reference_only` | 4,394 | no DOI or PubMed ID, full bibliographic reference present |
+| `pmid` | 1,193 | no DOI, PubMed ID present |
+| `reference_only` | 4,395 | no DOI or PubMed ID, full bibliographic reference present |
 | `citation_only` | 0 | author and year only |
 | `unidentified` | 0 | none of the above; listed in `meta/known_gaps.csv` |
 
