@@ -13,7 +13,7 @@
 
 - **Selected APS:** 1.5% (allowable bias (relative), user-selected)
 
-Every row was judged against this APS. The machine-readable record is `oxygen_saturation_blood_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
+A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `oxygen_saturation_blood_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
 
 ## Contents
 
@@ -23,8 +23,9 @@ Every row was judged against this APS. The machine-readable record is `oxygen_sa
 | Evidence tables | 1 |
 | Evidence rows | 10 |
 | Rows with a numeric percent change (plottable) | 9 |
-| Rows exceeding the 1.5% APS | 1 |
+| Rows exceeding the 1.5% APS (absolute percent change above it) | 1 |
 | Rows within the 1.5% APS | 8 |
+| Rows that cannot be judged (no numeric percent change) | 1 |
 | Rows with a DOI | 9 |
 | Rows with a PubMed ID | 0 |
 

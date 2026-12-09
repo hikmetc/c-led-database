@@ -156,7 +156,7 @@
 								{:else if c.key === 'verdict'}
 									{#if v === 'exceeds'}<span class="tag exceeds">◆ Exceeds</span>
 									{:else if v === 'within'}<span class="tag">○ Within</span>
-									{:else}<span class="tag nc" title="No numeric change is reported, so this row cannot be judged against a custom APS. Recorded verdict: {f.verdictLabel(r.aps_verdict)}">Not computable</span>{/if}
+									{:else}<span class="tag nc" title="No numeric change is reported, so this row cannot be judged against the APS.">Not computable</span>{/if}
 								{:else if c.key === 'reference'}
 									{#if r.doi}<a href={f.doiUrl(r.doi)} rel="noopener" class="clip" onclick={(e) => e.stopPropagation()} title={r.doi}>DOI</a>{/if}
 									{#if r.pmid}<a href={f.pmidUrl(r.pmid)} rel="noopener" onclick={(e) => e.stopPropagation()}>PMID</a>{/if}

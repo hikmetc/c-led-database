@@ -14,7 +14,7 @@
 - **Selected APS:** 1.0% (allowable bias (relative), user-selected)
 - **Note:** 1% is read as 1 percentage point of COHb saturation in several source studies.
 
-Every row was judged against this APS. The machine-readable record is `carboxyhemoglobin_blood_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
+A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `carboxyhemoglobin_blood_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
 
 ## Contents
 
@@ -24,8 +24,9 @@ Every row was judged against this APS. The machine-readable record is `carboxyhe
 | Evidence tables | 20 |
 | Evidence rows | 1,941 |
 | Rows with a numeric percent change (plottable) | 1,269 |
-| Rows exceeding the 1.0% APS | 1,311 |
-| Rows within the 1.0% APS | 85 |
+| Rows exceeding the 1.0% APS (absolute percent change above it) | 1,199 |
+| Rows within the 1.0% APS | 70 |
+| Rows that cannot be judged (no numeric percent change) | 672 |
 | Rows with a DOI | 1,007 |
 | Rows with a PubMed ID | 0 |
 

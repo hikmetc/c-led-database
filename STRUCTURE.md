@@ -74,9 +74,9 @@ A table is normally one interferent. Where a table genuinely covers several dist
 | 3 | Platform/Brand/Method | `platform_brand_method` | string | verbatim | Measurement principle, assay brand or method as reported (e.g. CO-oximetry, FPIA, immunoturbidimetry). |
 | 4 | Analyzer/Instrument | `analyzer_instrument` | string | verbatim | Analyser or instrument on which the measurement was made. |
 | 5 | Assay generation/version | `assay_generation_version` | string | verbatim | Assay generation, kit version or lot where the source reports it. |
-| 6 | Direction of effect | `direction_of_effect` | enum | up / down / no change / not reported | Direction of the measurement error caused by the interferent, as reported: up = falsely increased, down = falsely decreased, no change = no detectable effect. |
-| 7 | Direction (study criterion) | `direction_study_criterion` | enum | up / down / no change / not reported | Direction judged against the criterion used by the source study itself. |
-| 8 | Direction (user APS) | `direction_user_aps` | enum | up / down / no change / not reported | Direction judged against the analytical performance specification selected for this database (aps_percent). |
+| 6 | Direction of effect | `direction_of_effect` | enum | ↑ / ↓ / ↔ / not reported | Direction of the measurement error caused by the interferent, as reported, written as an arrow: ↑ = falsely increased, ↓ = falsely decreased, ↔ = no detectable effect. The derived column direction reads them as up, down and none. |
+| 7 | Direction (study criterion) | `direction_study_criterion` | enum | ↑ / ↓ / ↔ / not reported | Direction judged against the criterion used by the source study itself. |
+| 8 | Direction (user APS) | `direction_user_aps` | enum | ↑ / ↓ / ↔ / not reported | Direction judged against the analytical performance specification selected for this database (aps_percent). |
 | 9 | Interferent concentration (exact, with units) | `interferent_concentration_exact_with_units` | string | verbatim, units embedded | Concentration or dose of the interferent, with the units used by the source. Free text: not directly plottable. |
 | 10 | Baseline analyte concentration | `baseline_analyte_concentration` | string | verbatim, units embedded | Analyte concentration before or without the interferent, with source units. Free text. |
 | 11 | Final analyte concentration | `final_analyte_concentration` | string | verbatim, units embedded | Analyte concentration in the presence of the interferent, with source units. Free text. |
@@ -91,7 +91,7 @@ A table is normally one interferent. Where a table genuinely covers several dist
 | 20 | Study method details | `study_method_details` | string | verbatim | How the interference was produced and measured: spiking, in vivo exposure, patient samples, comparison arms. |
 | 21 | Physiologically realistic concentration? | `physiologically_realistic_concentration` | enum | Yes / Partial / Borderline / Unclear / not reported | Appraisal: whether the interferent concentration tested can occur in patients. |
 | 22 | Study design appropriate? | `study_design_appropriate` | enum | Appropriate / Partially appropriate / Inappropriate / Unclear / not reported | Appraisal of the study design for an interference claim. |
-| 23 | Clinically significant effect? | `clinically_significant_effect` | enum | Yes / No / Partial / Unclear / not reported | Appraisal of whether the effect matters clinically. |
+| 23 | Clinically significant effect? | `clinically_significant_effect` | enum | Yes / No / Borderline / Unclear / not reported | Appraisal of whether the effect matters clinically. |
 | 24 | Real-world conditions reflected? | `real_world_conditions_reflected` | enum | Yes / No / Partial / Unclear / not reported | Appraisal of how well the experiment reflects routine practice. |
 | 25 | Additional sources of bias | `additional_sources_of_bias` | string | verbatim | Other biases the source reports or that are evident in it. |
 | 26 | Notes | `notes` | string | verbatim | Free-text notes recorded during extraction. |
@@ -224,7 +224,7 @@ build/parquet/
 `-- detail/<analyte_id>.parquet   row_id + every source column, sorted by row_id
 ```
 
-Why Parquet: the evidence text is highly repetitive (the same citations, platforms and 'not reported' phrases recur thousands of times), so a columnar, dictionary-encoded, zstd-compressed file is 20-40 times smaller than the same rows as JSON. And because Parquet stores per-row-group statistics and a footer index, DuckDB-WASM in the browser reads only the columns and row groups a query needs, over HTTP range requests.
+Why Parquet: the evidence text is highly repetitive (the same citations, platforms and 'not reported' phrases recur thousands of times), so a columnar, dictionary-encoded, zstd-compressed file is 20-40 times smaller than the same rows as JSON. And because Parquet stores per-row-group statistics and a footer index, a reader in the browser can fetch only the columns and row groups it needs, over HTTP range requests.
 
 How the files are cut, and why:
 
@@ -309,7 +309,7 @@ Current deploy set: **2.55 MB** in 23 files. GitHub Pages sites may not exceed 1
 | `pct_change` | signed percent, numeric or null |
 | `pct_change_source` | `calculated` or `as_reported` |
 | `plottable` | true when `pct_change` is numeric |
-| `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the source prose |
+| `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the prose written during extraction; kept as a record, never used to decide or count what exceeds |
 | `exceeds_aps` | `abs(pct_change) > aps_percent`, or null |
 | `has_effect_data` | false when the row carries no direction, magnitude or percent change |
 | `doi`, `pmid`, `reference_status`, `reference_origin` | see section 11 |
@@ -518,7 +518,7 @@ Drop the CSV into that analyte's `database/`, add one line to its `TABLE_MAP` en
 - **Which file for which view.** Home and cross-analyte views: `slim_all.parquet`. Analyte page: `slim/<id>.parquet`. Row drawer and permalink `/row/<row_id>`: `detail/<id>.parquet WHERE row_id = ...` - the analyte id is the part of `row_id` before the first dot.
 - **Filter** on `analyte_id`, `interferent_id`, `concept`, `direction`, `aps_verdict` and the four appraisal fields - never on verbatim text.
 - **Search** the short text columns of `slim_all.parquet` (`interferent_canonical`, `interferent_verbatim`, `platform`, `analyzer`, `sample_type`); search long verbatim text in `detail/` only within the analyte in view.
-- **Custom APS.** Every row carries `pct_change` and the analyte's `aps_percent`, with `exceeds_aps` precomputed for the database APS. For a user-supplied APS, recompute `abs(pct_change) > user_aps` in the browser. Where `pct_change` is null, fall back to the `aps_verdict` string and show it as a judgement that cannot be recomputed.
+- **Custom APS.** Every row carries `pct_change` and the analyte's `aps_percent`, with `exceeds_aps` precomputed for the database APS. For a user-supplied APS, recompute `abs(pct_change) > user_aps` in the browser. Where `pct_change` is null the row cannot be judged against any APS: show it as not computable. `aps_verdict` is the wording of the extraction, not a calculation, and is not used to decide or count what exceeds.
 - **Charts.** Only 6,470 of 11,583 rows (55%) carry a numeric effect size. Draw from the `plottable` subset and present the rest as an evidence list; never read a missing value as zero and never let a missing value break the page. Effect sizes span orders of magnitude, so use a scale that keeps both small and extreme values readable.
 - **Fallback.** Range requests can fail in some browsers, in which case the whole file is downloaded. Because files are cut per analyte, that fallback stays small and the page still works.
 
@@ -545,7 +545,7 @@ Every page that can be known at build time is prerendered from `manifest.json` a
 - The site reads only the web deploy set (section 8.2), copied into `site/static/data/` at build time by `site/scripts/copy-data.mjs`, plus `meta/data_dictionary.json` for column definitions. `site/scripts/check-budget.mjs` fails the deployment if anything else appears under `data/`.
 - `parquet/manifest.json` decides which analytes exist and which file each view reads. Its `schema_version` is checked: a major version the site does not know produces an error banner instead of data.
 - Nulls stay nulls. A missing `pct_change` is shown as "Not reported", is never drawn and never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.
-- Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pct_change` is numeric. Other rows keep their recorded `aps_verdict` and are marked not computable. The override is kept in the URL (`?aps=5`).
+- Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pct_change` is numeric. Nothing else decides it: other rows are marked not computable, whatever their recorded wording says. The override is kept in the URL (`?aps=5`).
 - Effect sizes span several orders of magnitude, so the default x scale is symmetric log. The alternative linear scale is clipped at a data-driven bound; values beyond it are drawn at the edge with their own marker and counted in a note, never dropped.
 - Source columns are shown verbatim in the row view, under their data-dictionary names.
 - Reading: `site/src/lib/data/store.ts` reads Parquet with hyparquet (zstd through fzstd). A file under 4 MB is fetched whole in one request and decoded once; a larger file is read over HTTP range requests (footer, then the needed columns and row groups; a single row of a detail file is found through the `row_id` statistics of its row groups). If a range read fails, the whole file is fetched. Decoded tables stay in memory, so filters, sorting, the APS control and the charts never wait for the network again.

@@ -20,8 +20,8 @@ def gen(root, distributed):
         k = a["analyte_folder"]
         ints = [i for i in inter if i["analyte_folder"] == k and int(i["evidence_rows"]) > 0]
         ints.sort(key=lambda i: -int(i["evidence_rows"]))
-        q = con.execute("SELECT count(*), sum(plottable), sum(aps_verdict='exceeds'),"
-                        " sum(aps_verdict='within'), sum(doi IS NOT NULL), sum(pmid IS NOT NULL)"
+        q = con.execute("SELECT count(*), sum(plottable), sum(exceeds_aps=1),"
+                        " sum(exceeds_aps=0), sum(doi IS NOT NULL), sum(pmid IS NOT NULL)"
                         " FROM evidence WHERE analyte_folder=?", (k,)).fetchone()
         L = [f"# {a['component']} ({a['system']})", "",
              "## Analyte", "",
@@ -35,7 +35,9 @@ def gen(root, distributed):
              f"- **Selected APS:** {a['aps_percent']}% ({a['aps_type']})"]
         if a["aps_note"]: L.append(f"- **Note:** {a['aps_note']}")
         L += ["",
-             f"Every row was judged against this APS. The machine-readable record is "
+             f"A row exceeds the APS when the absolute value of its numeric percent change is greater "
+             f"than the APS; nothing else decides it. A row without a numeric percent change cannot be "
+             f"judged and is counted as such. The machine-readable record is "
              f"`{k}_analyte.csv`; the derived build also carries `pct_change` per row, so a site can "
              f"re-judge every row against a user-supplied APS instead of this one.", "",
              "## Contents", "",
@@ -44,8 +46,9 @@ def gen(root, distributed):
              f"| Evidence tables | {a['evidence_tables']} |",
              f"| Evidence rows | {q[0]:,} |",
              f"| Rows with a numeric percent change (plottable) | {q[1]:,} |",
-             f"| Rows exceeding the {a['aps_percent']}% APS | {q[2]:,} |",
-             f"| Rows within the {a['aps_percent']}% APS | {q[3]:,} |",
+             f"| Rows exceeding the {a['aps_percent']}% APS (absolute percent change above it) | {q[2] or 0:,} |",
+             f"| Rows within the {a['aps_percent']}% APS | {q[3] or 0:,} |",
+             f"| Rows that cannot be judged (no numeric percent change) | {q[0] - (q[2] or 0) - (q[3] or 0):,} |",
              f"| Rows with a DOI | {q[4]:,} |",
              f"| Rows with a PubMed ID | {q[5]:,} |", "",
              "## Interference causes", "",
@@ -213,8 +216,8 @@ def gen(root, distributed):
      "search the long verbatim text in `detail/` only for the analyte in view.",
      "- **Custom APS.** Each row carries `pct_change` (percent, signed) and the analyte's "
      "`aps_percent`, plus `exceeds_aps` precomputed for the selected APS. To honour a user-supplied "
-     "APS, recompute `abs(pct_change) > user_aps` client-side; fall back to the `aps_verdict` "
-     "string when `pct_change` is null.",
+     "APS, recompute `abs(pct_change) > user_aps` client-side. A row whose `pct_change` is null cannot be judged against any "
+     "APS; do not substitute the `aps_verdict` string, which is the wording of the extraction and not a calculation.",
      f"- **Charts.** Only {plott:,} of {rows:,} rows ({plott*100//rows}%) carry a numeric effect "
      "size, because many sources report an effect only in words or only in absolute units. Use the "
      "`plottable` flag to decide whether to draw: render a chart from the plottable subset and show "

@@ -235,8 +235,8 @@ w("")
 w("Why Parquet: the evidence text is highly repetitive (the same citations, platforms and "
   "'not reported' phrases recur thousands of times), so a columnar, dictionary-encoded, "
   "zstd-compressed file is 20-40 times smaller than the same rows as JSON. And because Parquet "
-  "stores per-row-group statistics and a footer index, DuckDB-WASM in the browser reads only the "
-  "columns and row groups a query needs, over HTTP range requests.")
+  "stores per-row-group statistics and a footer index, a reader in the browser can fetch only the "
+  "columns and row groups it needs, over HTTP range requests.")
 w("")
 w("How the files are cut, and why:")
 w("")
@@ -303,7 +303,7 @@ w("| `direction`, `direction_study`, `direction_aps` | normalised to `up`, `down
 w("| `pct_change` | signed percent, numeric or null |")
 w("| `pct_change_source` | `calculated` or `as_reported` |")
 w("| `plottable` | true when `pct_change` is numeric |")
-w("| `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the source prose |")
+w("| `aps_verdict` | `exceeds`, `within`, `not_computable`, `not_reported`, `other`, parsed from the prose written during extraction; kept as a record, never used to decide or count what exceeds |")
 w("| `exceeds_aps` | `abs(pct_change) > aps_percent`, or null |")
 w("| `has_effect_data` | false when the row carries no direction, magnitude or percent change |")
 w("| `doi`, `pmid`, `reference_status`, `reference_origin` | see section 11 |")
@@ -572,8 +572,9 @@ w("- **Search** the short text columns of `slim_all.parquet` (`interferent_canon
   "`detail/` only within the analyte in view.")
 w("- **Custom APS.** Every row carries `pct_change` and the analyte's `aps_percent`, with "
   "`exceeds_aps` precomputed for the database APS. For a user-supplied APS, recompute "
-  "`abs(pct_change) > user_aps` in the browser. Where `pct_change` is null, fall back to the "
-  "`aps_verdict` string and show it as a judgement that cannot be recomputed.")
+  "`abs(pct_change) > user_aps` in the browser. Where `pct_change` is null the row cannot be judged "
+  "against any APS: show it as not computable. `aps_verdict` is the wording of the extraction, not a calculation, "
+  "and is not used to decide or count what exceeds.")
 w(f"- **Charts.** Only {plott:,} of {rows:,} rows ({plott*100//rows}%) carry a numeric effect "
   "size. Draw from the `plottable` subset and present the rest as an evidence list; never read a "
   "missing value as zero and never let a missing value break the page. Effect sizes span orders "
@@ -614,7 +615,7 @@ w("- `parquet/manifest.json` decides which analytes exist and which file each vi
 w("- Nulls stay nulls. A missing `pct_change` is shown as \"Not reported\", is never drawn and "
   "never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.")
 w("- Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pct_change` is "
-  "numeric. Other rows keep their recorded `aps_verdict` and are marked not computable. The "
+  "numeric. Nothing else decides it: other rows are marked not computable, whatever their recorded wording says. The "
   "override is kept in the URL (`?aps=5`).")
 w("- Effect sizes span several orders of magnitude, so the default x scale is symmetric log. The "
   "alternative linear scale is clipped at a data-driven bound; values beyond it are drawn at the "

@@ -117,7 +117,7 @@ The site publishes only the **web deploy set**: `build/parquet/` plus `analytes.
 - **Facets.** Filter on `analyte_id`, `interferent_id`, `concept`, `direction`, `aps_verdict`, and the four appraisal fields. Never filter on the verbatim `Analyte` or `Interferent` text: the same cause is worded many different ways across papers, which is exactly what `interferent_synonyms.csv` resolves.
 - **Cross-analyte view.** `concept` is shared across analytes, so "show every analyte affected by hemolysis" is one query on `concept='hemolysis'`.
 - **Search.** Match the user's words against `interferent_canonical`, `interferent_verbatim`, `platform`, `analyzer` and `sample_type` in `slim_all.parquet`; search the long verbatim text in `detail/` only for the analyte in view.
-- **Custom APS.** Each row carries `pct_change` (percent, signed) and the analyte's `aps_percent`, plus `exceeds_aps` precomputed for the selected APS. To honour a user-supplied APS, recompute `abs(pct_change) > user_aps` client-side; fall back to the `aps_verdict` string when `pct_change` is null.
+- **Custom APS.** Each row carries `pct_change` (percent, signed) and the analyte's `aps_percent`, plus `exceeds_aps` precomputed for the selected APS. To honour a user-supplied APS, recompute `abs(pct_change) > user_aps` client-side. A row whose `pct_change` is null cannot be judged against any APS; do not substitute the `aps_verdict` string, which is the wording of the extraction and not a calculation.
 - **Charts.** Only 6,470 of 11,583 rows (55%) carry a numeric effect size, because many sources report an effect only in words or only in absolute units. Use the `plottable` flag to decide whether to draw: render a chart from the plottable subset and show the remainder as an evidence list. Never treat a missing value as zero.
 - **Column names.** Parquet uses snake_case; `meta/data_dictionary.csv` gives the `parquet_column` of every source column.
 
@@ -142,9 +142,9 @@ Full-text PDFs are **not** distributed: they are publisher copyright. Every row 
 | 3 | Platform/Brand/Method | `platform_brand_method` | string | verbatim |
 | 4 | Analyzer/Instrument | `analyzer_instrument` | string | verbatim |
 | 5 | Assay generation/version | `assay_generation_version` | string | verbatim |
-| 6 | Direction of effect | `direction_of_effect` | enum | up / down / no change / not reported |
-| 7 | Direction (study criterion) | `direction_study_criterion` | enum | up / down / no change / not reported |
-| 8 | Direction (user APS) | `direction_user_aps` | enum | up / down / no change / not reported |
+| 6 | Direction of effect | `direction_of_effect` | enum | ↑ / ↓ / ↔ / not reported |
+| 7 | Direction (study criterion) | `direction_study_criterion` | enum | ↑ / ↓ / ↔ / not reported |
+| 8 | Direction (user APS) | `direction_user_aps` | enum | ↑ / ↓ / ↔ / not reported |
 | 9 | Interferent concentration (exact, with units) | `interferent_concentration_exact_with_units` | string | verbatim, units embedded |
 | 10 | Baseline analyte concentration | `baseline_analyte_concentration` | string | verbatim, units embedded |
 | 11 | Final analyte concentration | `final_analyte_concentration` | string | verbatim, units embedded |
@@ -159,7 +159,7 @@ Full-text PDFs are **not** distributed: they are publisher copyright. Every row 
 | 20 | Study method details | `study_method_details` | string | verbatim |
 | 21 | Physiologically realistic concentration? | `physiologically_realistic_concentration` | enum | Yes / Partial / Borderline / Unclear / not reported |
 | 22 | Study design appropriate? | `study_design_appropriate` | enum | Appropriate / Partially appropriate / Inappropriate / Unclear / not reported |
-| 23 | Clinically significant effect? | `clinically_significant_effect` | enum | Yes / No / Partial / Unclear / not reported |
+| 23 | Clinically significant effect? | `clinically_significant_effect` | enum | Yes / No / Borderline / Unclear / not reported |
 | 24 | Real-world conditions reflected? | `real_world_conditions_reflected` | enum | Yes / No / Partial / Unclear / not reported |
 | 25 | Additional sources of bias | `additional_sources_of_bias` | string | verbatim |
 | 26 | Notes | `notes` | string | verbatim |

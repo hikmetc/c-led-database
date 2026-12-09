@@ -32,7 +32,7 @@
 			<p>All Parquet files and the three registry files in one archive, attached to each published release.</p>
 			{#if REPO_URL}
 				<a class="btn" href="{REPO_URL}/releases/latest/download/cled-parquet.zip" rel="noopener">cled-parquet.zip (latest release)</a>
-				<p class="caption note">Available once a release has been published; see <a href="{REPO_URL}/releases" rel="noopener">releases</a>.</p>
+				<p class="caption note">This archive is the latest published release. The files listed below are the current state of the site, which may be newer than that release and can differ from it in row count and row ids; see <a href="{REPO_URL}/releases" rel="noopener">releases</a>.</p>
 			{:else}<p class="caption">The release link is set when the site is deployed.</p>{/if}
 		</div>
 	</div>

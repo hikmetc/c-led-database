@@ -13,7 +13,7 @@
 
 - **Selected APS:** 3.0% (allowable bias (relative), user-selected)
 
-Every row was judged against this APS. The machine-readable record is `po2_blood_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
+A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `po2_blood_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
 
 ## Contents
 
@@ -23,8 +23,9 @@ Every row was judged against this APS. The machine-readable record is `po2_blood
 | Evidence tables | 13 |
 | Evidence rows | 512 |
 | Rows with a numeric percent change (plottable) | 152 |
-| Rows exceeding the 3.0% APS | 252 |
-| Rows within the 3.0% APS | 80 |
+| Rows exceeding the 3.0% APS (absolute percent change above it) | 96 |
+| Rows within the 3.0% APS | 56 |
+| Rows that cannot be judged (no numeric percent change) | 360 |
 | Rows with a DOI | 361 |
 | Rows with a PubMed ID | 277 |
 

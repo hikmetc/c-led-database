@@ -101,7 +101,7 @@
 				<span class="caption">Against APS {Number.isFinite(activeAps) ? f.aps(activeAps) : ''}{aps !== undefined && aps !== defaultAps ? ' (custom)' : ''}</span>
 				{#if verdict === 'not_computable'}
 					<strong class="muted">Not computable</strong>
-					<span class="caption">Recorded verdict: {f.verdictLabel(slim?.aps_verdict as string)}</span>
+					<span class="caption">No numeric percent change is reported, so this row cannot be judged against the APS.</span>
 				{:else}
 					<strong class:ex={verdict === 'exceeds'}>{verdict === 'exceeds' ? '◆ Exceeds' : '○ Within'}</strong>
 				{/if}

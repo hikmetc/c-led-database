@@ -45,7 +45,7 @@
 	<p>The first eight are decided automatically from the row; the last three need a person. Animal studies are excluded altogether. Rejected rows are kept, in full, in the repository (<code>meta/rejected_rows.csv</code>).</p>
 
 	<h2>The analytical performance specification</h2>
-	<p>Each analyte carries one APS: a relative allowable bias, in percent. A row with a numeric percent change exceeds the APS when the absolute change is greater than it. The APS is data, so this site can re-judge every row against an APS you choose. Where a row reports no numeric change, it cannot be recomputed; the verdict recorded during extraction is shown and the row is marked "not computable".</p>
+	<p>Each analyte carries one APS: a relative allowable bias, in percent. A row with a numeric percent change exceeds the APS when the absolute change is greater than it. The APS is data, so this site can re-judge every row against an APS you choose. Nothing else decides it: a row that reports no numeric change cannot be judged against any APS and is marked "not computable". The wording written during extraction is kept in the data as a record and is never used to decide or count what exceeds.</p>
 	{#if index}
 		<div class="table-scroll">
 			<table class="plain-table">

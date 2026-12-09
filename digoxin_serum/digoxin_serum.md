@@ -13,7 +13,7 @@
 
 - **Selected APS:** 3.0% (allowable bias (relative), user-selected)
 
-Every row was judged against this APS. The machine-readable record is `digoxin_serum_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
+A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `digoxin_serum_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
 
 ## Contents
 
@@ -23,8 +23,9 @@ Every row was judged against this APS. The machine-readable record is `digoxin_s
 | Evidence tables | 24 |
 | Evidence rows | 4,161 |
 | Rows with a numeric percent change (plottable) | 1,765 |
-| Rows exceeding the 3.0% APS | 1,842 |
-| Rows within the 3.0% APS | 381 |
+| Rows exceeding the 3.0% APS (absolute percent change above it) | 1,402 |
+| Rows within the 3.0% APS | 363 |
+| Rows that cannot be judged (no numeric percent change) | 2,396 |
 | Rows with a DOI | 1,282 |
 | Rows with a PubMed ID | 1,842 |
 

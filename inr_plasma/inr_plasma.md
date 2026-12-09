@@ -13,7 +13,7 @@
 
 - **Selected APS:** 2.0% (allowable bias (relative), user-selected)
 
-Every row was judged against this APS. The machine-readable record is `inr_plasma_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
+A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `inr_plasma_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
 
 ## Contents
 
@@ -23,8 +23,9 @@ Every row was judged against this APS. The machine-readable record is `inr_plasm
 | Evidence tables | 19 |
 | Evidence rows | 3,669 |
 | Rows with a numeric percent change (plottable) | 2,550 |
-| Rows exceeding the 2.0% APS | 1,810 |
-| Rows within the 2.0% APS | 1,024 |
+| Rows exceeding the 2.0% APS (absolute percent change above it) | 1,569 |
+| Rows within the 2.0% APS | 981 |
+| Rows that cannot be judged (no numeric percent change) | 1,119 |
 | Rows with a DOI | 2,182 |
 | Rows with a PubMed ID | 1,532 |
 

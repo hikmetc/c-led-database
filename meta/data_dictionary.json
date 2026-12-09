@@ -44,15 +44,15 @@
     "column": "Direction of effect",
     "parquet_column": "direction_of_effect",
     "type": "enum",
-    "values": "up / down / no change / not reported",
-    "definition": "Direction of the measurement error caused by the interferent, as reported: up = falsely increased, down = falsely decreased, no change = no detectable effect."
+    "values": "↑ / ↓ / ↔ / not reported",
+    "definition": "Direction of the measurement error caused by the interferent, as reported, written as an arrow: ↑ = falsely increased, ↓ = falsely decreased, ↔ = no detectable effect. The derived column direction reads them as up, down and none."
   },
   {
     "position": 7,
     "column": "Direction (study criterion)",
     "parquet_column": "direction_study_criterion",
     "type": "enum",
-    "values": "up / down / no change / not reported",
+    "values": "↑ / ↓ / ↔ / not reported",
     "definition": "Direction judged against the criterion used by the source study itself."
   },
   {
@@ -60,7 +60,7 @@
     "column": "Direction (user APS)",
     "parquet_column": "direction_user_aps",
     "type": "enum",
-    "values": "up / down / no change / not reported",
+    "values": "↑ / ↓ / ↔ / not reported",
     "definition": "Direction judged against the analytical performance specification selected for this database (aps_percent)."
   },
   {
@@ -180,7 +180,7 @@
     "column": "Clinically significant effect?",
     "parquet_column": "clinically_significant_effect",
     "type": "enum",
-    "values": "Yes / No / Partial / Unclear / not reported",
+    "values": "Yes / No / Borderline / Unclear / not reported",
     "definition": "Appraisal of whether the effect matters clinically."
   },
   {

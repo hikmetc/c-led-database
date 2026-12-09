@@ -4,9 +4,9 @@ position,column,parquet_column,type,values,definition
 3,Platform/Brand/Method,platform_brand_method,string,verbatim,"Measurement principle, assay brand or method as reported (e.g. CO-oximetry, FPIA, immunoturbidimetry)."
 4,Analyzer/Instrument,analyzer_instrument,string,verbatim,Analyser or instrument on which the measurement was made.
 5,Assay generation/version,assay_generation_version,string,verbatim,"Assay generation, kit version or lot where the source reports it."
-6,Direction of effect,direction_of_effect,enum,up / down / no change / not reported,"Direction of the measurement error caused by the interferent, as reported: up = falsely increased, down = falsely decreased, no change = no detectable effect."
-7,Direction (study criterion),direction_study_criterion,enum,up / down / no change / not reported,Direction judged against the criterion used by the source study itself.
-8,Direction (user APS),direction_user_aps,enum,up / down / no change / not reported,Direction judged against the analytical performance specification selected for this database (aps_percent).
+6,Direction of effect,direction_of_effect,enum,↑ / ↓ / ↔ / not reported,"Direction of the measurement error caused by the interferent, as reported, written as an arrow: ↑ = falsely increased, ↓ = falsely decreased, ↔ = no detectable effect. The derived column direction reads them as up, down and none."
+7,Direction (study criterion),direction_study_criterion,enum,↑ / ↓ / ↔ / not reported,Direction judged against the criterion used by the source study itself.
+8,Direction (user APS),direction_user_aps,enum,↑ / ↓ / ↔ / not reported,Direction judged against the analytical performance specification selected for this database (aps_percent).
 9,"Interferent concentration (exact, with units)",interferent_concentration_exact_with_units,string,"verbatim, units embedded","Concentration or dose of the interferent, with the units used by the source. Free text: not directly plottable."
 10,Baseline analyte concentration,baseline_analyte_concentration,string,"verbatim, units embedded","Analyte concentration before or without the interferent, with source units. Free text."
 11,Final analyte concentration,final_analyte_concentration,string,"verbatim, units embedded","Analyte concentration in the presence of the interferent, with source units. Free text."
@@ -21,7 +21,7 @@ position,column,parquet_column,type,values,definition
 20,Study method details,study_method_details,string,verbatim,"How the interference was produced and measured: spiking, in vivo exposure, patient samples, comparison arms."
 21,Physiologically realistic concentration?,physiologically_realistic_concentration,enum,Yes / Partial / Borderline / Unclear / not reported,Appraisal: whether the interferent concentration tested can occur in patients.
 22,Study design appropriate?,study_design_appropriate,enum,Appropriate / Partially appropriate / Inappropriate / Unclear / not reported,Appraisal of the study design for an interference claim.
-23,Clinically significant effect?,clinically_significant_effect,enum,Yes / No / Partial / Unclear / not reported,Appraisal of whether the effect matters clinically.
+23,Clinically significant effect?,clinically_significant_effect,enum,Yes / No / Borderline / Unclear / not reported,Appraisal of whether the effect matters clinically.
 24,Real-world conditions reflected?,real_world_conditions_reflected,enum,Yes / No / Partial / Unclear / not reported,Appraisal of how well the experiment reflects routine practice.
 25,Additional sources of bias,additional_sources_of_bias,string,verbatim,Other biases the source reports or that are evident in it.
 26,Notes,notes,string,verbatim,Free-text notes recorded during extraction.

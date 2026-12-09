@@ -13,7 +13,7 @@
 
 - **Selected APS:** 0.4% (allowable bias (relative), user-selected)
 
-Every row was judged against this APS. The machine-readable record is `potassium_serum_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
+A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `potassium_serum_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
 
 ## Contents
 
@@ -23,8 +23,9 @@ Every row was judged against this APS. The machine-readable record is `potassium
 | Evidence tables | 12 |
 | Evidence rows | 304 |
 | Rows with a numeric percent change (plottable) | 181 |
-| Rows exceeding the 0.4% APS | 186 |
-| Rows within the 0.4% APS | 29 |
+| Rows exceeding the 0.4% APS (absolute percent change above it) | 177 |
+| Rows within the 0.4% APS | 4 |
+| Rows that cannot be judged (no numeric percent change) | 123 |
 | Rows with a DOI | 293 |
 | Rows with a PubMed ID | 203 |
 

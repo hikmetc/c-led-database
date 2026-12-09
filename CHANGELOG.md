@@ -2,7 +2,28 @@
 
 ## Unreleased
 
+### Changed
+- "Exceeds the APS" is decided in one way everywhere: the absolute value of the numeric percent
+  change is greater than the APS. The per-analyte documents counted rows by the wording written
+  during extraction; they now count by this rule and add the number of rows that cannot be
+  judged (no numeric percent change). The website no longer shows a "recorded verdict" for such
+  rows; they are "not computable". `aps_verdict` stays in the data as a record only.
+- Manager: Publish works from `main` only, rebuilds and validates before sending, and says when
+  program changes go out with the data. Discard keeps a backup reference first.
+- Manager: the plan and the README now say plainly that the tool list of an unattended session
+  is not a sandbox. Sessions are started with `--strict-mcp-config`.
+
 ### Fixed
+- Manager: a session is recognised by process id and start time, so a reused process id is not
+  taken for a running session; Stop waits for the session to end and forces it if needed.
+- Manager: a plan made on another commit is refused; one manager per repository at a time; the
+  research view no longer shows another analyte's run as the session's; a model is marked
+  unavailable only when the answer says so (not at a usage limit or offline); session logs with
+  Unicode line separators are read whole; copied MCP definitions are private to the user; the
+  interference list matches analytes by name without a bracketed qualifier, not by word subsets.
+- Data dictionary: the direction columns hold arrows, and "Clinically significant effect?" holds
+  Borderline, not Partial. Structure document: the browser reader is no longer called DuckDB-WASM.
+- Website: the Downloads page no longer says a release is yet to be published.
 - Build: a DOI that contains parentheses is no longer cut at the first closing parenthesis
   (`10.1016/S0379-0738(03)00011-2` was published as `10.1016/S0379-0738(03`). 149 rows of two
   sources now carry their whole DOI. The evidence tables are unchanged.
