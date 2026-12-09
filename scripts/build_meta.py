@@ -4,7 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import registry as R
-from parquet_export import parquet_name
+from parquet_export import parquet_name, default_aps
 DST   = ROOT
 META = os.path.join(DST, "meta")
 
@@ -24,7 +24,11 @@ for a in sorted(R.ANALYTES):
         analyte_id=d["prefix"], analyte_folder=a, component=d["component"], system=d["system"],
         kind_of_property=d["kind_of_property"], unit=d["unit"],
         aps_percent=d["aps_percent"],
-        aps_type="allowable bias (relative), user-selected",
+        aps_type=("allowable difference (absolute), user-selected" if default_aps(d)[0] == "absolute"
+                  else "allowable bias (relative), user-selected"),
+        aps_kind=default_aps(d)[0],
+        aps_absolute=default_aps(d)[1] if default_aps(d)[0] == "absolute" else "",
+        aps_absolute_unit=default_aps(d)[2] or "",
         aps_note=d["aps_note"], synonyms=d["synonyms"],
         interferent_count=len(ints), evidence_tables=len(tables), evidence_rows=rows)
     ana_rows.append(rec)
@@ -98,7 +102,7 @@ assert [d[0] for d in DICT] == hdr, "dictionary does not match the CSV header"
 print("data dictionary matches the 29-column header exactly")
 print("analytes.csv / analytes.json written:", len(ana_rows), "analytes")
 for r in ana_rows:
-    print(f"  {r['analyte_folder']:26s} APS {r['aps_percent']:>5}%  interferents {r['interferent_count']:3d}  rows {r['evidence_rows']:5d}  unit {r['unit']}")
+    print(f"  {r['analyte_folder']:26s} APS {(str(r['aps_absolute']) + ' ' + r['aps_absolute_unit']) if r['aps_kind'] == 'absolute' else str(r['aps_percent']) + '%':>9}  interferents {r['interferent_count']:3d}  rows {r['evidence_rows']:5d}  unit {r['unit']}")
 
 # ---------- table index + local full-text index ----------
 syn = {}

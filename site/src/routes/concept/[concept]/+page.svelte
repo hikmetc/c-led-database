@@ -4,7 +4,7 @@
 	import { getSite } from '$lib/context';
 	import type { SlimRow } from '$lib/types';
 	import { conceptRows } from '$lib/data/queries';
-	import { summarize } from '$lib/aps';
+	import { defaultSpec, judgeRow, measuredValue, summarizeValues } from '$lib/aps';
 	import { quantile } from '$lib/scales';
 	import { drawerRow } from '$lib/stores';
 	import * as f from '$lib/format';
@@ -53,7 +53,9 @@
 			.filter((a) => concept.byAnalyte.has(a.analyte_id))
 			.map((a) => {
 				const mine = rows.filter((r) => r.analyte_id === a.analyte_id);
-				const s = summarize(mine, a.aps_percent);
+				// each analyte is judged against its own default APS, a percentage or an absolute value
+				const d = defaultSpec(a);
+				const s = summarizeValues(mine.map((r) => measuredValue(r, d.kind, d.unit)), d.value);
 				const v = mine.filter((r) => r.pct_change !== null).map((r) => r.pct_change!).sort((x, y) => x - y);
 				return { analyte: a, interferents: concept.byAnalyte.get(a.analyte_id)!, s, v };
 			});
@@ -63,13 +65,17 @@
 		return { plottable, notPlottable: rows.length - plottable };
 	});
 	const exceeds = $derived(perAnalyte.reduce((n, p) => n + p.s.exceeds, 0));
-	const groups = $derived(perAnalyte.filter((p) => p.s.plottable > 0).map((p) => ({ key: p.analyte.analyte_id, label: `${p.analyte.component}  ·  APS ${f.aps(p.analyte.aps_percent)}  ·  ${p.s.exceeds}/${p.s.plottable}`, aps: p.analyte.aps_percent })));
+	const groups = $derived(perAnalyte.filter((p) => p.s.plottable > 0).map((p) => ({ key: p.analyte.analyte_id, label: `${p.analyte.component}  ·  APS ${f.apsSpec(defaultSpec(p.analyte))}  ·  ${p.s.exceeds}/${p.s.plottable}`, aps: defaultSpec(p.analyte).kind === 'percent' ? p.analyte.aps_percent : NaN })));
+	// an analyte whose default APS is absolute has no band on this percent axis; its marks are
+	// drawn by the absolute judgement
+	const absoluteDefault = $derived(new Map(perAnalyte.filter((p) => defaultSpec(p.analyte).kind === 'absolute').map((p) => [p.analyte.analyte_id, defaultSpec(p.analyte)])));
 	const cut = (s: string | null, n = 70) => (f.isNotReported(s) ? f.NOT_REPORTED : s!.length > n ? s!.slice(0, n - 1) + '…' : s!);
 	const points: StripPoint[] = $derived(
 		rows.filter((r) => r.pct_change !== null).map((r) => ({
 			id: r.row_id,
 			group: r.analyte_id,
 			pct: r.pct_change!,
+			...(absoluteDefault.has(r.analyte_id) ? { exceeds: judgeRow(r, absoluteDefault.get(r.analyte_id)!) === 'exceeds' } : {}),
 			tip: `${f.pct(r.pct_change)} · ${f.directionLabel(r.direction)}\n${cut(r.interferent_canonical)}\nAnalyzer: ${cut(r.analyzer)}\n${r.doi ? `DOI ${r.doi}` : r.pmid ? `PMID ${r.pmid}` : 'Full reference only'}`
 		}))
 	);
@@ -97,7 +103,7 @@
 					alt="Strip charts of percent change for {concept.label}, one row per analyte on a shared axis, each with its own APS band. Use View as table for the numbers."
 					caption="n = {f.int(total.plottable)} results with a numeric change; {f.int(total.notPlottable)} rows have no numeric value and are not drawn. One row per analyte, shared x axis; each shaded band is ± that analyte's default APS. ◆ outside the band, ○ inside."
 					columns={['Analyte', 'Default APS', 'Rows', 'Numeric results', 'Exceed APS', 'Share', 'Minimum', 'Median', 'Maximum']}
-					rows={perAnalyte.map((p) => [p.analyte.component, f.aps(p.analyte.aps_percent), p.s.rows, p.s.plottable, p.s.exceeds, f.share(p.s.share), p.v.length ? f.pct(p.v[0]) : 'n/a', p.v.length ? f.pct(quantile(p.v, 0.5)) : 'n/a', p.v.length ? f.pct(p.v[p.v.length - 1]) : 'n/a'])}
+					rows={perAnalyte.map((p) => [p.analyte.component, f.apsSpec(defaultSpec(p.analyte)), p.s.rows, p.s.plottable, p.s.exceeds, f.share(p.s.share), p.v.length ? f.pct(p.v[0]) : 'n/a', p.v.length ? f.pct(quantile(p.v, 0.5)) : 'n/a', p.v.length ? f.pct(p.v[p.v.length - 1]) : 'n/a'])}
 				>
 					{#snippet controls()}
 						<div class="scale" role="group" aria-label="Axis scale">

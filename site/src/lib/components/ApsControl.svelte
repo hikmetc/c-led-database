@@ -1,27 +1,28 @@
 <script lang="ts">
-	import { APS_MAX, APS_MIN, APS_STEP, clampAps, cleanAbsolute, type ApsSpec } from '$lib/aps';
+	import { APS_MAX, APS_MIN, APS_STEP, clampAps, cleanAbsolute, sameSpec, type ApsSpec } from '$lib/aps';
 	import * as f from '$lib/format';
 
 	/**
 	 * The APS the rows are judged against: a percentage, or an absolute value in one of the units
 	 * in which the rows report an absolute change. `onchange` receives null for "back to default".
 	 */
-	let { spec, defaultAps, max, units, onchange }: {
+	let { spec, fallback, max, units, onchange }: {
 		spec: ApsSpec;
-		defaultAps: number;
+		/** the analyte's default APS */
+		fallback: ApsSpec;
 		max: number;
 		units: { unit: string; n: number }[];
 		onchange: (v: { kind: 'percent' | 'absolute'; value: number | null; unit: string | null }) => void;
 	} = $props();
 	const uid = $props.id();
 	const absolute = $derived(spec.kind === 'absolute');
-	const isDefault = $derived(!absolute && spec.value === defaultAps);
+	const isDefault = $derived(sameSpec(spec, fallback));
 
 	function setPercent(raw: string) {
 		const n = Number(raw);
 		if (!Number.isFinite(n) || n <= 0) return;
 		const v = clampAps(n);
-		onchange({ kind: 'percent', value: v === defaultAps ? null : v, unit: null });
+		onchange({ kind: 'percent', value: v, unit: null });
 	}
 	function setAbsolute(raw: string) {
 		const v = cleanAbsolute(Number(String(raw).replace(',', '.')));
@@ -30,6 +31,7 @@
 	function setKind(kind: 'percent' | 'absolute') {
 		if (kind === spec.kind) return;
 		// the number of one kind means nothing in the other, so it is not carried over
+		if (kind === fallback.kind) return onchange({ kind, value: null, unit: fallback.unit });
 		onchange(kind === 'percent' ? { kind, value: null, unit: null } : { kind, value: null, unit: units[0]?.unit ?? null });
 	}
 </script>
@@ -68,11 +70,11 @@
 		{#if isDefault}
 			Default APS
 		{:else if absolute}
-			{Number.isFinite(spec.value) ? 'Custom, absolute' : 'Enter an absolute APS'} (default {f.aps(defaultAps)})
-			<button type="button" class="reset" onclick={() => onchange({ kind: 'percent', value: null, unit: null })}>Reset</button>
+			{Number.isFinite(spec.value) ? 'Custom, absolute' : 'Enter an absolute APS'} (default {f.apsSpec(fallback)})
+			<button type="button" class="reset" onclick={() => onchange({ kind: fallback.kind, value: null, unit: fallback.unit })}>Reset</button>
 		{:else}
-			Custom (default {f.aps(defaultAps)})
-			<button type="button" class="reset" onclick={() => onchange({ kind: 'percent', value: null, unit: null })}>Reset</button>
+			Custom (default {f.apsSpec(fallback)})
+			<button type="button" class="reset" onclick={() => onchange({ kind: fallback.kind, value: null, unit: fallback.unit })}>Reset</button>
 		{/if}
 	</span>
 </div>

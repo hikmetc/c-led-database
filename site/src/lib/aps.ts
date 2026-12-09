@@ -33,6 +33,18 @@ export interface Measured {
 	abs_unit?: string | null;
 }
 
+/** The APS an analyte is judged against by default: an absolute value when its record carries one. */
+export function defaultSpec(a: { aps_percent: number; aps_kind?: string; aps_absolute?: number | string | null; aps_absolute_unit?: string | null } | null | undefined): ApsSpec {
+	const abs = Number(a?.aps_absolute);
+	if (a && a.aps_kind === 'absolute' && a.aps_absolute !== null && a.aps_absolute !== '' && Number.isFinite(abs) && abs > 0 && a.aps_absolute_unit)
+		return { kind: 'absolute', value: abs, unit: a.aps_absolute_unit };
+	return { kind: 'percent', value: a?.aps_percent ?? NaN, unit: null };
+}
+
+export function sameSpec(a: ApsSpec, b: ApsSpec): boolean {
+	return a.kind === b.kind && a.unit === b.unit && (a.value === b.value || (Number.isNaN(a.value) && Number.isNaN(b.value)));
+}
+
 export function percentSpec(value: number): ApsSpec {
 	return { kind: 'percent', value, unit: null };
 }

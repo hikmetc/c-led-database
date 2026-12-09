@@ -32,6 +32,9 @@ csv.field_size_limit(10 ** 7)
 spec = importlib.util.spec_from_file_location("cled_import_archive", os.path.join(SCRIPTS, "import_archive.py"))
 IA = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(IA)
+spec = importlib.util.spec_from_file_location("cled_parquet_export", os.path.join(SCRIPTS, "parquet_export.py"))
+PX = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(PX)                       # the units an absolute APS can be given in, and the default APS of an analyte
 spec = importlib.util.spec_from_file_location("cled_screening", os.path.join(SCRIPTS, "screening.py"))
 SC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SC)
@@ -240,7 +243,9 @@ def database():
         causes = [{"key": k, "name": v[0], "concept": v[1], "tables": used.get(k, 0)} for k, v in sorted(R.CANON[folder].items(), key=lambda x: x[1][0].lower())]
         reg = R.ANALYTES[folder]
         out.append({"folder": folder, "id": a["analyte_id"], "component": a["component"], "system": a["system"],
-                    "unit": a["unit"], "aps": a["aps_percent"], "rows": a["evidence_rows"], "tables": tables, "causes": causes,
+                    "unit": a["unit"], "aps": a["aps_percent"], "aps_text": aps_text(reg), "aps_kind": PX.default_aps(reg)[0],
+                    "aps_absolute": reg.get("aps_absolute"), "aps_absolute_unit": reg.get("aps_absolute_unit", ""), "abs_units": PX.ABS_UNIT_NAMES,
+                    "rows": a["evidence_rows"], "tables": tables, "causes": causes,
                     "kind_of_property": reg["kind_of_property"], "aps_note": reg.get("aps_note", ""), "synonyms": reg.get("synonyms", "")})
     return out
 
@@ -453,11 +458,21 @@ def screening_all():
     return {"tables": out, "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"]} for k, v in SC.CRITERIA.items()}}
 
 
+def aps_text(a):
+    """The default APS of a registry record as text: "1.5 %" or "0.03 pH"."""
+    kind, value, unit = PX.default_aps(a)
+    return f"{value:g} {unit}" if kind == "absolute" else f"{value:g} %"
+
+
 def analyte_block(folder, a):
     q = IA.pystr
+    absolute = ""
+    if PX.default_aps(a)[0] == "absolute":            # written only when the default APS is an absolute value
+        absolute = f'    aps_absolute={float(a["aps_absolute"])!r}, aps_absolute_unit={q(a["aps_absolute_unit"])},\n'
     return (f' {q(folder)}: dict(\n    prefix={q(a["prefix"])}, component={q(a["component"])}, system={q(a["system"])},\n'
             f'    kind_of_property={q(a["kind_of_property"])}, unit={q(a["unit"])},\n'
-            f'    aps_percent={float(a["aps_percent"])!r}, aps_note={q(a.get("aps_note", ""))},\n    synonyms={q(a.get("synonyms", ""))}),\n')
+            f'    aps_percent={float(a["aps_percent"])!r}, aps_note={q(a.get("aps_note", ""))},\n' + absolute
+            + f'    synonyms={q(a.get("synonyms", ""))}),\n')
 
 
 def _section(text, name):
@@ -483,6 +498,8 @@ def registry_edit_analyte(folder, changes):
     expected = {f: dict(v) for f, v in R.ANALYTES.items()}
     expected[folder] = {k: new.get(k, "") for k in ("prefix", "component", "system", "kind_of_property", "unit", "aps_percent", "aps_note", "synonyms")}
     expected[folder]["aps_percent"] = float(expected[folder]["aps_percent"])
+    if PX.default_aps(new)[0] == "absolute":
+        expected[folder].update(aps_absolute=float(new["aps_absolute"]), aps_absolute_unit=str(new["aps_absolute_unit"]))
     return text, expected, R
 
 
@@ -1016,6 +1033,25 @@ def plan(body):
                 raise Problem("The APS must be greater than 0 and at most 1000 percent.")
             if abs(aps - float(old["aps_percent"])) > 1e-12:
                 changes["aps_percent"] = aps
+        # the default APS is a percentage, or an absolute value in one of the units the rows are read in
+        was_absolute = PX.default_aps(old)[0] == "absolute"
+        if body.get("aps_kind") == "absolute":
+            try:
+                value = float(str(body.get("aps_absolute", "")).replace(",", "."))
+            except ValueError:
+                raise Problem("The absolute APS must be a number.")
+            if not (0 < value < 1e6) or value != value:
+                raise Problem("The absolute APS must be greater than 0.")
+            unit = str(body.get("aps_absolute_unit") or "")
+            if unit not in PX.ABS_UNIT_NAMES:
+                raise Problem("Please choose the unit of the absolute APS from the list.")
+            if not was_absolute or abs(value - float(old["aps_absolute"])) > 1e-12:
+                changes["aps_absolute"] = value
+            if not was_absolute or unit != old.get("aps_absolute_unit"):
+                changes["aps_absolute_unit"] = unit
+                changes.setdefault("aps_absolute", value)
+        elif body.get("aps_kind") == "percent" and was_absolute:
+            changes["aps_absolute"], changes["aps_absolute_unit"] = None, ""
         for k in ("component", "system", "kind_of_property", "unit"):
             if k in changes and not changes[k]:
                 raise Problem(f"{k.replace('_', ' ')} cannot be empty.")
@@ -1025,10 +1061,22 @@ def plan(body):
         body = dict(body, changes=changes)
         n = sum(1 for _ in glob.glob(os.path.join(ROOT, folder, "database", "*.csv")))
         lines = [f"Analyte: {old['component']} ({folder}, id prefix {old['prefix']})"]
-        lines += [f"{k.replace('_', ' ')}:  \"{old.get(k, '')}\"  \u2192  \"{v}\"" for k, v in changes.items()]
+        lines += [f"{k.replace('_', ' ')}:  \"{old.get(k, '')}\"  \u2192  \"{v}\"" for k, v in changes.items() if not k.startswith("aps_absolute")]
+        new_default = aps_text(dict(old, **changes))
+        if new_default != aps_text(old):
+            lines.append(f"default APS:  {aps_text(old)}  \u2192  {new_default}")
         lines.append("The folder name and the id prefix stay the same, so no row id changes.")
         warnings = []
-        if "aps_percent" in changes:
+        if "aps_absolute" in changes or "aps_absolute_unit" in changes:
+            if PX.default_aps(dict(old, **changes))[0] == "absolute":
+                unit = dict(old, **changes)["aps_absolute_unit"]
+                warnings.append(f"The default APS of this analyte becomes an absolute value, {new_default}. Every row of its {n} tables is then judged "
+                                f"by its absolute change, and only rows that report one in {unit} can be judged; the others are \"not computable\". "
+                                "Readers of the website can still switch to a percentage. The verdict text inside the tables is not rewritten, "
+                                "and criterion 17 of the screening (verdict against the percent change) no longer applies to this analyte.")
+            else:
+                warnings.append(f"The default APS of this analyte goes back to a percentage, {new_default}. Every row is judged by its percent change again.")
+        if "aps_percent" in changes and PX.default_aps(dict(old, **changes))[0] == "percent":
             warnings.append(f"The APS changes from {old['aps_percent']} % to {changes['aps_percent']} %. Every numeric verdict of this analyte "
                             f"(all {n} tables) is recomputed against the new APS, on this Mac now and on the website after publishing. "
                             "The verdict text inside the tables was written for the old APS and is not rewritten; the screening may flag "

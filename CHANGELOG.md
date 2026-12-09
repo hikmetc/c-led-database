@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Changed
+- The default APS of an analyte can be an absolute value. Its registry record may carry
+  `aps_absolute` and `aps_absolute_unit`; when it does, `exceeds_aps`, the per-analyte documents,
+  the matrix and the concept pages judge its rows by their absolute change in that unit, and the
+  website opens the analyte with that APS (the reader can still switch to a percentage,
+  `?apsin=pct`). `analytes.csv` / `.json` gain `aps_kind`, `aps_absolute`, `aps_absolute_unit`.
+  No analyte uses it yet: all nine defaults are still percentages.
+- Manager: "Edit analyte" offers the default APS as Percent or Absolute (value and one of the
+  recognised units), through the usual plan, build and local commit.
 - The APS can be a percentage or an absolute value. On every analyte and interferent page the
   reader chooses "Percent" or "Absolute"; an absolute APS is entered with one of the units in
   which the rows report an absolute change (for example 0.03 pH, 1 % point of COHb, 0.2 INR,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { defaultSpec } from '$lib/aps';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import { getSite } from '$lib/context';
@@ -32,7 +33,7 @@
 			<div><dt>System</dt><dd>{analyte.system || f.NOT_REPORTED}</dd></div>
 			<div><dt>Unit</dt><dd>{analyte.unit || f.NOT_REPORTED}</dd></div>
 			<div><dt>Kind of property</dt><dd>{analyte.kind_of_property || f.NOT_REPORTED}</dd></div>
-			<div><dt>Default APS</dt><dd data-testid="default-aps">{Number.isFinite(analyte.aps_percent) ? f.aps(analyte.aps_percent) : 'n/a'}</dd></div>
+			<div><dt>Default APS</dt><dd data-testid="default-aps">{Number.isFinite(defaultSpec(analyte).value) ? f.apsSpec(defaultSpec(analyte)) : 'n/a'}</dd></div>
 			<div><dt>Evidence rows</dt><dd data-testid="analyte-rows">{f.int(analyte.rows)}</dd></div>
 			<div><dt>Interference causes</dt><dd>{f.int(analyte.interferents.length)}</dd></div>
 		</dl>

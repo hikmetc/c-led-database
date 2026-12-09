@@ -7,6 +7,8 @@
 		group: string;
 		pct: number;
 		tip: string;
+		/** set when the row is judged by something other than this plotted value against the band */
+		exceeds?: boolean;
 	}
 	export interface StripGroup {
 		key: string;
@@ -47,7 +49,7 @@
 		const data = points.map((p) => {
 			const clipped = p.pct > hi ? 1 : p.pct < lo ? -1 : 0;
 			if (clipped) n += 1;
-			return { ...p, x: clipped > 0 ? hi : clipped < 0 ? lo : p.pct, y: jitter(p.id), clipped, exceeds: Math.abs(p.pct) > (apsOf.get(p.group) ?? Infinity) };
+			return { ...p, x: clipped > 0 ? hi : clipped < 0 ? lo : p.pct, y: jitter(p.id), clipped, exceeds: p.exceeds ?? Math.abs(p.pct) > (apsOf.get(p.group) ?? Infinity) };
 		});
 		return { data, lo, hi, n };
 	});

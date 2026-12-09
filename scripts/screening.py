@@ -303,7 +303,9 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
     seen_elsewhere = existing_keys(root, analyte["folder"], exclude_file)
     names = {_norm(x) for x in [analyte.get("component"), analyte.get("prefix"), analyte["folder"].split("_")[0]]
              + (analyte.get("synonyms") or "").split(";") if _norm(x)}
-    aps = analyte.get("aps_percent")
+    # criterion 17 compares a percent change with a percent APS; when the analyte's APS is an
+    # absolute value, the recorded verdicts were not written against a percentage and are not checked
+    aps = None if analyte.get("aps_absolute") not in (None, "") else analyte.get("aps_percent")
     seen_here = {}
     out = []
 

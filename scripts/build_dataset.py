@@ -244,7 +244,7 @@ for a in sorted(R.TABLE_MAP):
                  "pct_change": pct, "pct_change_source": pct_src,
                  "plottable": pct is not None,
                  "aps_verdict": verdict,
-                 "exceeds_aps": (abs(pct) > d["aps_percent"]) if pct is not None else None,
+                 "exceeds_aps": PX.exceeds_default(d, pct, abs_change, abs_unit),
                  "abs_change": abs_change, "abs_unit": abs_unit, "abs_change_source": abs_src,
                  "realistic_concentration": appraisal(raw.get("Physiologically realistic concentration?")),
                  "design_appropriate": appraisal(raw.get("Study design appropriate?")),

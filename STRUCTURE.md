@@ -110,7 +110,7 @@ A table is normally one interferent. Where a table genuinely covers several dist
 
 | File | What it holds |
 |---|---|
-| `analytes.csv` / `.json` | one record per analyte: component, system, kind of property, unit, APS, synonyms, counts |
+| `analytes.csv` / `.json` | one record per analyte: component, system, kind of property, unit, APS (`aps_percent`, and `aps_kind`, `aps_absolute`, `aps_absolute_unit` for an analyte whose default APS is an absolute value), synonyms, counts |
 | `interferents.csv` | every canonical interference cause: `interferent_id`, canonical name, cross-analyte `concept`, row count, number of wording variants |
 | `interferent_synonyms.csv` | **the join key**: every verbatim interferent wording in the data, mapped to its canonical id |
 | `table_index.csv` | each evidence table, its default interferent id, and whether wording overrides apply |

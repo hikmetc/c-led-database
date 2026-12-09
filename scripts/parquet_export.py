@@ -23,6 +23,28 @@ ROW_GROUP_ALL = 8_192           # rows per row group in slim_all (sorted, so fil
 ROW_GROUP_DETAIL = 2_000       # detail files are sorted by row_id, so a single-row lookup
                                # fetches one small row group instead of the whole file
 
+# The units an absolute change is read into (abs_unit), and so the units an absolute APS can be
+# given in. build_dataset.py holds the spellings that are read as each of them.
+ABS_UNIT_NAMES = ["pH", "%", "mmHg", "kPa", "mmol/L", "nmol/L", "ng/mL", "ng/L", "INR", "s"]
+
+
+def default_aps(analyte):
+    """The APS an analyte is judged against by default, from its registry record:
+    ("absolute", value, unit) when aps_absolute and aps_absolute_unit are set, else
+    ("percent", aps_percent, None)."""
+    value, unit = analyte.get("aps_absolute"), analyte.get("aps_absolute_unit")
+    if value not in (None, "") and unit:
+        return "absolute", float(value), str(unit)
+    return "percent", float(analyte["aps_percent"]), None
+
+
+def exceeds_default(analyte, pct, abs_change, abs_unit):
+    """True / False / None (cannot be judged) for one row against the analyte's default APS."""
+    kind, value, unit = default_aps(analyte)
+    v = pct if kind == "percent" else (abs_change if abs_unit == unit else None)
+    return None if v is None else abs(v) > value
+
+
 # source column -> Parquet column. Everything is snake_case; three names are made explicit
 # so they cannot be confused with the normalised field of the same meaning in the slim file.
 _OVERRIDES = {

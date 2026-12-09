@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampAps, cleanAbsolute, judge, judgeRow, measuredValue, percentSpec, resolveAps, sliderMax, summarize, summarizeValues, unitCounts, type ApsSpec } from '../../src/lib/aps';
+import { defaultSpec, sameSpec, clampAps, cleanAbsolute, judge, judgeRow, measuredValue, percentSpec, resolveAps, sliderMax, summarize, summarizeValues, unitCounts, type ApsSpec } from '../../src/lib/aps';
 
 describe('custom-APS recomputation', () => {
 	it('never judges a missing value, and never treats it as zero', () => {
@@ -91,5 +91,20 @@ describe('percent or absolute APS', () => {
 		expect(unitCounts([ph, kpa, kpa, noAbs, unknownUnit])).toEqual([{ unit: 'kPa', n: 2 }, { unit: 'pH', n: 1 }]);
 		const s = summarizeValues([0.5, -0.02, null, 0.03], 0.03);
 		expect([s.rows, s.plottable, s.exceeds, s.within, s.notPlottable]).toEqual([4, 3, 1, 2, 1]);
+	});
+});
+
+describe('the default APS of an analyte', () => {
+	it('is a percentage unless the record carries an absolute value and its unit', () => {
+		expect(defaultSpec({ aps_percent: 1.5 })).toEqual({ kind: 'percent', value: 1.5, unit: null });
+		expect(defaultSpec({ aps_percent: 1.5, aps_kind: 'percent', aps_absolute: '', aps_absolute_unit: '' })).toEqual({ kind: 'percent', value: 1.5, unit: null });
+		expect(defaultSpec({ aps_percent: 1.5, aps_kind: 'absolute', aps_absolute: 0.03, aps_absolute_unit: 'pH' })).toEqual({ kind: 'absolute', value: 0.03, unit: 'pH' });
+		expect(defaultSpec({ aps_percent: 1.5, aps_kind: 'absolute', aps_absolute: 0.03, aps_absolute_unit: '' }).kind).toBe('percent');
+		expect(defaultSpec({ aps_percent: 1.5, aps_kind: 'absolute', aps_absolute: 0, aps_absolute_unit: 'pH' }).kind).toBe('percent');
+	});
+	it('two APS are the same only in kind, unit and value', () => {
+		expect(sameSpec({ kind: 'absolute', value: 0.03, unit: 'pH' }, { kind: 'absolute', value: 0.03, unit: 'pH' })).toBe(true);
+		expect(sameSpec({ kind: 'absolute', value: 0.03, unit: 'pH' }, { kind: 'absolute', value: 0.03, unit: 'kPa' })).toBe(false);
+		expect(sameSpec({ kind: 'percent', value: 3, unit: null }, { kind: 'absolute', value: 3, unit: '%' })).toBe(false);
 	});
 });

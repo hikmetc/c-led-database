@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { defaultSpec } from '$lib/aps';
 	import { base } from '$app/paths';
 	import { getSite } from '$lib/context';
 	import { SITE_NAME, SITE_STAGE } from '$lib/env';
@@ -64,7 +65,7 @@
 							<h3>{a.component}</h3>
 							<p class="sys">{a.system}{a.unit ? ` · ${a.unit}` : ''}</p>
 							<dl>
-								<div><dt>Default APS</dt><dd>{Number.isFinite(a.aps_percent) ? f.aps(a.aps_percent) : 'n/a'}</dd></div>
+								<div><dt>Default APS</dt><dd>{Number.isFinite(defaultSpec(a).value) ? f.apsSpec(defaultSpec(a)) : 'n/a'}</dd></div>
 								<div><dt>Evidence rows</dt><dd>{f.int(a.rows)}</dd></div>
 							</dl>
 							{#if a.interferents.length}

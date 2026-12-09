@@ -7,7 +7,7 @@
 	import type { Interferent, SlimRow } from '$lib/types';
 	import { analyteFacets, analyteRows, exportRows, warmAnalyte, type FacetOption } from '$lib/data/queries';
 	import { decodeState, defaultState, encodeState, activeFilterCount, emptyFilters, FILTER_KEYS, type FilterKey, type ViewState } from '$lib/urlstate';
-	import { measuredValue, sliderMax, summarizeValues, clampAps, cleanAbsolute, unitCounts, type ApsSpec } from '$lib/aps';
+	import { measuredValue, sliderMax, summarizeValues, clampAps, cleanAbsolute, unitCounts, defaultSpec, sameSpec, type ApsSpec } from '$lib/aps';
 	import { quantile } from '$lib/scales';
 	import { drawerRow } from '$lib/stores';
 	import * as f from '$lib/format';
@@ -48,7 +48,7 @@
 		if (site.data.manifest) warmAnalyte(site.data.manifest, analyte.analyte_id);
 		void import('@observablehq/plot');
 		view = decodeState(new URL(location.href).searchParams);
-		if (view.aps !== null) view.aps = view.apsKind === 'absolute' ? (Number.isFinite(cleanAbsolute(view.aps)) ? cleanAbsolute(view.aps) : null) : clampAps(view.aps);
+		if (view.aps !== null) view.aps = (view.apsKind ?? defaultSpec(analyte).kind) === 'absolute' ? (Number.isFinite(cleanAbsolute(view.aps)) ? cleanAbsolute(view.aps) : null) : clampAps(view.aps);
 		hydrated = true;
 		if (window.matchMedia('(max-width: 760px)').matches && filtersEl) filtersEl.open = false;
 	});
@@ -69,11 +69,24 @@
 	// The APS is a percentage or an absolute value in a unit, as the reader chooses. The units
 	// offered are those in which the rows of this analyte report an absolute change.
 	let allUnits = $state<{ unit: string; n: number }[]>([]);
-	const kind = $derived<'percent' | 'absolute'>(view.apsKind === 'absolute' ? 'absolute' : 'percent');
-	const unit = $derived(kind === 'absolute' ? (view.apsUnit ?? allUnits[0]?.unit ?? null) : null);
-	const aps = $derived(kind === 'absolute' ? (view.aps ?? NaN) : (view.aps ?? analyte.aps_percent));
+	// The analyte's default may itself be a percentage or an absolute value; the URL holds only
+	// what differs from it.
+	const fallback = $derived(defaultSpec(analyte));
+	const kind = $derived<'percent' | 'absolute'>(view.apsKind ?? fallback.kind);
+	const unit = $derived(kind === 'absolute' ? (view.apsUnit ?? (fallback.kind === 'absolute' ? fallback.unit : null) ?? allUnits[0]?.unit ?? null) : null);
+	const aps = $derived(
+		view.aps ?? (kind === 'percent' ? analyte.aps_percent : fallback.kind === 'absolute' && unit === fallback.unit ? fallback.value : NaN)
+	);
 	const spec = $derived<ApsSpec>({ kind, value: aps, unit });
-	const isCustom = $derived(kind === 'absolute' || view.aps !== null);
+	const isCustom = $derived(!sameSpec(spec, fallback));
+	function setAps(v: { kind: 'percent' | 'absolute'; value: number | null; unit: string | null }) {
+		const def = fallback;
+		view.apsKind = v.kind === def.kind ? null : v.kind;
+		view.apsUnit = v.kind === 'absolute' && !(def.kind === 'absolute' && v.unit === def.unit) ? v.unit : null;
+		// the default value of that kind and unit is not written to the URL
+		const defValue = v.kind === 'percent' ? analyte.aps_percent : def.kind === 'absolute' && v.unit === def.unit ? def.value : NaN;
+		view.aps = v.value === null || v.value === defValue ? null : v.value;
+	}
 	const changeUnit = $derived(kind === 'absolute' ? (unit ?? '') : '%');
 	// The numbers follow the slider at once; the strip chart (thousands of marks) is redrawn
 	// only when the slider rests, so dragging stays smooth.
@@ -264,7 +277,7 @@
 
 <div class="toolbar">
 	<div class="wrap bar">
-		<ApsControl {spec} defaultAps={analyte.aps_percent} max={apsCeiling || 20} units={allUnits} onchange={(v) => { view.apsKind = v.kind === 'absolute' ? 'absolute' : null; view.apsUnit = v.kind === 'absolute' ? v.unit : null; view.aps = v.value; }} />
+		<ApsControl {spec} {fallback} max={apsCeiling || 20} units={allUnits} onchange={setAps} />
 		<details class="filters" open bind:this={filtersEl}>
 			<summary class="btn">Filters{#if activeFilterCount(view.filters)}<span class="n">{activeFilterCount(view.filters)}</span>{/if}</summary>
 			<div class="menus">

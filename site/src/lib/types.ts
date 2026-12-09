@@ -29,6 +29,10 @@ export interface Analyte {
 	kind_of_property: string;
 	unit: string;
 	aps_percent: number;
+	/** 'absolute' when the analyte's default APS is an absolute value (aps_absolute, aps_absolute_unit) */
+	aps_kind?: string;
+	aps_absolute?: number | string | null;
+	aps_absolute_unit?: string | null;
 	aps_type: string;
 	aps_note: string;
 	synonyms: string;

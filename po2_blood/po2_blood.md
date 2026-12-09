@@ -23,9 +23,9 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | Evidence tables | 13 |
 | Evidence rows | 512 |
 | Rows with a numeric percent change (plottable) | 152 |
-| Rows exceeding the 3.0% APS (absolute percent change above it) | 96 |
+| Rows exceeding the 3.0% APS | 96 |
 | Rows within the 3.0% APS | 56 |
-| Rows that cannot be judged (no numeric percent change) | 360 |
+| Rows that cannot be judged against it | 360 |
 | Rows with a DOI | 361 |
 | Rows with a PubMed ID | 277 |
 

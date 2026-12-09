@@ -44,16 +44,18 @@ export interface MatrixCell {
 /** Concept x analyte: rows, plottable rows, and plottable rows beyond the default APS. */
 export async function matrixCells(manifest: Manifest): Promise<MatrixCell[]> {
 	const f = manifest.files.slim_all;
-	const rows = await readTable<SlimRow>(f.path, f.bytes, ['concept', 'analyte_id', 'pct_change', 'aps_percent']);
+	const rows = await readTable<SlimRow>(f.path, f.bytes, ['concept', 'analyte_id', 'exceeds_aps']);
 	const cells = new Map<string, MatrixCell>();
 	for (const r of rows) {
 		const key = `${r.concept}|${r.analyte_id}`;
 		let c = cells.get(key);
 		if (!c) cells.set(key, (c = { concept: r.concept, analyte_id: r.analyte_id, n: 0, plottable: 0, exceeds: 0 }));
 		c.n += 1;
-		if (typeof r.pct_change === 'number') {
+		// exceeds_aps is the build's judgement against the analyte's default APS, percent or absolute
+		const e = (r as unknown as { exceeds_aps: boolean | null }).exceeds_aps;
+		if (e === true || e === false) {
 			c.plottable += 1;
-			if (Math.abs(r.pct_change) > r.aps_percent) c.exceeds += 1;
+			if (e) c.exceeds += 1;
 		}
 	}
 	return [...cells.values()];

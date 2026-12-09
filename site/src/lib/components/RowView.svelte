@@ -2,7 +2,7 @@
 	import { base } from '$app/paths';
 	import { getSite } from '$lib/context';
 	import { rowDetail, type RowDetail } from '$lib/data/queries';
-	import { judgeRow, percentSpec, type ApsSpec } from '$lib/aps';
+	import { defaultSpec, judgeRow, percentSpec, sameSpec, type ApsSpec } from '$lib/aps';
 	import { analyteIdOfRow } from '$lib/rowid';
 	import * as f from '$lib/format';
 	import StateBlock from './StateBlock.svelte';
@@ -46,8 +46,9 @@
 	const defaultAps = $derived(typeof slim?.aps_percent === 'number' ? (slim.aps_percent as number) : (analyte?.aps_percent ?? NaN));
 	const absChange = $derived(typeof slim?.abs_change === 'number' ? (slim.abs_change as number) : null);
 	const absUnit = $derived(slim?.abs_unit ? String(slim.abs_unit) : null);
-	const active = $derived<ApsSpec>(spec ?? percentSpec(defaultAps));
-	const isCustom = $derived(!!spec && (spec.kind === 'absolute' || spec.value !== defaultAps));
+	const fallback = $derived<ApsSpec>(analyte ? defaultSpec(analyte) : percentSpec(defaultAps));
+	const active = $derived<ApsSpec>(spec ?? fallback);
+	const isCustom = $derived(!!spec && !sameSpec(spec, fallback));
 	const verdict = $derived(judgeRow({ pct_change: pctChange, abs_change: absChange, abs_unit: absUnit }, active));
 	const doi = $derived(slim?.doi ? String(slim.doi) : null);
 	const pmid = $derived(slim?.pmid ? String(slim.pmid) : null);

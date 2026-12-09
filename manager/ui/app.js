@@ -250,7 +250,7 @@ function databaseView() {
 	main.innerHTML = `<div class="head"><div><h1>Database</h1><p class="muted">${int(S.local.rows)} evidence rows in ${int(S.local.tables)} tables on this Mac.</p></div></div>
 		<div class="list">${db.map((a) => {
 			const pend = a.tables.filter((t) => t.status !== 'published').length;
-			return `<div class="item click" data-analyte="${esc(a.folder)}"><div class="grow"><div class="t">${esc(a.component)}</div><div class="s">${esc(a.system)} · ${esc(a.unit)} · APS ${esc(a.aps)} %</div></div>
+			return `<div class="item click" data-analyte="${esc(a.folder)}"><div class="grow"><div class="t">${esc(a.component)}</div><div class="s">${esc(a.system)} · ${esc(a.unit)} · APS ${esc(a.aps_text)}</div></div>
 				${pend ? `<span class="chip new">${plural(pend, 'table')} not published</span>` : ''}<span class="num muted">${plural(a.tables.length, 'table')} · ${plural(a.rows, 'row')}</span></div>`;
 		}).join('')}</div>`;
 	for (const el of main.querySelectorAll('[data-analyte]')) el.onclick = () => go({ name: 'analyte', root: 'database', analyte: el.dataset.analyte });
@@ -260,7 +260,7 @@ function analyteView() {
 	const a = db.find((x) => x.folder === view.analyte);
 	if (!a) return go({ name: 'database' });
 	main.innerHTML = `<div class="crumbs"><button id="back">Database</button> ›</div>
-		<div class="head"><div><h1>${esc(a.component)}</h1><p class="muted">${esc(a.system)} · ${esc(a.unit)} · APS ${esc(a.aps)} % · <span class="mono">${esc(a.folder)}</span></p></div>
+		<div class="head"><div><h1>${esc(a.component)}</h1><p class="muted">${esc(a.system)} · ${esc(a.unit)} · APS ${esc(a.aps_text)} · <span class="mono">${esc(a.folder)}</span></p></div>
 			<div class="row-actions"><button class="btn" id="edit-an">Edit analyte…</button><button class="btn danger" id="del-an">Delete analyte…</button></div></div>
 		<h2 style="margin-bottom:12px">Evidence tables</h2>
 		<div class="list">${a.tables.map((t) => {
@@ -299,11 +299,23 @@ function editAnalyteSheet(a) {
 		<div class="two">${f('e-component', 'Component (name)', a.component)}${f('e-system', 'System / specimen', a.system)}
 		${f('e-kind', 'Kind of property', a.kind_of_property)}${f('e-unit', 'Unit', a.unit)}
 		${f('e-aps', 'APS, percent (allowable bias, relative)', a.aps)}${f('e-syn', 'Synonyms, separated by ;', a.synonyms)}</div>
+		<div class="field"><label>Default APS of this analyte</label>
+			<div class="seg" role="radiogroup" aria-label="Default APS">
+				<label><input type="radio" name="e-kind-aps" value="percent" ${a.aps_kind === 'absolute' ? '' : 'checked'}><span><strong>Percent</strong><small>Rows are judged by their percent change against the percentage above.</small></span></label>
+				<label><input type="radio" name="e-kind-aps" value="absolute" ${a.aps_kind === 'absolute' ? 'checked' : ''}><span><strong>Absolute</strong><small>Rows are judged by their absolute change, in one unit, against the value below.</small></span></label>
+			</div></div>
+		<div class="two" id="e-abs" ${a.aps_kind === 'absolute' ? '' : 'hidden'}>
+			${f('e-abs-value', 'Absolute APS (value)', a.aps_absolute ?? '', 'For example 0.03 for pH, 1 for COHb percentage points, 0.2 for INR.')}
+			<div class="field"><label for="e-abs-unit">Unit</label><select id="e-abs-unit">${a.abs_units.map((u) => `<option value="${esc(u)}" ${u === a.aps_absolute_unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>
+				<span class="caption">Only rows that report an absolute change in this unit can be judged; units are never converted.</span></div>
+		</div>
 		${f('e-note', 'APS note', a.aps_note)}
 		<p class="caption" id="e-system-hint" style="margin:0"></p>
 		<div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Review…</button></div>`);
 	specimenHint('e-system', 'e-system-hint');
-	$('#ok').onclick = () => review({ op: 'edit_analyte', analyte: a.folder, component: $('#e-component').value, system: $('#e-system').value, kind_of_property: $('#e-kind').value, unit: $('#e-unit').value, aps_percent: $('#e-aps').value, synonyms: $('#e-syn').value, aps_note: $('#e-note').value }, { confirmLabel: 'Save on this Mac' });
+	const apsKind = () => document.querySelector('input[name=e-kind-aps]:checked')?.value || 'percent';
+	for (const el of document.querySelectorAll('input[name=e-kind-aps]')) el.onchange = () => { $('#e-abs').hidden = apsKind() !== 'absolute'; };
+	$('#ok').onclick = () => review({ op: 'edit_analyte', analyte: a.folder, component: $('#e-component').value, system: $('#e-system').value, kind_of_property: $('#e-kind').value, unit: $('#e-unit').value, aps_percent: $('#e-aps').value, aps_kind: apsKind(), aps_absolute: $('#e-abs-value').value, aps_absolute_unit: $('#e-abs-unit').value, synonyms: $('#e-syn').value, aps_note: $('#e-note').value }, { confirmLabel: 'Save on this Mac' });
 }
 
 function renameCauseSheet(a, c) {

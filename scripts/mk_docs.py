@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 import csv, glob, json, os, sqlite3, sys, collections
 
+def aps_text(a):
+    """The default APS of an analyte as text: "1.5%" or "0.03 pH"."""
+    return f"{a['aps_absolute']} {a['aps_absolute_unit']}" if a.get("aps_kind") == "absolute" else f"{a['aps_percent']}%"
+
+
 def gen(root, distributed):
     META = os.path.join(root, "meta"); BUILD = os.path.join(root, "build")
     an = json.load(open(os.path.join(META, "analytes.json"), encoding="utf-8"))
@@ -32,12 +37,16 @@ def gen(root, distributed):
              f"- **Analyte id:** `{a['analyte_id']}`",
              f"- **Other spellings in the literature:** {a['synonyms']}", "",
              "## Analytical performance specification", "",
-             f"- **Selected APS:** {a['aps_percent']}% ({a['aps_type']})"]
+             f"- **Selected APS:** {aps_text(a)} ({a['aps_type']})"]
         if a["aps_note"]: L.append(f"- **Note:** {a['aps_note']}")
         L += ["",
-             f"A row exceeds the APS when the absolute value of its numeric percent change is greater "
-             f"than the APS; nothing else decides it. A row without a numeric percent change cannot be "
-             f"judged and is counted as such. The machine-readable record is "
+             (f"The APS of this analyte is an absolute value. A row exceeds it when the absolute value of its "
+              f"absolute change, reported in {a['aps_absolute_unit']}, is greater than the APS; nothing else decides it. "
+              f"A row with no absolute change in that unit cannot be judged and is counted as such. "
+              if a.get("aps_kind") == "absolute" else
+              f"A row exceeds the APS when the absolute value of its numeric percent change is greater "
+              f"than the APS; nothing else decides it. A row without a numeric percent change cannot be "
+              f"judged and is counted as such. ") + f"The machine-readable record is "
              f"`{k}_analyte.csv`; the derived build also carries `pct_change` per row, so a site can "
              f"re-judge every row against a user-supplied APS instead of this one.", "",
              "## Contents", "",
@@ -46,9 +55,9 @@ def gen(root, distributed):
              f"| Evidence tables | {a['evidence_tables']} |",
              f"| Evidence rows | {q[0]:,} |",
              f"| Rows with a numeric percent change (plottable) | {q[1]:,} |",
-             f"| Rows exceeding the {a['aps_percent']}% APS (absolute percent change above it) | {q[2] or 0:,} |",
-             f"| Rows within the {a['aps_percent']}% APS | {q[3] or 0:,} |",
-             f"| Rows that cannot be judged (no numeric percent change) | {q[0] - (q[2] or 0) - (q[3] or 0):,} |",
+             f"| Rows exceeding the {aps_text(a)} APS | {q[2] or 0:,} |",
+             f"| Rows within the {aps_text(a)} APS | {q[3] or 0:,} |",
+             f"| Rows that cannot be judged against it | {q[0] - (q[2] or 0) - (q[3] or 0):,} |",
              f"| Rows with a DOI | {q[4]:,} |",
              f"| Rows with a PubMed ID | {q[5]:,} |", "",
              "## Interference causes", "",
@@ -102,7 +111,7 @@ def gen(root, distributed):
      "| Folder | Component | System | Unit | APS | Causes | Tables | Rows |", "|---|---|---|---|---|---|---|---|"]
     for a in an:
         R.append(f"| `{a['analyte_folder']}` | {a['component']} | {a['system']} | {a['unit']} | "
-                 f"{a['aps_percent']}% | {a['interferent_count']} | {a['evidence_tables']} | {a['evidence_rows']:,} |")
+                 f"{aps_text(a)} | {a['interferent_count']} | {a['evidence_tables']} | {a['evidence_rows']:,} |")
     R += ["", "## Layout", "", "```", ("c-led-database/" if distributed else "c-led database/"),
      "|-- README.md",
      "|-- meta/                        registries and vocabulary (committed, small)",
