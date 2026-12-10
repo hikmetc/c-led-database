@@ -753,9 +753,11 @@ async function researchView(keepForm = false) {
 			<div class="steps">${STAGES.map(([k, l]) => stageChip(k, l)).join('')}${se.run?.md_running ? '<span class="chip new">converting PDFs…</span>' : ''}</div>
 			${completionBlock(se.completion)}
 			<pre class="live" id="live">${esc(se.lines.join('\n\n')) || 'Starting…'}</pre>
+			${!running && se.auto && (se.auto.text || se.auto.off) ? `<div class="note" id="auto-note" style="margin-top:12px">${esc(se.auto.text || 'Continuing by itself is switched off for this run.')}${se.auto.count ? ` Continued by the manager ${esc(se.auto.count)} of at most ${esc(se.auto.limit)} times.` : ''}
+				${se.run?.run_id && ['wait', 'continue'].includes(se.auto.action) ? ' <button type="button" class="linklike" id="auto-off">Do not continue by itself</button>' : ''}${se.auto.off ? ' <button type="button" class="linklike" id="auto-on">Continue by itself again</button>' : ''}</div>` : ''}
 			<div class="row-actions" style="margin-top:12px">
 				${running ? '<button class="btn danger" id="stop">Stop the session…</button>' : '<button class="btn" id="toarchive">Open “New from archive”</button>'}
-				${se.result ? `<span class="caption">${esc(se.result.minutes)} min · ${esc(se.result.turns)} steps${se.result.cost_usd ? ` · about $${Number(se.result.cost_usd).toFixed(2)} of usage` : ''}</span>` : ''}
+				${se.result ? `<span class="caption" title="Counted against the limits of your Claude plan (the bars above). Nothing is charged per session.">Uses your Claude plan · no extra charge</span>` : ''}
 			</div></div>` : ''}
 		${running ? '' : `<div class="section"><h2>New search</h2>${view.from ? `<div class="note" id="from-note" style="margin-bottom:12px;background:var(--new-bg);color:var(--text)">From the interference list of ${esc(view.from.analyte)}: ${esc(view.from.interferent)}. Check the two names (they also name the archive folder) and give the analytical performance specification. <button type="button" class="linklike" id="from-back">Back to the list</button></div>` : ''}<div class="card"><div class="form-grid">
 			${field('r-an', 'analyte', 'Analyte (English; also names the folder)', 'Carboxyhemoglobin')}
@@ -769,6 +771,7 @@ async function researchView(keepForm = false) {
 			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>
 		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : 'extraction not finished'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}`}`;
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
+	for (const [id, off] of [['#auto-off', true], ['#auto-on', false]]) if ($(id)) $(id).onclick = async () => { await api('/api/research/auto', { off }); researchView(true); };
 	if ($('#stop')) $('#stop').onclick = () => review({ op: 'research_stop' }, { danger: true, confirmLabel: 'Stop', after: () => researchView(true) });
 	if ($('#toarchive')) $('#toarchive').onclick = async () => { archive = null; await refresh(true); go({ name: 'archive' }); };
 	const startOp = (op) => review(op, { confirmLabel: 'Start', after: () => { view.from = null; return view.name === 'research' ? researchView(true) : go({ name: 'research' }); } });
@@ -779,6 +782,12 @@ async function researchView(keepForm = false) {
 	if (MODELS?.checking.running) pollModels();
 	// while a session runs, the view follows it; an open sheet is never disturbed
 	if (running) researchTimer = setTimeout(function tick() { if (view.name !== 'research') return; if (sheetEl.open) researchTimer = setTimeout(tick, 4000); else researchView(); }, 4000);
+	// while the manager waits to continue the run by itself, look again now and then (not while the user is typing)
+	else if (se && ['wait', 'continue'].includes(se.auto?.action)) researchTimer = setTimeout(function tick() {
+		if (view.name !== 'research') return;
+		const typing = main.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+		if (sheetEl.open || typing) researchTimer = setTimeout(tick, 15000); else researchView();
+	}, 15000);
 }
 
 /* ------------------------------------------------------------------ literature screening (interference discovery) */
@@ -888,7 +897,7 @@ async function discoveryView(keepForm = false) {
 					${run.mode === 'quick' && !anyRunning ? '<button class="btn" data-cont="deep">Continue as deep search…</button>' : ''}
 					<button class="btn" id="d-folder">Show working folder</button>
 					<button class="btn danger" id="d-delete">Delete…</button>
-					${run.result ? `<span class="caption">${esc(run.result.minutes)} min · ${esc(run.result.turns)} steps${run.result.cost_usd ? ` · about $${Number(run.result.cost_usd).toFixed(2)} of usage` : ''}</span>` : ''}
+					${run.result ? `<span class="caption" title="Counted against the limits of your Claude plan. Nothing is charged per session.">Uses your Claude plan · no extra charge</span>` : ''}
 				</div>`}</div>` : ''}`;
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
 	const again = () => (view.name === 'discovery' ? discoveryView(true) : go({ name: 'discovery' }));

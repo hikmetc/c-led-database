@@ -43,6 +43,7 @@ SC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SC)
 sys.path.insert(0, HERE)
 import discovery as DV  # noqa: E402  (literature screening: which things interfere with an analyte)
+import autocontinue as AC  # noqa: E402  (when the manager continues a research run by itself)
 import skill_rules as SKR  # noqa: E402  (the database's inclusion rules, added to the manager's copy of the skills)
 
 
@@ -585,6 +586,7 @@ def registry_rename_cause(folder, key, name, concept):
 # database: a finished run appears under "New from archive" and is imported from there.
 RESEARCH_DIR = os.path.join(CONFIG_DIR, "research")
 RESEARCH_STATE = os.path.join(RESEARCH_DIR, "current.json")
+RESEARCH_AUTO = os.path.join(RESEARCH_DIR, "auto.json")       # how often the manager continued the current run by itself
 def fallback_skill():
     """The pipeline skill as a session finds it when it did not get the manager's copy: the
     newest set that is on this Mac, under the name Claude Code lists it."""
@@ -882,6 +884,10 @@ running unattended, directly on the user's Mac in Claude Code, not in a cloud co
   line): then it runs outside the sandbox, which its download and conversion steps need. If a
   command fails with "Operation not permitted", do not look for a way around it: write what
   failed into the report and go on.
+- Do not sit waiting for full texts that Firefox is still retrying. Once the first download
+  round is over, work with what has arrived: convert, extract, write the report, and end. The
+  manager watches the download after you and continues this run by itself when more full texts
+  arrive, so nothing is lost by ending; waiting in a session only spends the user's usage.
 - Nobody is watching. Ask no questions. If something required is missing or a step cannot be
   done, write what happened into the run's 05_report summary, say it in your final message, and
   stop. Wait for downloads with sleep-based polling as the skill describes; do not use send_later.
@@ -920,7 +926,10 @@ skills; where a skill says otherwise, these rules win.
   corrections, and put its final summary, with the rows that remain and why, into the report
   under the heading "Pre-check against the inclusion criteria"."""
     if p.get("continue_run"):
-        return f"/{skill}\ncontinue the run {p['continue_run']} from its first unfinished phase\n{note}"
+        return (f"/{skill}\ncontinue the run {p['continue_run']} from its first unfinished phase\n"
+                "Full texts may have arrived since the last session (" + (p.get("_auto") or "check the run's status") + "): convert and read every "
+                "PDF that the extraction does not cover yet, add its rows as a new version of the table (next-name, never overwriting), run the "
+                f"pre-check again and bring the report up to date.\n{note}")
     scope = "".join(f"\n{k}: {p[k]}" for k in ("sample_type", "date_range", "platforms") if p.get(k))
     return (f"/{skill}\nuse this skill and prepare table for :\nanalyte: {p['analyte']}\ninterferent: {p['interferent']}\n"
             f"analytical performance specification: {p['aps']}{scope}\n{note}")
@@ -974,7 +983,10 @@ def research_view():
             dl = info.get("download") or {}
             run.update(status=info.get("status"), downloaded=dl.get("downloaded"), total=dl.get("total"),
                        no_fulltext=dl.get("no_fulltext"), failed=dl.get("failed"),
-                       md_running=info.get("md_running"))
+                       md_running=info.get("md_running"), downloading=info.get("downloading"), queued=info.get("queued"),
+                       poll_minutes=(info.get("extension") or {}).get("minutes_ago"), update_minutes=minutes_since(dl.get("updated")),
+                       new_pdfs=pdfs_after(os.path.join(cfg["archive"], dl.get("pdf_folder") or os.path.join(run["folder"], "02_fulltext", "pdf")),
+                                           os.path.join(cfg["archive"], run["folder"])))
         except Exception:
             pass
     state = "running" if st["running"] else ("stopped" if st.get("stopped") else ("done" if result and result["ok"] else "failed" if result else "ended"))
@@ -982,7 +994,106 @@ def research_view():
     out["quota"] = DV.quota()
     out["session"] = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "effort": st.get("effort") or "default", "started": started,
                       "state": state, "lines": lines[-400:], "result": result, "run": run, "completion": completion}
+    record = auto_record(run.get("run_id") if run else None)
+    if load_config().get("auto_continue", True) is False:
+        record = dict(record, off=True)
+    try:
+        ended = (time.time() - os.path.getmtime(st["log"])) / 60
+    except OSError:
+        ended = 0
+    action, text = AC.decide({"state": state, "text": (result or {}).get("text") or "\n".join(lines[-3:])},
+                             {"run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(), "minutes_since_end": ended}, record)
+    out["session"]["auto"] = {"action": action, "text": text, "count": int(record.get("count") or 0), "off": bool(record.get("off")), "limit": AC.LIMIT}
     return out
+
+
+def minutes_since(iso):
+    try:
+        t = datetime.datetime.fromisoformat(str(iso))
+    except ValueError:
+        return None
+    now = datetime.datetime.now(t.tzinfo) if t.tzinfo else datetime.datetime.now()
+    return max(0.0, (now - t).total_seconds() / 60)
+
+
+def pdfs_after(folder, run_dir):
+    """Full texts in the run's PDF folder that arrived after the run's last extraction table or
+    report was written: no session has read them. (The conversion to text is no measure: the
+    archive converts a late arrival by itself.) A file taken from the archive's cache keeps the
+    date of its first download, so the time it was put into this folder counts as well."""
+    written = [os.path.getmtime(f) for sub in ("04_extraction", "05_report") for f in glob.glob(os.path.join(run_dir, sub, "*")) if os.path.isfile(f)]
+    if not written:
+        return 0                                     # nothing extracted yet: the stages say what is left to do
+    since, n = max(written), 0
+    for f in glob.glob(os.path.join(folder, "*.pdf")):
+        st = os.stat(f)
+        if max(st.st_mtime, getattr(st, "st_birthtime", 0)) > since + 1:
+            n += 1
+    return n
+
+
+_online = {"at": 0.0, "ok": True}
+
+
+def online():
+    """Whether the Claude service can be reached (asked at most twice a minute)."""
+    if time.time() - _online["at"] > 30:
+        import socket
+        try:
+            socket.create_connection(("api.anthropic.com", 443), timeout=5).close()
+            _online["ok"] = True
+        except OSError:
+            _online["ok"] = False
+        _online["at"] = time.time()
+    return _online["ok"]
+
+
+def auto_record(run_id):
+    """{"run_id", "count", "off"} for this run; a record of another run does not count."""
+    try:
+        r = json.load(open(RESEARCH_AUTO, encoding="utf-8"))
+    except (OSError, ValueError):
+        r = {}
+    return r if run_id and r.get("run_id") == run_id else {"run_id": run_id, "count": 0, "off": False}
+
+
+def auto_save(record):
+    os.makedirs(RESEARCH_DIR, exist_ok=True)
+    json.dump(record, open(RESEARCH_AUTO, "w", encoding="utf-8"))
+
+
+AUTO_LOCK = threading.Lock()
+
+
+def auto_step():
+    """One look at the last research session: continue its run if there is something to do. The
+    manager starts at most AC.LIMIT sessions by itself for one run; a session the user stopped,
+    or a run the user switched this off for, is left alone."""
+    with AUTO_LOCK:
+        st = research_state()
+        if not st or st["running"] or st.get("stopped"):
+            return None
+        view = research_view().get("session") or {}
+        auto, run = view.get("auto") or {}, view.get("run") or {}
+        if auto.get("action") != "continue" or not run.get("run_id"):
+            return auto.get("action")
+        ready = research_ready()
+        if not (ready["claude"] and ready["pubmed"] and ready["crossref"] and ready["archive_tool"]):
+            return "wait"
+        record = auto_record(run["run_id"])
+        record.update(run_id=run["run_id"], count=int(record.get("count") or 0) + 1, last=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), why=auto.get("text"))
+        auto_save(record)
+        apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "", "_auto": auto.get("text") or ""})
+        return "continued"
+
+
+def auto_watch():
+    while not STOPPING.is_set():
+        try:
+            auto_step()
+        except Exception as e:                       # the watch must never end; the next look may work
+            sys.stderr.write(f"automatic continuation: {type(e).__name__}: {e}\n")
+        STOPPING.wait(45)
 
 
 # ----------------------------------------------------------------------------- registry edits
@@ -1870,6 +1981,11 @@ def apply_rename_cause(p):
 
 
 def apply_research(p):
+    if "_auto" not in p:                             # started by the user: the manager's own count starts again
+        try:
+            os.remove(RESEARCH_AUTO)
+        except OSError:
+            pass
     cfg = load_config()
     archive = cfg["archive"]
     os.makedirs(RESEARCH_DIR, exist_ok=True)
@@ -2232,6 +2348,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, {})
             if self.path == "/api/screen":
                 return self.send(200, screening(body))
+            if self.path == "/api/research/auto":    # switch the manager's own continuing off or on for the current run
+                run = ((research_view().get("session") or {}).get("run") or {})
+                if not run.get("run_id"):
+                    raise Problem("There is no run to continue.")
+                auto_save(dict(auto_record(run["run_id"]), run_id=run["run_id"], off=bool(body.get("off"))))
+                return self.send(200, research_view())
             if self.path == "/api/apply":
                 return self.send(200, start(body.get("token", "")))
             if self.path == "/api/config":
@@ -2268,6 +2390,9 @@ def main():
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, on_term)
+    # the watch that continues a research run by itself (not with the tests' stand-in for Claude Code, unless asked for)
+    if not os.environ.get("MANAGER_CLAUDE") or os.environ.get("MANAGER_AUTO") == "1":
+        threading.Thread(target=auto_watch, daemon=True).start()
     print(f"URL http://127.0.0.1:{server.server_address[1]}/#t={TOKEN}", flush=True)
     try:
         server.serve_forever()

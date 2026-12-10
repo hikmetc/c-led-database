@@ -136,6 +136,31 @@ The session uses your Claude account and its usage. It keeps running if you clos
 and is shown again when you come back. Its log is kept under
 `~/Library/Application Support/EFLM-LED-Manager/research/`.
 
+### A run is continued until it is complete
+
+A session ends when Claude Code ends: after its report, after a lost connection, or while
+Firefox is still fetching full texts that failed at first. The run is then often not over. While
+the manager is open it looks at the last session every 45 seconds and acts by itself
+(`manager/autocontinue.py`):
+
+- while full texts are still being fetched, or the PDF converter works, it **waits without a
+  session** (waiting costs no usage), and says so under the session;
+- when the download is over and full texts arrived after the last table or report was written,
+  or the extraction or the report is not finished, it **starts a session that continues the
+  run**: the new PDFs are read, their rows are added as a new version of the table, the report
+  is brought up to date;
+- when a session ended with an error it waits for the internet connection, then continues;
+- it starts at most five sessions of its own for one run, never continues a session you stopped,
+  and does not start again after a usage limit or an expired sign-in (that needs you).
+
+"Do not continue by itself" under the session switches this off for the run; `"auto_continue":
+false` in `config.json` switches it off altogether. The manager has to be open for this: a
+session goes on when the manager is closed, but nothing continues the run until it is opened
+again. A download with no sign of life for 45 minutes (Firefox closed) is taken as over.
+
+The sessions use your Claude sign-in and count against the limits of your plan; no key of the
+API is used and nothing is charged per session.
+
 ## Literature screening
 
 The page is laid out from top to bottom as: the form for a new search, the list of earlier
