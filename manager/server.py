@@ -335,6 +335,10 @@ def archive_runs():
         if not tables:
             runs.append(dict(item, status="no_table", note="No extraction table in this run yet."))
             continue
+        # a table can be in the folder before the extraction is over (the session writes it while
+        # it still waits for full texts): the run's own record says whether that phase is finished
+        if str(item["stages"].get("extraction") or "").lower().startswith(("pending", "in progress", "running")):
+            item["unfinished"] = True
         src = tables[-1]
         item["table"] = os.path.basename(src)
         try:

@@ -236,7 +236,7 @@ function runItem(r) {
 	return `<div class="item"><div class="grow">
 			<div class="t">${esc(r.analyte || r.topic.split('__')[0])} · ${esc(r.interferent || r.topic.split('__')[1] || '')}</div>
 			<div class="s">${r.rows !== undefined ? `${plural(r.rows, 'row')}${r.status === 'update' ? ` (database has ${int(r.local_rows)})` : ''} · ` : ''}${r.aps !== null && r.aps !== undefined ? `APS ${esc(r.aps)} % · ` : ''}${esc(r.run)}${r.versions > 1 ? ` · ${r.versions} versions, latest used` : ''}${r.left_out && r.status !== 'rejected' ? ` · ${plural(r.left_out, 'row')} left out by the criteria` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</div>
-		</div><span class="chip ${cls}">${label}</span>
+		</div>${r.unfinished && can ? '<span class="chip warn" title="The run\'s own record says its extraction is not finished. Continue it under Research before importing.">research unfinished</span>' : ''}<span class="chip ${cls}">${label}</span>
 		${can ? `<button class="btn primary" data-import="${esc(r.path)}">${r.status === 'update' ? 'Update…' : 'Import…'}</button>` : ''}</div>`;
 }
 function bindRuns() {
@@ -733,7 +733,7 @@ async function researchView(keepForm = false) {
 		if (key === 'report' && /report ready/.test(run?.status || '')) st = 'completed';
 		return `<span class="chip ${st === 'completed' || closed ? 'ok' : st ? 'new' : ''}">${label}${st ? `: ${esc(st)}` : ''}</span>`;
 	};
-	const unfinished = (archive || []).filter((r) => r.run_id && r.status === 'no_table');
+	const unfinished = (archive || []).filter((r) => r.run_id && (r.status === 'no_table' || (r.unfinished && r.status !== 'imported')));
 	const live = $('#live');
 	const atEnd = live ? live.scrollTop + live.clientHeight >= live.scrollHeight - 30 : true;
 	const title = running ? '<span class="spin"></span>Session running' : se?.state === 'done' ? 'Last session: finished' : se?.state === 'stopped' ? 'Last session: stopped' : 'Last session: ended without a result';
@@ -767,7 +767,7 @@ async function researchView(keepForm = false) {
 			${field('r-dr', 'date_range', 'Date range (optional)', '2000-2026')}
 			${field('r-pl', 'platforms', 'Platforms (optional)', '', 'full')}
 			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>
-		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">no extraction table yet</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}`}`;
+		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : 'extraction not finished'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}`}`;
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
 	if ($('#stop')) $('#stop').onclick = () => review({ op: 'research_stop' }, { danger: true, confirmLabel: 'Stop', after: () => researchView(true) });
 	if ($('#toarchive')) $('#toarchive').onclick = async () => { archive = null; await refresh(true); go({ name: 'archive' }); };
