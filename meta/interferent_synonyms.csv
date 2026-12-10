@@ -791,6 +791,15 @@ oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_2026121
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,"Pneumatic tube transport from cardiac ICU to central laboratory (different building), no visible air bubbles, appropriate padding, specimen expelled into Filter-Pro cap",so2.pneumatic_tube_transport,1
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport with air (0.05-0.1 mL) introduced into the specimen,so2.pneumatic_tube_transport,1
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport without expelling the specimen into the air bubble removal cap (air within cap),so2.pneumatic_tube_transport,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (analysis delay),so2.storage_time,23
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (delay in ABG analysis),so2.storage_time,3
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (delay to analysis),so2.storage_time,18
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (delayed analysis) combined with mechanical stress,so2.storage_time,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (post-sampling analysis time),so2.storage_time,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (time between sampling/reception and analysis),so2.storage_time,8
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (time delay before analysis),so2.storage_time,8
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (time from arterial puncture to analysis),so2.storage_time,3
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time at room temperature in Li-Hep tube,so2.storage_time,5
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,blood collection device: plastic lithium-heparin evacuated blood collection tube (BCT) vs blood gas syringe (BGS),so2.syringe_type_material,1
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,capillary collection tube material: plastic vs glass heparinized capillary tube,so2.syringe_type_material,1
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,"lithium-heparin vacutainer tube (filled, 4 mL) vs safePICO Self-fill syringe",so2.syringe_type_material,1

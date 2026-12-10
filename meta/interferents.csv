@@ -82,6 +82,7 @@ inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet 
 so2.air_bubbles_in_sample,oxygen_saturation_blood,air_bubbles_in_sample,Air bubbles in sample,air_contamination,10,3
 so2.liquid_heparin_contamination,oxygen_saturation_blood,liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15,11
 so2.pneumatic_tube_transport,oxygen_saturation_blood,pneumatic_tube_transport,Pneumatic tube transport,pneumatic_transport,7,6
+so2.storage_time,oxygen_saturation_blood,storage_time,Storage time,storage_time,70,9
 so2.syringe_type_material,oxygen_saturation_blood,syringe_type_material,syringe type / material,syringe_material,20,12
 pco2.air_bubble,pco2_blood,air_bubble,Air bubble / ambient-air contamination in the syringe,air_contamination,27,1
 pco2.air_bubble_30min,pco2_blood,air_bubble_30min,Air bubble trapped in the syringe for 30 min before expulsion,air_contamination,2,1

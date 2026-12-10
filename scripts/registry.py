@@ -215,6 +215,7 @@ CANON = {
  "liquid_heparin_contamination": ("liquid heparin contamination", "iv_fluid_contamination"),
  "syringe_type_material": ("syringe type / material", "syringe_material"),
  "pneumatic_tube_transport": ("Pneumatic tube transport", "pneumatic_transport"),
+ "storage_time": ("Storage time", "storage_time"),
 },
 }
 
@@ -357,6 +358,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv": "liquid_heparin_contamination",
  "oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv": "syringe_type_material",
  "oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv": "pneumatic_tube_transport",
+ "oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv": "storage_time",
 },
 }
 

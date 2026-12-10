@@ -65,6 +65,7 @@ inr_plasma,inr_temperature_interference.csv,inr.elevated_temperature,no
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,no
 oxygen_saturation_blood,oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,so2.liquid_heparin_contamination,no
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,so2.pneumatic_tube_transport,no
+oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,so2.storage_time,no
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,so2.syringe_type_material,no
 pco2_blood,pCO2_delayed_analysis_interference_extraction.csv,pco2.delayed_analysis,no
 pco2_blood,pCO2_lipid_interference_extraction.csv,pco2.tpn_lipid,yes
