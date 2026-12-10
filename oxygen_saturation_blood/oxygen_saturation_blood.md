@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 3 |
-| Evidence tables | 3 |
-| Evidence rows | 45 |
-| Rows with a numeric percent change (plottable) | 42 |
-| Rows exceeding the 1.5% APS | 14 |
+| Interference causes | 4 |
+| Evidence tables | 4 |
+| Evidence rows | 52 |
+| Rows with a numeric percent change (plottable) | 44 |
+| Rows exceeding the 1.5% APS | 16 |
 | Rows within the 1.5% APS | 28 |
-| Rows that cannot be judged against it | 3 |
-| Rows with a DOI | 39 |
+| Rows that cannot be judged against it | 8 |
+| Rows with a DOI | 46 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -36,10 +36,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.syringe_type_material` | syringe type / material | `syringe_material` | 20 |
 | `so2.liquid_heparin_contamination` | liquid heparin contamination | `iv_fluid_contamination` | 15 |
 | `so2.air_bubbles_in_sample` | Air bubbles in sample | `air_contamination` | 10 |
+| `so2.pneumatic_tube_transport` | Pneumatic tube transport | `pneumatic_transport` | 7 |
 
 ## Files
 
 - `oxygen_saturation_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `oxygen_saturation_blood_interferent_list.csv` - the 3 interference causes, with ids and concepts.
+- `oxygen_saturation_blood_interferent_list.csv` - the 4 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
