@@ -791,6 +791,16 @@ oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_2026121
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,"Pneumatic tube transport from cardiac ICU to central laboratory (different building), no visible air bubbles, appropriate padding, specimen expelled into Filter-Pro cap",so2.pneumatic_tube_transport,1
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport with air (0.05-0.1 mL) introduced into the specimen,so2.pneumatic_tube_transport,1
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport without expelling the specimen into the air bubble removal cap (air within cap),so2.pneumatic_tube_transport,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 0-3.9°C (ice-water bath),so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 25°C,so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 4-8°C,so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,"Storage temperature: 0-4°C (ice water) vs 22°C (room temperature), 30 min, glass syringe",so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,"Storage temperature: 0-4°C (ice water) vs 22°C (room temperature), 30 min, plastic syringe",so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,"Storage temperature: 4°C (refrigerator) vs 22°C (room temperature), 120 min",so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,"Storage temperature: 4°C (refrigerator) vs 22°C (room temperature), 30 min",so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,"Storage temperature: 4°C (refrigerator) vs 22°C (room temperature), 60 min",so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,"Storage temperature: 4°C (refrigerator) vs 22°C (room temperature), 90 min",so2.storage_temperature,1
+oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,"Storage temperature: iced water (0°C) vs room temperature, 60 min",so2.storage_temperature,1
 oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (analysis delay),so2.storage_time,23
 oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (delay in ABG analysis),so2.storage_time,3
 oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,Storage time (delay to analysis),so2.storage_time,18
