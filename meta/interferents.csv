@@ -84,6 +84,7 @@ so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
 so2.hemolysis,oxygen_saturation_blood,hemolysis,Hemolysis,hemolysis,4,2
 so2.leukocytosis,oxygen_saturation_blood,leukocytosis,leukocytosis,leukocytosis,19,11
 so2.liquid_heparin_contamination,oxygen_saturation_blood,liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15,11
+so2.methemoglobin_forming_hemoglobin_variants,oxygen_saturation_blood,methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,methemoglobin,15,12
 so2.pneumatic_tube_transport,oxygen_saturation_blood,pneumatic_tube_transport,Pneumatic tube transport,pneumatic_transport,7,6
 so2.storage_temperature,oxygen_saturation_blood,storage_temperature,storage temperature,storage_temperature,10,10
 so2.storage_time,oxygen_saturation_blood,storage_time,Storage time,storage_time,70,9

@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 10 |
-| Evidence tables | 10 |
-| Evidence rows | 167 |
+| Interference causes | 11 |
+| Evidence tables | 11 |
+| Evidence rows | 182 |
 | Rows with a numeric percent change (plottable) | 118 |
 | Rows exceeding the 1.5% APS | 64 |
 | Rows within the 1.5% APS | 54 |
-| Rows that cannot be judged against it | 49 |
-| Rows with a DOI | 136 |
+| Rows that cannot be judged against it | 64 |
+| Rows with a DOI | 151 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -37,6 +37,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.syringe_type_material` | syringe type / material | `syringe_material` | 20 |
 | `so2.leukocytosis` | leukocytosis | `leukocytosis` | 19 |
 | `so2.liquid_heparin_contamination` | liquid heparin contamination | `iv_fluid_contamination` | 15 |
+| `so2.methemoglobin_forming_hemoglobin_variants` | Methemoglobin-forming hemoglobin variants | `methemoglobin` | 15 |
 | `so2.air_bubbles_in_sample` | Air bubbles in sample | `air_contamination` | 10 |
 | `so2.storage_temperature` | storage temperature | `storage_temperature` | 10 |
 | `so2.bilirubin` | bilirubin | `bilirubin` | 9 |
@@ -47,6 +48,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `oxygen_saturation_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `oxygen_saturation_blood_interferent_list.csv` - the 10 interference causes, with ids and concepts.
+- `oxygen_saturation_blood_interferent_list.csv` - the 11 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

@@ -4,6 +4,7 @@ so2.bilirubin,bilirubin,bilirubin,9
 so2.hemolysis,Hemolysis,hemolysis,4
 so2.leukocytosis,leukocytosis,leukocytosis,19
 so2.liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15
+so2.methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,methemoglobin,15
 so2.pneumatic_tube_transport,Pneumatic tube transport,pneumatic_transport,7
 so2.storage_temperature,storage temperature,storage_temperature,10
 so2.storage_time,Storage time,storage_time,70

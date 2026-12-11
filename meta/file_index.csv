@@ -67,6 +67,7 @@ oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_biliru
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,so2.hemolysis,Hemolysis,4
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,so2.leukocytosis,leukocytosis,19
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,so2.liquid_heparin_contamination,liquid heparin contamination,15
+oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_methemoglobin-forming-hemoglobin-variant_20261211-1400_APS1.5_extraction_table.csv,so2.methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,15
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,so2.pneumatic_tube_transport,Pneumatic tube transport,7
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,so2.storage_temperature,storage temperature,10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,so2.storage_time,Storage time,70
