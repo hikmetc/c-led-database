@@ -219,6 +219,7 @@ CANON = {
  "storage_temperature": ("storage temperature", "storage_temperature"),
  "hemolysis": ("Hemolysis", "hemolysis"),
  "bilirubin": ("bilirubin", "bilirubin"),
+ "leukocytosis": ("leukocytosis", "leukocytosis"),
 },
 }
 
@@ -365,6 +366,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv": "storage_temperature",
  "oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv": "hemolysis",
  "oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv": "bilirubin",
+ "oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv": "leukocytosis",
 },
 }
 

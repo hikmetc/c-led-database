@@ -82,6 +82,7 @@ inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet 
 so2.air_bubbles_in_sample,oxygen_saturation_blood,air_bubbles_in_sample,Air bubbles in sample,air_contamination,10,3
 so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
 so2.hemolysis,oxygen_saturation_blood,hemolysis,Hemolysis,hemolysis,4,2
+so2.leukocytosis,oxygen_saturation_blood,leukocytosis,leukocytosis,leukocytosis,19,11
 so2.liquid_heparin_contamination,oxygen_saturation_blood,liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15,11
 so2.pneumatic_tube_transport,oxygen_saturation_blood,pneumatic_tube_transport,Pneumatic tube transport,pneumatic_transport,7,6
 so2.storage_temperature,oxygen_saturation_blood,storage_temperature,storage temperature,storage_temperature,10,10

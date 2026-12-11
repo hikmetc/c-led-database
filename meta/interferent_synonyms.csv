@@ -777,6 +777,17 @@ oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1
 oxygen_saturation_blood,oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,"Hyperbilirubinemia (endogenous, hepatic failure)",so2.bilirubin,9
 oxygen_saturation_blood,oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,in vitro hemolysis induced by shear stress (syringe + 30-gauge needle),so2.hemolysis,3
 oxygen_saturation_blood,oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,"spurious (in vitro) hemolysis, mechanically induced (cell-free hemoglobin)",so2.hemolysis,1
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Extreme leukocytosis (acute leukemia secondary to myelodysplastic syndrome),so2.leukocytosis,1
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Hyperleukocytosis (acute myeloid leukemia),so2.leukocytosis,3
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,"Hyperleukocytosis (acute myeloid leukemia), before versus after leukapheresis",so2.leukocytosis,1
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Leukocyte count (leukocytosis) during storage at room temperature (25 C),so2.leukocytosis,1
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Leukocytosis (acute lymphoblastic leukaemia),so2.leukocytosis,2
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Leukocytosis (acute myeloid leukemia),so2.leukocytosis,2
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Leukocytosis (chronic lymphocytic leukemia),so2.leukocytosis,1
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Leukocytosis (chronic myelogenous leukemia),so2.leukocytosis,4
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,"Leukocytosis (hyperleucocytosis, CML in blast crisis) with sample kept at room temperature",so2.leukocytosis,2
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Leukocytosis (precursor T-cell acute lymphoblastic leukaemia),so2.leukocytosis,1
+oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,"Leukocytosis (suspected acute myelogenous leukemia, blast crisis)",so2.leukocytosis,1
 oxygen_saturation_blood,oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,"added heparin solutions (sodium heparin 5000 U/ml, calcium heparin 25000 U/ml, sodium heparin 1000 U/ml + electrolytes)",so2.liquid_heparin_contamination,1
 oxygen_saturation_blood,oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,"heparin-treated syringe (residual sodium heparin 1,000 units/ml, dilution)",so2.liquid_heparin_contamination,1
 oxygen_saturation_blood,oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,heparinized flush-solution contamination from arterial catheter (incomplete discard),so2.liquid_heparin_contamination,5
