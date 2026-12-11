@@ -63,6 +63,7 @@ inr_plasma,inr_fxa_interference_extraction.csv,inr.fxa_inhibitors,yes
 inr_plasma,inr_heparin_interference_extraction.csv,inr.heparin_contamination,yes
 inr_plasma,inr_temperature_interference.csv,inr.elevated_temperature,no
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,no
+oxygen_saturation_blood,oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,so2.bilirubin,no
 oxygen_saturation_blood,oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,so2.hemolysis,no
 oxygen_saturation_blood,oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,so2.liquid_heparin_contamination,no
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,so2.pneumatic_tube_transport,no

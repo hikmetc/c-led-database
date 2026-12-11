@@ -218,6 +218,7 @@ CANON = {
  "storage_time": ("Storage time", "storage_time"),
  "storage_temperature": ("storage temperature", "storage_temperature"),
  "hemolysis": ("Hemolysis", "hemolysis"),
+ "bilirubin": ("bilirubin", "bilirubin"),
 },
 }
 
@@ -363,6 +364,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv": "storage_time",
  "oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv": "storage_temperature",
  "oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv": "hemolysis",
+ "oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv": "bilirubin",
 },
 }
 

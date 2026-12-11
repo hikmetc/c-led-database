@@ -774,6 +774,7 @@ inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble (gas phase) in blood gas collection device,so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble in blood gas syringe (ambient air),so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air contamination of arterial blood gas syringe during storage,so2.air_bubbles_in_sample,8
+oxygen_saturation_blood,oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,"Hyperbilirubinemia (endogenous, hepatic failure)",so2.bilirubin,9
 oxygen_saturation_blood,oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,in vitro hemolysis induced by shear stress (syringe + 30-gauge needle),so2.hemolysis,3
 oxygen_saturation_blood,oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,"spurious (in vitro) hemolysis, mechanically induced (cell-free hemoglobin)",so2.hemolysis,1
 oxygen_saturation_blood,oxygen-saturation-blood_liquid-heparin-contamination_20261209-2200_APS1.5_extraction_table.csv,"added heparin solutions (sodium heparin 5000 U/ml, calcium heparin 25000 U/ml, sodium heparin 1000 U/ml + electrolytes)",so2.liquid_heparin_contamination,1
