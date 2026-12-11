@@ -3,6 +3,7 @@ so2.air_bubbles_in_sample,Air bubbles in sample,air_contamination,10
 so2.bilirubin,bilirubin,bilirubin,9
 so2.hemolysis,Hemolysis,hemolysis,4
 so2.leukocytosis,leukocytosis,leukocytosis,19
+so2.lipemia,Lipemia,lipemia,4
 so2.liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15
 so2.methemoglobin,Methemoglobin,methemoglobin,5
 so2.methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,methemoglobin,15

@@ -83,6 +83,7 @@ so2.air_bubbles_in_sample,oxygen_saturation_blood,air_bubbles_in_sample,Air bubb
 so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
 so2.hemolysis,oxygen_saturation_blood,hemolysis,Hemolysis,hemolysis,4,2
 so2.leukocytosis,oxygen_saturation_blood,leukocytosis,leukocytosis,leukocytosis,19,11
+so2.lipemia,oxygen_saturation_blood,lipemia,Lipemia,lipemia,4,3
 so2.liquid_heparin_contamination,oxygen_saturation_blood,liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15,11
 so2.methemoglobin,oxygen_saturation_blood,methemoglobin,Methemoglobin,methemoglobin,5,4
 so2.methemoglobin_forming_hemoglobin_variants,oxygen_saturation_blood,methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,methemoglobin,15,12
