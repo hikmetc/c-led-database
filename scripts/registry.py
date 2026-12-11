@@ -220,6 +220,7 @@ CANON = {
  "hemolysis": ("Hemolysis", "hemolysis"),
  "bilirubin": ("bilirubin", "bilirubin"),
  "leukocytosis": ("leukocytosis", "leukocytosis"),
+ "thrombocytosis": ("thrombocytosis", "thrombocytosis"),
 },
 }
 
@@ -367,6 +368,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv": "hemolysis",
  "oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv": "bilirubin",
  "oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv": "leukocytosis",
+ "oxygen-saturation-blood_thrombocytosis_20261211-1344_APS1.5_extraction_table.csv": "thrombocytosis",
 },
 }
 

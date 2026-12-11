@@ -88,6 +88,7 @@ so2.pneumatic_tube_transport,oxygen_saturation_blood,pneumatic_tube_transport,Pn
 so2.storage_temperature,oxygen_saturation_blood,storage_temperature,storage temperature,storage_temperature,10,10
 so2.storage_time,oxygen_saturation_blood,storage_time,Storage time,storage_time,70,9
 so2.syringe_type_material,oxygen_saturation_blood,syringe_type_material,syringe type / material,syringe_material,20,12
+so2.thrombocytosis,oxygen_saturation_blood,thrombocytosis,thrombocytosis,thrombocytosis,3,1
 pco2.air_bubble,pco2_blood,air_bubble,Air bubble / ambient-air contamination in the syringe,air_contamination,27,1
 pco2.air_bubble_30min,pco2_blood,air_bubble_30min,Air bubble trapped in the syringe for 30 min before expulsion,air_contamination,2,1
 pco2.delayed_analysis,pco2_blood,delayed_analysis,Delayed analysis at room temperature,delayed_analysis,32,4

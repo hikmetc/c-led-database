@@ -836,6 +836,7 @@ oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,syringe brand/type: Syringe I compared with Syringe IV,so2.syringe_type_material,1
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,syringe brand/type: Syringe III compared with Syringe IV,so2.syringe_type_material,1
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,syringe material: plastic sampler vs glass sampler,so2.syringe_type_material,3
+oxygen_saturation_blood,oxygen-saturation-blood_thrombocytosis_20261211-1344_APS1.5_extraction_table.csv,Extreme thrombocytosis (polycythaemia vera; in vitro oxygen consumption by platelets),so2.thrombocytosis,3
 pco2_blood,pCO2_delayed_analysis_interference_extraction.csv,Delayed analysis at room temperature (ongoing cellular metabolism/glycolysis),pco2.delayed_analysis,18
 pco2_blood,pCO2_delayed_analysis_interference_extraction.csv,Delayed analysis at room temperature (ongoing cellular metabolism/glycolysis) (60-min delay COMBINED with standardized mechanical stress),pco2.delayed_analysis,1
 pco2_blood,pCO2_delayed_analysis_interference_extraction.csv,"Delayed analysis at room temperature (ongoing cellular metabolism/glycolysis) (whole blood in syringe at RT, 0-180 min; stratified by leukocyte count)",pco2.delayed_analysis,2

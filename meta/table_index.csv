@@ -71,6 +71,7 @@ oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_2026121
 oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,so2.storage_temperature,no
 oxygen_saturation_blood,oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,so2.storage_time,no
 oxygen_saturation_blood,oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,so2.syringe_type_material,no
+oxygen_saturation_blood,oxygen-saturation-blood_thrombocytosis_20261211-1344_APS1.5_extraction_table.csv,so2.thrombocytosis,no
 pco2_blood,pCO2_delayed_analysis_interference_extraction.csv,pco2.delayed_analysis,no
 pco2_blood,pCO2_lipid_interference_extraction.csv,pco2.tpn_lipid,yes
 pco2_blood,pco2_air_interference.csv,pco2.air_bubble,no

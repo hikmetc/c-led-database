@@ -71,6 +71,7 @@ oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_pneuma
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,so2.storage_temperature,storage temperature,10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_storage-time_20261210-2151_APS1.5_extraction_table.csv,so2.storage_time,Storage time,70
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_syringe-type-material_20261209-2233_APS1.5_extraction_table.csv,so2.syringe_type_material,syringe type / material,20
+oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_thrombocytosis_20261211-1344_APS1.5_extraction_table.csv,so2.thrombocytosis,thrombocytosis,3
 pco2_blood,Carbon dioxide partial pressure,pCO2_delayed_analysis_interference_extraction.csv,pco2.delayed_analysis,Delayed analysis at room temperature,32
 pco2_blood,Carbon dioxide partial pressure,pCO2_lipid_interference_extraction.csv,pco2.tpn_lipid,Total parenteral nutrition / lipid emulsion contamination,14
 pco2_blood,Carbon dioxide partial pressure,pco2_air_interference.csv,pco2.air_bubble,Air bubble / ambient-air contamination in the syringe,27
