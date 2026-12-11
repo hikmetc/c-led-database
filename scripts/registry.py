@@ -222,6 +222,7 @@ CANON = {
  "leukocytosis": ("leukocytosis", "leukocytosis"),
  "thrombocytosis": ("thrombocytosis", "thrombocytosis"),
  "methemoglobin_forming_hemoglobin_variants": ("Methemoglobin-forming hemoglobin variants", "methemoglobin"),
+ "methemoglobin": ("Methemoglobin", "methemoglobin"),
 },
 }
 
@@ -371,6 +372,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv": "leukocytosis",
  "oxygen-saturation-blood_thrombocytosis_20261211-1344_APS1.5_extraction_table.csv": "thrombocytosis",
  "oxygen-saturation-blood_methemoglobin-forming-hemoglobin-variant_20261211-1400_APS1.5_extraction_table.csv": "methemoglobin_forming_hemoglobin_variants",
+ "oxygen-saturation-blood_methemoglobin_20261211-1424_APS1.5_extraction_table.csv": "methemoglobin",
 },
 }
 
