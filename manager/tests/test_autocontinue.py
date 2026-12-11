@@ -48,8 +48,14 @@ ok(act("ended", {"run": run(), "online": True}, text="API Error: Can't reach the
 ok(act("failed", {"run": run(), "minutes_since_end": 1}, text="API Error: 529 overloaded")[0] == "wait", "a short pause before trying again")
 ok(act("failed", {"run": run(), "minutes_since_end": 5}, {"count": 2}, text="API Error: 529")[0] == "wait" and act("failed", {"run": run(), "minutes_since_end": 7}, {"count": 2}, text="API Error: 529")[0] == "continue",
    "the pause grows with every try")
-for text in ("Claude usage limit reached. Your limit will reset at 4pm", "Please run claude auth login", "OAuth token has expired", "Credit balance is too low"):
+for text in ("Claude usage limit reached. Your limit will reset at 4pm", "Credit balance is too low"):
     ok(act("failed", {"run": run()}, text=text)[0] == "needs_user", f"not continued by itself: {text[:30]}")
+auth = "Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again"
+a, t = act("ended", {"run": None, "signed_in": False}, text=auth)
+ok(a == "needs_user" and "Sign in" in t, "a session that stopped at the sign-in waits for the user to sign in")
+ok(act("ended", {"run": None, "signed_in": True}, text=auth)[0] == "continue", "...and goes on by itself once Claude Code is signed in again")
+ok(act("ended", {"run": run(), "signed_in": None}, text="OAuth token has expired")[0] == "needs_user", "while the sign-in cannot be checked, nothing is started")
+ok(act("done", {"run": run(), "new_pdfs": 2, "signed_in": False})[0] == "needs_user", "no session is started while Claude Code is signed out")
 
 # limits and the switch
 ok(act("done", {"run": run(), "new_pdfs": 3}, {"count": A.LIMIT})[0] == "needs_user" and act("ended", {"run": run()}, {"count": A.LIMIT}, text="API Error")[0] == "needs_user",

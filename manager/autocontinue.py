@@ -14,8 +14,11 @@ import re
 LIMIT = 5                 # sessions the manager starts by itself for one run, at most
 STALLED_AFTER = 45        # minutes without any sign of the download before it is taken as over
 FINAL = ("completed", "not applicable", "skipped")
-NEEDS_USER = re.compile(r"usage limit|limit reached|rate limit|out of (?:extra )?usage|claude auth login|not logged in|"
-                        r"authentication|invalid api key|oauth|sign[- ]in (?:has )?(?:expired|ended)|credit balance", re.I)
+SIGN_IN = re.compile(r"claude auth login|not logged in|failed to authenticate|authentication|invalid api key|oauth|"
+                     r"sign[- ]in (?:has )?(?:expired|ended)|login reached its time limit", re.I)
+USAGE = re.compile(r"usage limit|limit reached|rate limit|out of (?:extra )?usage|credit balance", re.I)
+SIGN_IN_NOTE = ("Claude Code is not signed in. Use Sign in above; once you are signed in, the manager continues the run "
+                "by itself.")
 
 
 def decide(session, facts, record):
@@ -23,11 +26,19 @@ def decide(session, facts, record):
 
     session: {"state": running|stopped|done|failed|ended, "text": its last message or error}
     facts:   {"run": the run as research_view() gives it or None, "new_pdfs": full texts that
-              arrived after the last conversion, "online": the Claude service can be reached,
+              arrived after the last table or report, "online": the Claude service can be
+              reached, "signed_in": Claude Code is signed in (True, False, or None when unknown),
               "minutes_since_end": since the session ended}
     record:  {"count": sessions already started by the manager for this run, "off": bool}
 
     Returns (action, text): action is "none", "wait", "continue", "needs_user" or "done"."""
+    action, text = _decide(session, facts, record)
+    if action == "continue" and facts.get("signed_in") is False:
+        return "needs_user", SIGN_IN_NOTE                # a session would only fail: sign in first
+    return action, text
+
+
+def _decide(session, facts, record):
     state = session.get("state")
     if state == "running":
         return "none", ""
@@ -41,9 +52,13 @@ def decide(session, facts, record):
 
     if state != "done":                               # ended with an error, or without a result
         text = session.get("text") or ""
-        if NEEDS_USER.search(text):
-            return "needs_user", ("The session ended because of your Claude account (usage limit or sign-in). "
-                                  "The manager does not start it again by itself; use Continue when that is settled.")
+        if SIGN_IN.search(text):
+            if facts.get("signed_in") is not True:
+                return "needs_user", SIGN_IN_NOTE
+            # signed in again since then: the run goes on like after any other error
+        elif USAGE.search(text):
+            return "needs_user", ("The session ended at a usage limit of your Claude plan. The manager does not start it "
+                                  "again by itself; use Continue (or start the search again) when the limit has reset.")
         if count >= LIMIT:
             return "needs_user", f"The manager has already continued this run {LIMIT} times by itself. Use Continue to go on."
         if not facts.get("online"):

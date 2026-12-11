@@ -827,11 +827,84 @@ def research_ready():
         pass
     servers = search_servers()
     claude = claude_binary()
-    return {"claude": claude, "pubmed": "pubmed-search" in servers, "crossref": "crossref-search" in servers,
+    auth = claude_auth()
+    return {"claude": claude, "signed_in": auth["signed_in"], "signin": signin_state(),
+            "pubmed": "pubmed-search" in servers, "crossref": "crossref-search" in servers,
             "archive_tool": os.path.exists(tool), "firefox_minutes_ago": minutes,
             "firefox_polling": minutes is not None and minutes <= 3,
             "converter_ready": bool(ext.get("converter", {}).get("ready")),
-            "ok": bool(claude) and len(servers) == 2 and os.path.exists(tool)}
+            "ok": bool(claude) and auth["signed_in"] is not False and len(servers) == 2 and os.path.exists(tool)}
+
+
+# ----------------------------------------------------------------------------- signing in to Claude
+# The unattended sessions use the Claude sign-in of this Mac. When it has ended, the manager can
+# start the sign-in itself: Claude Code opens the sign-in page in the browser and waits there for
+# the user. The manager never sees a password, a code or a token; it only asks Claude Code
+# afterwards whether it is signed in.
+_AUTH = {"at": 0.0, "value": {"signed_in": None, "method": None}}
+SIGNIN = {"proc": None, "url": None, "started": 0.0, "lock": threading.Lock()}
+SIGNIN_MINUTES = 10                                   # an unfinished sign-in is ended after this
+
+
+def claude_auth(fresh=False):
+    """{"signed_in": True | False | None, "method"}: None when it could not be asked."""
+    claude = claude_binary()
+    if not claude:
+        return {"signed_in": None, "method": None}
+    if fresh or time.time() - _AUTH["at"] > 20:
+        try:
+            r = subprocess.run([claude, "auth", "status"], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+            d = json.loads(r.stdout or "{}")
+            value = {"signed_in": bool(d.get("loggedIn")), "method": d.get("authMethod")}
+        except (OSError, subprocess.SubprocessError, ValueError):
+            value = {"signed_in": None, "method": None}
+        _AUTH.update(at=time.time(), value=value)
+    return _AUTH["value"]
+
+
+def signin_state():
+    p = SIGNIN["proc"]
+    running = p is not None and p.poll() is None
+    return {"running": running, "url": SIGNIN["url"] if running else None}
+
+
+def start_signin():
+    """Start Claude Code's own sign-in (the Claude subscription, never API billing)."""
+    claude = claude_binary()
+    if not claude:
+        raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
+    with SIGNIN["lock"]:
+        if signin_state()["running"]:
+            return signin_state()
+        proc = subprocess.Popen([claude, "auth", "login", "--claudeai"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        DV.SPAWNED.add(proc.pid)
+        SIGNIN.update(proc=proc, url=None, started=time.time())
+
+    def follow():
+        # only the address of the sign-in page is kept (it is shown when no browser opened);
+        # nothing else of the output is stored
+        for line in proc.stdout:
+            m = re.search(r"https://claude\.ai/oauth/authorize\S*", line)
+            if m:
+                SIGNIN["url"] = m.group(0)
+        proc.wait()
+        _AUTH["at"] = 0.0                             # ask again at the next look
+
+    def limit():
+        if proc.poll() is None and not STOPPING.wait(SIGNIN_MINUTES * 60) and proc.poll() is None:
+            DV.end_process(proc.pid, DV.proc_started(proc.pid))
+            _AUTH["at"] = 0.0
+
+    threading.Thread(target=follow, daemon=True).start()
+    threading.Thread(target=limit, daemon=True).start()
+    return signin_state()
+
+
+def require_signin():
+    if claude_auth(fresh=True)["signed_in"] is False:
+        raise Problem("Claude Code is not signed in, so the session would stop at once. Use Sign in in the checks at the top of "
+                      "this section, finish the sign-in in your browser, and try again.")
 
 
 def research_rules(p):
@@ -994,7 +1067,7 @@ def research_view():
     out["quota"] = DV.quota()
     out["session"] = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "effort": st.get("effort") or "default", "started": started,
                       "state": state, "lines": lines[-400:], "result": result, "run": run, "completion": completion}
-    record = auto_record(run.get("run_id") if run else None)
+    record = auto_record(auto_key(st, run))
     if load_config().get("auto_continue", True) is False:
         record = dict(record, off=True)
     try:
@@ -1002,7 +1075,8 @@ def research_view():
     except OSError:
         ended = 0
     action, text = AC.decide({"state": state, "text": (result or {}).get("text") or "\n".join(lines[-3:])},
-                             {"run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(), "minutes_since_end": ended}, record)
+                             {"run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(),
+                              "signed_in": None if state == "running" else claude_auth()["signed_in"], "minutes_since_end": ended}, record)
     out["session"]["auto"] = {"action": action, "text": text, "count": int(record.get("count") or 0), "off": bool(record.get("off")), "limit": AC.LIMIT}
     return out
 
@@ -1048,13 +1122,24 @@ def online():
     return _online["ok"]
 
 
-def auto_record(run_id):
+def auto_key(st, run):
+    """What the manager's own count belongs to: the run, or - for a session that ended before it
+    made its run folder - the search it was asked for."""
+    if run and run.get("run_id"):
+        return run["run_id"]
+    p = (st or {}).get("params") or {}
+    if p.get("continue_run"):
+        return p["continue_run"]
+    return "new:" + "|".join(re.sub(r"\s+", " ", str(p.get(k) or "")).strip().lower() for k in ("analyte", "interferent", "aps"))
+
+
+def auto_record(key):
     """{"run_id", "count", "off"} for this run; a record of another run does not count."""
     try:
         r = json.load(open(RESEARCH_AUTO, encoding="utf-8"))
     except (OSError, ValueError):
         r = {}
-    return r if run_id and r.get("run_id") == run_id else {"run_id": run_id, "count": 0, "off": False}
+    return r if key and r.get("run_id") == key else {"run_id": key, "count": 0, "off": False}
 
 
 def auto_save(record):
@@ -1075,15 +1160,20 @@ def auto_step():
             return None
         view = research_view().get("session") or {}
         auto, run = view.get("auto") or {}, view.get("run") or {}
-        if auto.get("action") != "continue" or not run.get("run_id"):
+        if auto.get("action") != "continue":
             return auto.get("action")
         ready = research_ready()
-        if not (ready["claude"] and ready["pubmed"] and ready["crossref"] and ready["archive_tool"]):
+        if not (ready["claude"] and ready["signed_in"] and ready["pubmed"] and ready["crossref"] and ready["archive_tool"]):
             return "wait"
-        record = auto_record(run["run_id"])
-        record.update(run_id=run["run_id"], count=int(record.get("count") or 0) + 1, last=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), why=auto.get("text"))
+        key = auto_key(st, run)
+        record = auto_record(key)
+        record.update(run_id=key, count=int(record.get("count") or 0) + 1, last=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), why=auto.get("text"))
         auto_save(record)
-        apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "", "_auto": auto.get("text") or ""})
+        if run.get("run_id"):
+            apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "", "_auto": auto.get("text") or ""})
+        else:                                        # it ended before it made its run folder: the same search again
+            p = {k: v for k, v in (st.get("params") or {}).items() if k not in ("_auto", "from_discovery")}
+            apply_research(dict(p, _auto=auto.get("text") or ""))
         return "continued"
 
 
@@ -1415,6 +1505,7 @@ def plan(body):
             raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
         if not ready["archive_tool"]:
             raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
+        require_signin()
         if not os.environ.get("MANAGER_CLAUDE") and not SKR.current():
             raise Problem("The three literature skills (pipeline, screening, extraction) were not found on this Mac as one complete set. "
                           "Install them in the Claude desktop app, open a session that uses the pipeline once, and try again.")
@@ -1469,6 +1560,7 @@ def plan(body):
             raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
         if not ready["skill"]:
             raise Problem(f"The skill {DV.SKILL_NAME} was not found on this Mac. Install it in the Claude desktop app, open a session that uses it once, and try again.")
+        require_signin()
         model = chosen_model(body)
         effort = chosen_effort(body)
         mode = str(body.get("mode") or "")
@@ -2314,7 +2406,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if url.path == "/api/research":
                 return self.send(200, research_view())
             if url.path == "/api/discovery":
-                return self.send(200, DV.view(q.get("id"), claude_binary(), search_servers()))
+                out = DV.view(q.get("id"), claude_binary(), search_servers())
+                out["ready"].update(signed_in=claude_auth()["signed_in"], signin=signin_state())
+                return self.send(200, out)
             if url.path == "/api/models":
                 return self.send(200, known_models())
             if url.path == "/api/screen_all":
@@ -2348,6 +2442,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, {})
             if self.path == "/api/screen":
                 return self.send(200, screening(body))
+            if self.path == "/api/signin":            # start Claude Code's own sign-in; the user finishes it in the browser
+                return self.send(200, start_signin())
             if self.path == "/api/research/auto":    # switch the manager's own continuing off or on for the current run
                 run = ((research_view().get("session") or {}).get("run") or {})
                 if not run.get("run_id"):

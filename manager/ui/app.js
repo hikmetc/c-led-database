@@ -230,6 +230,28 @@ function overview() {
 }
 
 const RUN_CHIP = { new: ['new', 'Not in the database'], update: ['new', 'Differs from the database'], imported: ['ok', 'In the database'], rejected: ['', 'All rows rejected'], invalid: ['warn', 'Cannot be imported'], no_table: ['', 'No extraction table'] };
+/** The line of the checks that says whether Claude Code is signed in, with the way to sign in. */
+function signinCheck(rd) {
+	if (rd.signed_in === true) return '<li><span class="dot"></span>Claude Code is signed in</li>';
+	if (rd.signed_in !== false) return '<li><span class="dot"></span>Claude Code sign-in could not be checked</li>';
+	const doing = rd.signin?.running;
+	return `<li><span class="dot warn"></span><span>Claude Code is not signed in.
+		${doing ? `A sign-in page is open in your browser: finish there, and this updates by itself.${rd.signin.url ? ` If no page opened, open this address in your browser: <span class="mono" style="user-select:all;word-break:break-all">${esc(rd.signin.url)}</span>` : ''}`
+		: '<button class="btn primary" data-signin style="margin-left:8px">Sign in…</button> <span class="caption">opens the Claude sign-in page in your browser</span>'}</span></li>`;
+}
+document.addEventListener('click', async (e) => {
+	const b = e.target.closest && e.target.closest('[data-signin]');
+	if (!b) return;
+	b.disabled = true;
+	try {
+		await api('/api/signin', {});
+	} catch (err) {
+		b.insertAdjacentHTML('afterend', ` <span class="caption">${esc(err.message)}</span>`);
+		return;
+	}
+	if (view.name === 'discovery') discoveryView(); else researchView();
+});
+
 function runItem(r) {
 	const [cls, label] = RUN_CHIP[r.status] || ['', r.status];
 	const can = r.status === 'new' || r.status === 'update';
@@ -742,6 +764,7 @@ async function researchView(keepForm = false) {
 	main.innerHTML = `<div class="head"><div><h1>Research</h1><p class="muted">Search the literature, fetch the full texts and extract the evidence table into the archive, with your Claude pipeline skill.</p></div></div>
 		<div class="card" style="margin-bottom:20px"><ul class="checks">
 			${check(!!rd.claude, 'Claude Code is available', 'Claude Code was not found (open the Claude desktop app once)')}
+			${rd.claude ? signinCheck(rd) : ''}
 			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(rd.archive_tool, 'The archive tool is in place', 'The archive tool was not found in the archive folder')}
 			${check(rd.firefox_polling, 'Firefox is watching the download queue', rd.firefox_minutes_ago === null ? 'Firefox has not been seen: open it and sign in with university access' : `Firefox last answered ${esc(rd.firefox_minutes_ago)} min ago: open it and sign in with university access`)}
@@ -782,6 +805,7 @@ async function researchView(keepForm = false) {
 	if (MODELS?.checking.running) pollModels();
 	// while a session runs, the view follows it; an open sheet is never disturbed
 	if (running) researchTimer = setTimeout(function tick() { if (view.name !== 'research') return; if (sheetEl.open) researchTimer = setTimeout(tick, 4000); else researchView(); }, 4000);
+	else if (rd.signin?.running) researchTimer = setTimeout(() => view.name === 'research' && !sheetEl.open && researchView(), 3000);
 	// while the manager waits to continue the run by itself, look again now and then (not while the user is typing)
 	else if (se && ['wait', 'continue'].includes(se.auto?.action)) researchTimer = setTimeout(function tick() {
 		if (view.name !== 'research') return;
@@ -871,6 +895,7 @@ async function discoveryView(keepForm = false) {
 		${D.runs.length ? `<div class="section" style="margin-bottom:20px"><h2>Searches</h2><div class="list" id="d-runs">${D.runs.map((r) => `<div class="item click" data-run="${esc(r.id)}"><div class="grow"><div class="t">${esc(r.analyte)}</div><div class="s">${esc(r.mode_label)} · ${when(r.created)} · ${r.rows ? `${plural(r.interferents, 'interferent')}, ${plural(r.rows, 'evidence row')}` : 'no table yet'}</div></div>${r.id === run?.id ? '<span class="chip">shown above</span>' : ''}<span class="chip ${D_STATE[r.state][0]}">${D_STATE[r.state][1]}</span></div>`).join('')}</div></div>` : ''}
 		<div class="card" style="margin-bottom:20px"><ul class="checks">
 			${check(rd.claude, 'Claude Code is available', 'Claude Code was not found (open the Claude desktop app once)')}
+			${rd.claude ? signinCheck(rd) : ''}
 			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(!!rd.skill, 'The interference discovery skill is installed', 'The interference discovery skill was not found on this Mac')}
 		</ul></div>
@@ -936,6 +961,7 @@ async function discoveryView(keepForm = false) {
 	if (MODELS?.checking.running) pollModels();
 	// while a search runs, the view follows it; an open sheet is never disturbed
 	if (anyRunning) discoveryTimer = setTimeout(function tick() { if (view.name !== 'discovery') return; if (sheetEl.open) discoveryTimer = setTimeout(tick, 4000); else discoveryView(); }, 4000);
+	else if (rd.signin?.running) discoveryTimer = setTimeout(() => view.name === 'discovery' && !sheetEl.open && discoveryView(), 3000);
 }
 
 /* ------------------------------------------------------------------ changes and settings */

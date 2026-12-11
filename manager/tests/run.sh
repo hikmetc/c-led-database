@@ -38,14 +38,14 @@ start_server() {   # $1 = extra environment assignment or empty; sets SERVER_PID
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; fi
   : > "$WORK/server.log"
   env MANAGER_CONFIG_DIR="$WORK/config" MANAGER_CLAUDE="$REPO/manager/tests/fake_claude.py" \
-      MANAGER_DISCOVERY_SKILL="$REPO/manager/tests/fake_skill" MANAGER_DOWNLOADS="$WORK/downloads" MANAGER_TRASH="$WORK/trash" MANAGER_NO_REVEAL=1 ${1:-X=1} "$PY" -u manager/server.py > "$WORK/server.log" 2>&1 &
+      MANAGER_DISCOVERY_SKILL="$REPO/manager/tests/fake_skill" MANAGER_DOWNLOADS="$WORK/downloads" MANAGER_TRASH="$WORK/trash" MANAGER_NO_REVEAL=1 MANAGER_TEST_SIGNED_OUT="$WORK/signed_out" ${1:-X=1} "$PY" -u manager/server.py > "$WORK/server.log" 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 50); do grep -q "^URL " "$WORK/server.log" && break; sleep 0.2; done
   URL="$(sed -n 's/^URL //p' "$WORK/server.log")"
   [ -n "$URL" ] || { echo "the manager back end did not start:"; cat "$WORK/server.log"; exit 1; }
 }
 start_server ""
-export MANAGER_TEST_URL="$URL" MANAGER_TEST_REPO="$WORK/repo" MANAGER_TEST_ORIGIN="$WORK/origin.git"
+export MANAGER_TEST_ARCHIVE="$WORK/archive" MANAGER_TEST_SIGNED_OUT="$WORK/signed_out" MANAGER_TEST_URL="$URL" MANAGER_TEST_REPO="$WORK/repo" MANAGER_TEST_ORIGIN="$WORK/origin.git"
 export MANAGER_TEST_DOWNLOADS="$WORK/downloads" MANAGER_TEST_TRASH="$WORK/trash" MANAGER_TEST_CONFIG="$WORK/config"
 cd "$REPO/site" && node "$REPO/manager/tests/e2e.mjs" main
 # second pass: the build is forced to fail, and every change must be undone

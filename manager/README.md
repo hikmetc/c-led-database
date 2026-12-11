@@ -161,6 +161,17 @@ again. A download with no sign of life for 45 minutes (Firefox closed) is taken 
 The sessions use your Claude sign-in and count against the limits of your plan; no key of the
 API is used and nothing is charged per session.
 
+### Signing in to Claude
+
+The sessions use the Claude sign-in of this Mac, which ends from time to time. Research and
+Literature screening check it at the top of the section ("Claude Code is signed in") and do not
+start a session without it. When it has ended, **Sign in…** there starts Claude Code's own
+sign-in (`claude auth login --claudeai`, the Claude subscription, never API billing): the
+sign-in page opens in your browser, you finish it there, and the section shows the result by
+itself. The manager never sees a password, a code or a token. A run whose session stopped at the
+sign-in is continued by itself once you are signed in again (a search that stopped before it
+made its run folder is started again with the same names and APS).
+
 ## Literature screening
 
 The page is laid out from top to bottom as: the form for a new search, the list of earlier

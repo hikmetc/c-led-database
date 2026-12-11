@@ -5,6 +5,16 @@ archive it is started in, and ends with a result event. It uses no network and n
 import csv, datetime, glob, json, os, sys, time
 
 args = sys.argv[1:]
+SIGNED_OUT = os.environ.get("MANAGER_TEST_SIGNED_OUT")       # a file: while it exists, Claude Code is not signed in
+if args[:2] == ["auth", "status"]:
+    print(json.dumps({"loggedIn": not (SIGNED_OUT and os.path.exists(SIGNED_OUT)), "authMethod": "claude.ai"}))
+    sys.exit(0)
+if args[:2] == ["auth", "login"]:                            # the user finishes the sign-in: the file goes
+    print("Opening browser to sign in…\nIf the browser didn't open, visit:\nhttps://claude.ai/oauth/authorize?test=1", flush=True)
+    time.sleep(1.5)
+    if SIGNED_OUT and os.path.exists(SIGNED_OUT):
+        os.remove(SIGNED_OUT)
+    sys.exit(0)
 prompt = args[args.index("-p") + 1]
 archive = os.getcwd()
 model = args[args.index("--model") + 1] if "--model" in args else ""

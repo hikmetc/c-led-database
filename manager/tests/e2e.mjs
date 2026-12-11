@@ -274,6 +274,17 @@ ok(p.title === 'Done' && head() === origin('rev-parse', 'main') && clean(), 'dis
 
 // ---------------------------------------------------------------- research: start, follow, finish, stop
 // (Claude Code is replaced by manager/tests/fake_claude.py, which writes a run into the test archive)
+// signed out: the section says so, refuses to start, and signs in from here
+fs.writeFileSync(process.env.MANAGER_TEST_SIGNED_OUT, '');
+await new Promise((r) => setTimeout(r, 21000));            // the manager asks Claude Code again after 20 s
+await nav('research');
+ok(/Claude Code is not signed in/.test(await page.textContent('.checks')) && !!(await page.$('[data-signin]')), 'when Claude Code is signed out, the Research section says so and offers to sign in');
+await page.click('[data-signin]');
+await page.waitForFunction(() => /Claude Code is signed in/.test(document.querySelector('.checks')?.textContent || ''), null, { timeout: 20000 });
+ok(!fs.existsSync(process.env.MANAGER_TEST_SIGNED_OUT), 'Sign in starts Claude Code\'s own sign-in, and the section shows the result by itself');
+// the stand-in for Firefox answers the queue again (the wait above made its last answer older than three minutes)
+fs.writeFileSync(`${process.env.MANAGER_TEST_ARCHIVE}/_system/extension_status.json`, JSON.stringify({ last_poll: new Date().toISOString(), converter: { ready: true } }));
+await nav('discovery');
 await nav('research');
 ok((await page.$$('.checks .dot.warn')).length === 0, 'the Research section reports that everything it needs is in place');
 await page.click('#start'); await page.waitForSelector('#sheet-body [data-close]');
@@ -329,7 +340,7 @@ const TRASH = process.env.MANAGER_TEST_TRASH;
 const finished = (name, word) => page.waitForFunction(([n, w]) => document.querySelector('#run h2')?.textContent === `${n}: ${w}`, [name, word], { timeout: 60000 });
 await nav('discovery');
 await page.waitForFunction(() => document.querySelector('#main h1')?.textContent === 'Literature screening');
-ok((await page.$$('.checks .dot.warn')).length === 0 && (await page.$$('.checks li')).length === 3, 'the Literature screening section reports Claude Code, the two search servers and the skill as in place');
+ok((await page.$$('.checks .dot.warn')).length === 0 && (await page.$$('.checks li')).length === 4, 'the Literature screening section reports Claude Code, its sign-in, the two search servers and the skill as in place');
 ok((await page.inputValue('#d-an')) === '', 'what was typed in the Research form is not carried into this form');
 await page.click('#d-start'); await page.waitForSelector('#sheet-body [data-close]');
 ok(/Please give the analyte/.test(await page.textContent('#sheet-body')), 'a screening cannot start without an analyte');
