@@ -21,9 +21,9 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 17 |
 | Evidence tables | 17 |
-| Evidence rows | 214 |
-| Rows with a numeric percent change (plottable) | 137 |
-| Rows exceeding the 1.5% APS | 77 |
+| Evidence rows | 212 |
+| Rows with a numeric percent change (plottable) | 135 |
+| Rows exceeding the 1.5% APS | 75 |
 | Rows within the 1.5% APS | 60 |
 | Rows that cannot be judged against it | 77 |
 | Rows with a DOI | 159 |
@@ -45,10 +45,10 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.perfluorocarbon_emulsion_perflubron` | perfluorocarbon emulsion (perflubron) | `perfluorocarbon` | 8 |
 | `so2.pneumatic_tube_transport` | Pneumatic tube transport | `pneumatic_transport` | 7 |
 | `so2.methemoglobin` | Methemoglobin | `methemoglobin` | 5 |
-| `so2.fetal_hemoglobin` | Fetal hemoglobin | `Fetal hemoglobin` | 4 |
 | `so2.hemolysis` | Hemolysis | `hemolysis` | 4 |
 | `so2.lipemia` | Lipemia | `lipemia` | 4 |
 | `so2.thrombocytosis` | thrombocytosis | `thrombocytosis` | 3 |
+| `so2.fetal_hemoglobin` | Fetal hemoglobin | `Fetal hemoglobin` | 2 |
 | `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 1 |
 
 ## Files

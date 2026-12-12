@@ -776,7 +776,6 @@ oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air contamination of arterial blood gas syringe during storage,so2.air_bubbles_in_sample,8
 oxygen_saturation_blood,oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,"Hyperbilirubinemia (endogenous, hepatic failure)",so2.bilirubin,9
 oxygen_saturation_blood,oxygen-saturation-blood_carboxyhemoglobin_20261212-1302_APS1.5_extraction_table.csv,Carboxyhemoglobin (COHb),so2.carboxyhemoglobin,1
-oxygen_saturation_blood,oxygen-saturation-blood_fetal-hemoglobin_20261212-2101_APS1.5_extraction_table.csv,"Fetal blood (HbF 58.3%-97.6%, median 80.2%); calculation assumes normal (adult) oxygen affinity, no fetal mode",so2.fetal_hemoglobin,2
 oxygen_saturation_blood,oxygen-saturation-blood_fetal-hemoglobin_20261212-2101_APS1.5_extraction_table.csv,Fetal hemoglobin (HbF not adjusted: HbA-mode vs HbF-mode analysis),so2.fetal_hemoglobin,2
 oxygen_saturation_blood,oxygen-saturation-blood_gaseous-anesthetic-tracer-gases-cyclopro_20261212-1137_APS1.5_extraction_table.csv,Cyclopropane,so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,1
 oxygen_saturation_blood,oxygen-saturation-blood_gaseous-anesthetic-tracer-gases-cyclopro_20261212-1137_APS1.5_extraction_table.csv,"v/Q tracer gas mixture (9.8% cyclopropane, 19.8% sulfur hexafluoride, 70.4% ethane, v/v)",so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,9

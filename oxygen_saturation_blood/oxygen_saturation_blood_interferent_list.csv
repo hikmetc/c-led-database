@@ -2,7 +2,7 @@ interferent_id,interferent,concept,evidence_rows
 so2.air_bubbles_in_sample,Air bubbles in sample,air_contamination,10
 so2.bilirubin,bilirubin,bilirubin,9
 so2.carboxyhemoglobin,carboxyhemoglobin,carboxyhemoglobin,1
-so2.fetal_hemoglobin,Fetal hemoglobin,Fetal hemoglobin,4
+so2.fetal_hemoglobin,Fetal hemoglobin,Fetal hemoglobin,2
 so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)",anesthetic,10
 so2.hemolysis,Hemolysis,hemolysis,4
 so2.leukocytosis,leukocytosis,leukocytosis,19
