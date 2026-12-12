@@ -224,6 +224,7 @@ CANON = {
  "methemoglobin_forming_hemoglobin_variants": ("Methemoglobin-forming hemoglobin variants", "methemoglobin"),
  "methemoglobin": ("Methemoglobin", "methemoglobin"),
  "lipemia": ("Lipemia", "lipemia"),
+ "gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane": ("Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)", "anesthetic"),
 },
 }
 
@@ -375,6 +376,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_methemoglobin-forming-hemoglobin-variant_20261211-1400_APS1.5_extraction_table.csv": "methemoglobin_forming_hemoglobin_variants",
  "oxygen-saturation-blood_methemoglobin_20261211-1424_APS1.5_extraction_table.csv": "methemoglobin",
  "oxygen-saturation-blood_lipemia_20261211-1505_APS1.5_extraction_table.csv": "lipemia",
+ "oxygen-saturation-blood_gaseous-anesthetic-tracer-gases-cyclopro_20261212-1137_APS1.5_extraction_table.csv": "gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane",
 },
 }
 

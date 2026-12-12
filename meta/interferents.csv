@@ -81,6 +81,7 @@ inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collec
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
 so2.air_bubbles_in_sample,oxygen_saturation_blood,air_bubbles_in_sample,Air bubbles in sample,air_contamination,10,3
 so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
+so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,oxygen_saturation_blood,gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)",anesthetic,10,2
 so2.hemolysis,oxygen_saturation_blood,hemolysis,Hemolysis,hemolysis,4,2
 so2.leukocytosis,oxygen_saturation_blood,leukocytosis,leukocytosis,leukocytosis,19,11
 so2.lipemia,oxygen_saturation_blood,lipemia,Lipemia,lipemia,4,3
