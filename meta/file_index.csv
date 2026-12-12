@@ -64,7 +64,7 @@ inr_plasma,International Normalized Ratio (prothrombin time),inr_heparin_interfe
 inr_plasma,International Normalized Ratio (prothrombin time),inr_temperature_interference.csv,inr.elevated_temperature,Elevated temperature / hyperthermia,51
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,Air bubbles in sample,10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,so2.bilirubin,bilirubin,9
-oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_carboxyhemoglobin_20261212-1302_APS1.5_extraction_table.csv,so2.carboxyhemoglobin,carboxyhemoglobin,19
+oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_carboxyhemoglobin_20261212-1302_APS1.5_extraction_table.csv,so2.carboxyhemoglobin,carboxyhemoglobin,1
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_gaseous-anesthetic-tracer-gases-cyclopro_20261212-1137_APS1.5_extraction_table.csv,so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)",10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,so2.hemolysis,Hemolysis,4
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,so2.leukocytosis,leukocytosis,19

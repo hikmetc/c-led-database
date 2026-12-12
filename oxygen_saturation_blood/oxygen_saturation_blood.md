@@ -21,12 +21,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 16 |
 | Evidence tables | 16 |
-| Evidence rows | 228 |
-| Rows with a numeric percent change (plottable) | 138 |
-| Rows exceeding the 1.5% APS | 78 |
+| Evidence rows | 210 |
+| Rows with a numeric percent change (plottable) | 133 |
+| Rows exceeding the 1.5% APS | 73 |
 | Rows within the 1.5% APS | 60 |
-| Rows that cannot be judged against it | 90 |
-| Rows with a DOI | 168 |
+| Rows that cannot be judged against it | 77 |
+| Rows with a DOI | 159 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -35,7 +35,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `so2.storage_time` | Storage time | `storage_time` | 70 |
 | `so2.syringe_type_material` | syringe type / material | `syringe_material` | 20 |
-| `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 19 |
 | `so2.leukocytosis` | leukocytosis | `leukocytosis` | 19 |
 | `so2.liquid_heparin_contamination` | liquid heparin contamination | `iv_fluid_contamination` | 15 |
 | `so2.methemoglobin_forming_hemoglobin_variants` | Methemoglobin-forming hemoglobin variants | `methemoglobin` | 15 |
@@ -49,6 +48,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.hemolysis` | Hemolysis | `hemolysis` | 4 |
 | `so2.lipemia` | Lipemia | `lipemia` | 4 |
 | `so2.thrombocytosis` | thrombocytosis | `thrombocytosis` | 3 |
+| `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 1 |
 
 ## Files
 
