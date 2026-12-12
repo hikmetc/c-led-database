@@ -19,11 +19,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 16 |
-| Evidence tables | 16 |
-| Evidence rows | 210 |
-| Rows with a numeric percent change (plottable) | 133 |
-| Rows exceeding the 1.5% APS | 73 |
+| Interference causes | 17 |
+| Evidence tables | 17 |
+| Evidence rows | 214 |
+| Rows with a numeric percent change (plottable) | 137 |
+| Rows exceeding the 1.5% APS | 77 |
 | Rows within the 1.5% APS | 60 |
 | Rows that cannot be judged against it | 77 |
 | Rows with a DOI | 159 |
@@ -45,6 +45,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.perfluorocarbon_emulsion_perflubron` | perfluorocarbon emulsion (perflubron) | `perfluorocarbon` | 8 |
 | `so2.pneumatic_tube_transport` | Pneumatic tube transport | `pneumatic_transport` | 7 |
 | `so2.methemoglobin` | Methemoglobin | `methemoglobin` | 5 |
+| `so2.fetal_hemoglobin` | Fetal hemoglobin | `Fetal hemoglobin` | 4 |
 | `so2.hemolysis` | Hemolysis | `hemolysis` | 4 |
 | `so2.lipemia` | Lipemia | `lipemia` | 4 |
 | `so2.thrombocytosis` | thrombocytosis | `thrombocytosis` | 3 |
@@ -53,6 +54,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `oxygen_saturation_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `oxygen_saturation_blood_interferent_list.csv` - the 16 interference causes, with ids and concepts.
+- `oxygen_saturation_blood_interferent_list.csv` - the 17 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

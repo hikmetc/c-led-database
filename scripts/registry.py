@@ -227,6 +227,7 @@ CANON = {
  "gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane": ("Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)", "anesthetic"),
  "perfluorocarbon_emulsion_perflubron": ("perfluorocarbon emulsion (perflubron)", "perfluorocarbon"),
  "carboxyhemoglobin": ("carboxyhemoglobin", "carboxyhemoglobin"),
+ "fetal_hemoglobin": ("Fetal hemoglobin", "Fetal hemoglobin"),
 },
 }
 
@@ -381,6 +382,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_gaseous-anesthetic-tracer-gases-cyclopro_20261212-1137_APS1.5_extraction_table.csv": "gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane",
  "oxygen-saturation-blood_perfluorocarbon-emulsion-perflubron_20261212-1252_APS1.5_extraction_table.csv": "perfluorocarbon_emulsion_perflubron",
  "oxygen-saturation-blood_carboxyhemoglobin_20261212-1302_APS1.5_extraction_table.csv": "carboxyhemoglobin",
+ "oxygen-saturation-blood_fetal-hemoglobin_20261212-2101_APS1.5_extraction_table.csv": "fetal_hemoglobin",
 },
 }
 
