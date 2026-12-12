@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 15 |
-| Evidence tables | 15 |
-| Evidence rows | 209 |
-| Rows with a numeric percent change (plottable) | 132 |
-| Rows exceeding the 1.5% APS | 72 |
+| Interference causes | 16 |
+| Evidence tables | 16 |
+| Evidence rows | 228 |
+| Rows with a numeric percent change (plottable) | 138 |
+| Rows exceeding the 1.5% APS | 78 |
 | Rows within the 1.5% APS | 60 |
-| Rows that cannot be judged against it | 77 |
-| Rows with a DOI | 158 |
+| Rows that cannot be judged against it | 90 |
+| Rows with a DOI | 168 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -35,6 +35,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `so2.storage_time` | Storage time | `storage_time` | 70 |
 | `so2.syringe_type_material` | syringe type / material | `syringe_material` | 20 |
+| `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 19 |
 | `so2.leukocytosis` | leukocytosis | `leukocytosis` | 19 |
 | `so2.liquid_heparin_contamination` | liquid heparin contamination | `iv_fluid_contamination` | 15 |
 | `so2.methemoglobin_forming_hemoglobin_variants` | Methemoglobin-forming hemoglobin variants | `methemoglobin` | 15 |
@@ -52,6 +53,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `oxygen_saturation_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `oxygen_saturation_blood_interferent_list.csv` - the 15 interference causes, with ids and concepts.
+- `oxygen_saturation_blood_interferent_list.csv` - the 16 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
