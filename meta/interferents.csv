@@ -84,6 +84,7 @@ so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
 so2.carboxyhemoglobin,oxygen_saturation_blood,carboxyhemoglobin,carboxyhemoglobin,carboxyhemoglobin,1,1
 so2.fetal_hemoglobin,oxygen_saturation_blood,fetal_hemoglobin,Fetal hemoglobin,Fetal hemoglobin,2,1
 so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,oxygen_saturation_blood,gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)",anesthetic,10,2
+so2.hemoglobin_a1c_glycated_hemoglobin,oxygen_saturation_blood,hemoglobin_a1c_glycated_hemoglobin,Hemoglobin a1c / glycated hemoglobin,Hemoglobin a1c,1,1
 so2.hemoglobin_based_oxygen_carriers,oxygen_saturation_blood,hemoglobin_based_oxygen_carriers,hemoglobin-based oxygen carriers,oxygen_carrier,6,2
 so2.hemolysis,oxygen_saturation_blood,hemolysis,Hemolysis,hemolysis,4,2
 so2.leukocytosis,oxygen_saturation_blood,leukocytosis,leukocytosis,leukocytosis,19,11

@@ -229,6 +229,7 @@ CANON = {
  "carboxyhemoglobin": ("carboxyhemoglobin", "carboxyhemoglobin"),
  "fetal_hemoglobin": ("Fetal hemoglobin", "Fetal hemoglobin"),
  "hemoglobin_based_oxygen_carriers": ("hemoglobin-based oxygen carriers", "oxygen_carrier"),
+ "hemoglobin_a1c_glycated_hemoglobin": ("Hemoglobin a1c / glycated hemoglobin", "Hemoglobin a1c"),
 },
 }
 
@@ -385,6 +386,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_carboxyhemoglobin_20261212-1302_APS1.5_extraction_table.csv": "carboxyhemoglobin",
  "oxygen-saturation-blood_fetal-hemoglobin_20261212-2101_APS1.5_extraction_table.csv": "fetal_hemoglobin",
  "oxygen-saturation-blood_hemoglobin-based-oxygen-carriers_20261212-2138_APS1.5_extraction_table.csv": "hemoglobin_based_oxygen_carriers",
+ "oxygen-saturation-blood_hemoglobin-a1c-glycated-hemoglobin_20261213-1427_APS1.5_extraction_table.csv": "hemoglobin_a1c_glycated_hemoglobin",
 },
 }
 
