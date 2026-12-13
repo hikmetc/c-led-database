@@ -832,6 +832,11 @@ oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_2026121
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,"Pneumatic tube transport from cardiac ICU to central laboratory (different building), no visible air bubbles, appropriate padding, specimen expelled into Filter-Pro cap",so2.pneumatic_tube_transport,1
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport with air (0.05-0.1 mL) introduced into the specimen,so2.pneumatic_tube_transport,1
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport without expelling the specimen into the air bubble removal cap (air within cap),so2.pneumatic_tube_transport,1
+oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia in G6PD deficiency),so2.rasburicase,1
+oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia in a patient with normal G6PD activity),so2.rasburicase,1
+oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia in suspected G6PD deficiency),so2.rasburicase,1
+oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia),so2.rasburicase,4
+oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia; G6PD testing negative),so2.rasburicase,1
 oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 0-3.9°C (ice-water bath),so2.storage_temperature,1
 oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 25°C,so2.storage_temperature,1
 oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 4-8°C,so2.storage_temperature,1
