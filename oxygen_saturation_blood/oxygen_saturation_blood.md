@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 19 |
-| Evidence tables | 19 |
-| Evidence rows | 219 |
-| Rows with a numeric percent change (plottable) | 136 |
-| Rows exceeding the 1.5% APS | 76 |
+| Interference causes | 18 |
+| Evidence tables | 18 |
+| Evidence rows | 218 |
+| Rows with a numeric percent change (plottable) | 135 |
+| Rows exceeding the 1.5% APS | 75 |
 | Rows within the 1.5% APS | 60 |
 | Rows that cannot be judged against it | 83 |
-| Rows with a DOI | 160 |
+| Rows with a DOI | 159 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -51,11 +51,10 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.thrombocytosis` | thrombocytosis | `thrombocytosis` | 3 |
 | `so2.fetal_hemoglobin` | Fetal hemoglobin | `Fetal hemoglobin` | 2 |
 | `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 1 |
-| `so2.hemoglobin_a1c_glycated_hemoglobin` | Hemoglobin a1c / glycated hemoglobin | `Hemoglobin a1c` | 1 |
 
 ## Files
 
 - `oxygen_saturation_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `oxygen_saturation_blood_interferent_list.csv` - the 19 interference causes, with ids and concepts.
+- `oxygen_saturation_blood_interferent_list.csv` - the 18 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
