@@ -21,9 +21,9 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 21 |
 | Evidence tables | 21 |
-| Evidence rows | 231 |
-| Rows with a numeric percent change (plottable) | 140 |
-| Rows exceeding the 1.5% APS | 80 |
+| Evidence rows | 230 |
+| Rows with a numeric percent change (plottable) | 139 |
+| Rows exceeding the 1.5% APS | 79 |
 | Rows within the 1.5% APS | 60 |
 | Rows that cannot be judged against it | 91 |
 | Rows with a DOI | 167 |
@@ -49,7 +49,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.methemoglobin` | Methemoglobin | `methemoglobin` | 5 |
 | `so2.hemolysis` | Hemolysis | `hemolysis` | 4 |
 | `so2.lipemia` | Lipemia | `lipemia` | 4 |
-| `so2.methylene_blue` | Methylene blue | `Methylene blue` | 4 |
+| `so2.methylene_blue` | Methylene blue | `Methylene blue` | 3 |
 | `so2.thrombocytosis` | thrombocytosis | `thrombocytosis` | 3 |
 | `so2.fetal_hemoglobin` | Fetal hemoglobin | `Fetal hemoglobin` | 2 |
 | `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 1 |

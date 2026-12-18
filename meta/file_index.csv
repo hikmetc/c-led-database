@@ -75,7 +75,7 @@ oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_liquid
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_local-anesthetics-benzocaine-prilocaine_20261213-1500_APS1.5_extraction_table.csv,so2.local_anesthetics_benzocaine_prilocaine,"Local anesthetics (benzocaine, prilocaine)",1
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_methemoglobin-forming-hemoglobin-variant_20261211-1400_APS1.5_extraction_table.csv,so2.methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,15
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_methemoglobin_20261211-1424_APS1.5_extraction_table.csv,so2.methemoglobin,Methemoglobin,5
-oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_methylene-blue_20261218-1345_APS1.5_extraction_table.csv,so2.methylene_blue,Methylene blue,4
+oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_methylene-blue_20261218-1345_APS1.5_extraction_table.csv,so2.methylene_blue,Methylene blue,3
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_perfluorocarbon-emulsion-perflubron_20261212-1252_APS1.5_extraction_table.csv,so2.perfluorocarbon_emulsion_perflubron,perfluorocarbon emulsion (perflubron),8
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,so2.pneumatic_tube_transport,Pneumatic tube transport,7
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,so2.rasburicase,rasburicase,8
