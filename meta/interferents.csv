@@ -85,6 +85,7 @@ so2.carboxyhemoglobin,oxygen_saturation_blood,carboxyhemoglobin,carboxyhemoglobi
 so2.fetal_hemoglobin,oxygen_saturation_blood,fetal_hemoglobin,Fetal hemoglobin,Fetal hemoglobin,2,1
 so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,oxygen_saturation_blood,gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)",anesthetic,10,2
 so2.hemoglobin_based_oxygen_carriers,oxygen_saturation_blood,hemoglobin_based_oxygen_carriers,hemoglobin-based oxygen carriers,oxygen_carrier,6,2
+so2.hemoglobin_variants_low_affinity_or_abnormal_absorption,oxygen_saturation_blood,hemoglobin_variants_low_affinity_or_abnormal_absorption,Hemoglobin variants (low-affinity or abnormal absorption),Hemoglobin variants,62,30
 so2.hemolysis,oxygen_saturation_blood,hemolysis,Hemolysis,hemolysis,4,2
 so2.hydroxocobalamin,oxygen_saturation_blood,hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,12,2
 so2.leukocytosis,oxygen_saturation_blood,leukocytosis,leukocytosis,leukocytosis,19,11

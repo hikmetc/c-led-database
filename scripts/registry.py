@@ -233,6 +233,7 @@ CANON = {
  "rasburicase": ("rasburicase", "rasburicase"),
  "methylene_blue": ("Methylene blue", "Methylene blue"),
  "hydroxocobalamin": ("Hydroxocobalamin", "hydroxocobalamin"),
+ "hemoglobin_variants_low_affinity_or_abnormal_absorption": ("Hemoglobin variants (low-affinity or abnormal absorption)", "Hemoglobin variants"),
 },
 }
 
@@ -393,6 +394,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv": "rasburicase",
  "oxygen-saturation-blood_methylene-blue_20261218-1345_APS1.5_extraction_table.csv": "methylene_blue",
  "oxygen-saturation-blood_hydroxocobalamin_20261218-1503_APS1.5_extraction_table.csv": "hydroxocobalamin",
+ "oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.csv": "hemoglobin_variants_low_affinity_or_abnormal_absorption",
 },
 }
 
