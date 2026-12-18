@@ -227,8 +227,11 @@ _lock = threading.RLock()
 # Claude Code reports how full the account's usage windows are while a session runs. The last
 # report is kept, with the time it was made: between sessions nothing newer can be known.
 QUOTA = os.path.join(CONFIG_DIR, "quota.json")
+AGY_QUOTA = os.path.join(CONFIG_DIR, "agy_quota.json")
 WINDOWS = [("five_hour", "5-hour window"), ("seven_day", "7-day window")]
 _quota = {}
+_agy_quota = {}
+_agy_quota_checked_at = 0.0
 
 
 def note_quota(info, at):
@@ -246,7 +249,8 @@ def note_quota(info, at):
         w = info["unifiedWindows"].get(key)
         if isinstance(w, dict) and isinstance(w.get("utilization"), (int, float)):
             reset = w.get("resetsAt")
-            windows.append({"key": key, "label": label, "percent": round(w["utilization"] * 100),
+            pct = round(w["utilization"] * 100)
+            windows.append({"key": key, "label": label, "percent": pct, "remaining": max(0, 100 - pct),
                             "resets": datetime.datetime.fromtimestamp(reset).astimezone().isoformat(timespec="minutes") if isinstance(reset, (int, float)) else None,
                             "status": w.get("status")})
     if not windows:
@@ -260,8 +264,28 @@ def note_quota(info, at):
         pass
 
 
+def _finalize_quota(raw):
+    out = json.loads(json.dumps(raw))
+    now = datetime.datetime.now().astimezone()
+    try:
+        at = datetime.datetime.fromisoformat(out["at"].replace("Z", "+00:00")).astimezone()
+        out["at"] = at.isoformat(timespec="minutes")
+        out["minutes_ago"] = max(0, round((now - at).total_seconds() / 60))
+    except (ValueError, KeyError, AttributeError):
+        out["minutes_ago"] = None
+    for w in out.get("windows", []):
+        if "remaining" not in w and isinstance(w.get("percent"), (int, float)):
+            w["remaining"] = max(0, min(100, 100 - round(w["percent"])))
+        try:
+            resets = w.get("resets")
+            w["reset_passed"] = bool(resets) and datetime.datetime.fromisoformat(str(resets).replace("Z", "+00:00")) <= now
+        except ValueError:
+            w["reset_passed"] = False
+    return out
+
+
 def quota():
-    """The last usage report: [{label, percent, resets}], when it was made, and a window that
+    """The last usage report: [{label, percent, remaining, resets}], when it was made, and a window that
     has reset since then is shown as such instead of with its old figure."""
     with _lock:
         if not _quota:
@@ -269,20 +293,264 @@ def quota():
                 _quota.update(json.load(open(QUOTA, encoding="utf-8")))
             except (OSError, ValueError):
                 return None
-        out = json.loads(json.dumps(_quota))
-    now = datetime.datetime.now().astimezone()
+        return _finalize_quota(_quota)
+
+
+def _norm_reset(val):
+    """Normalize a reset timestamp (epoch seconds/ms, ISO string, or relative text) to local ISO or readable text."""
+    if val is None or val == "":
+        return None
+    if isinstance(val, (int, float)):
+        ts = val / 1000.0 if val > 1e12 else float(val)
+        if ts > 1e9:
+            return datetime.datetime.fromtimestamp(ts).astimezone().isoformat(timespec="minutes")
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
     try:
-        at = datetime.datetime.fromisoformat(out["at"].replace("Z", "+00:00")).astimezone()
-        out["at"] = at.isoformat(timespec="minutes")
-        out["minutes_ago"] = max(0, round((now - at).total_seconds() / 60))
-    except (ValueError, KeyError):
-        out["minutes_ago"] = None
-    for w in out.get("windows", []):
+        dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone()
+        return dt.isoformat(timespec="minutes")
+    except ValueError:
+        return s
+
+
+def _pct_from_value(val, is_fraction_hint=False):
+    """Parse a percentage (0-100) or fraction (0.0-1.0) from a number or string like '82%'."""
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, str):
+        m = re.search(r"(\d+(?:\.\d+)?)\s*%?", val)
+        if not m:
+            return None
+        num = float(m.group(1))
+        has_pct = "%" in val
+        if not has_pct and (is_fraction_hint or (0.0 < num < 1.0)):
+            num *= 100.0
+        return max(0, min(100, round(num)))
+    if isinstance(val, (int, float)):
+        num = float(val)
+        if is_fraction_hint and num <= 1.0:
+            num *= 100.0
+        elif isinstance(val, float) and 0.0 < num < 1.0:
+            num *= 100.0
+        return max(0, min(100, round(num)))
+    return None
+
+
+def _window_key(text):
+    """Classify a window name into ('five_hour', '5-hour window') or ('seven_day', 'Weekly (7-day) window'), else None."""
+    t = str(text or "").strip().lower()
+    if not t:
+        return None
+    if re.search(r"\b(?:5\s*[-]?\s*h(?:our|r)?s?|five[\s_-]*hour|hourly|short[\s_-]*term|rolling|session)\b", t):
+        return ("five_hour", "5-hour window")
+    if re.search(r"\b(?:7\s*[-]?\s*d(?:ay)?s?|seven[\s_-]*day|week(?:ly)?)\b", t):
+        return ("seven_day", "Weekly (7-day) window")
+    return None
+
+
+def _is_non_gemini_group(text):
+    t = str(text or "").strip().lower()
+    if not t or "gemini" in t:
+        return False
+    return bool(re.search(r"\b(?:claude|gpt|openai|anthropic|o3|o4|sonnet|opus|haiku)\b", t))
+
+
+def parse_agy_usage(raw_text):
+    """Parse `agy usage --json` or plain-text `agy usage` output into normalized Gemini 5-hour and weekly windows.
+    Prioritizes the Gemini model group and ignores Claude/GPT third-party pools when Gemini entries are present."""
+    text = str(raw_text or "").strip()
+    if not text:
+        return None
+    now_iso = datetime.datetime.now().astimezone().isoformat(timespec="minutes")
+    found = {}  # key -> (priority, window_dict); priority 2 = explicit gemini group, 1 = neutral/unspecified
+
+    def record(key, label, used_pct, resets, priority):
+        if used_pct is None:
+            return
+        used = max(0, min(100, int(used_pct)))
+        rem = max(0, min(100, 100 - used))
+        prev = found.get(key)
+        if prev is None or priority > prev[0]:
+            found[key] = (priority, {"key": key, "label": label, "percent": used, "remaining": rem, "resets": _norm_reset(resets)})
+
+    def extract_pct_and_reset(obj):
+        used_pct = None
+        rem_pct = None
+        resets = None
+        for k, v in obj.items():
+            kl = str(k).lower()
+            if resets is None and any(tok in kl for tok in ("reset", "refresh", "renew")):
+                resets = v
+            if isinstance(v, (dict, list)):
+                continue
+            if any(tok in kl for tok in ("remain", "left", "avail")):
+                frac_hint = "fraction" in kl or "ratio" in kl
+                p = _pct_from_value(v, is_fraction_hint=frac_hint)
+                if p is not None:
+                    rem_pct = p
+            elif any(tok in kl for tok in ("used", "util", "consum", "spent")):
+                frac_hint = "util" in kl or "fraction" in kl or "ratio" in kl
+                p = _pct_from_value(v, is_fraction_hint=frac_hint)
+                if p is not None:
+                    used_pct = p
+        if used_pct is None and rem_pct is not None:
+            used_pct = max(0, min(100, 100 - rem_pct))
+        return used_pct, resets
+
+    # 1) Try JSON first (agy usage --json or stream-json)
+    parsed_json = None
+    try:
+        parsed_json = json.loads(text)
+    except ValueError:
+        for line in reversed(text.splitlines()):
+            line = line.strip()
+            if line.startswith(("{", "[")):
+                try:
+                    parsed_json = json.loads(line)
+                    break
+                except ValueError:
+                    pass
+
+    if parsed_json is not None:
+        def walk(node, group_ctx="", win_ctx=""):
+            if isinstance(node, list):
+                for item in node:
+                    walk(item, group_ctx, win_ctx)
+                return
+            if not isinstance(node, dict):
+                return
+            g_parts = [group_ctx]
+            for gk in ("group", "model_group", "modelGroup", "pool", "name", "model", "title", "category", "provider"):
+                if isinstance(node.get(gk), str) and node.get(gk).strip():
+                    g_parts.append(node[gk].strip())
+            cur_group = " ".join(p for p in g_parts if p)
+            if _is_non_gemini_group(cur_group):
+                return
+            prio = 2 if "gemini" in cur_group.lower() else 1
+
+            w_hint = win_ctx
+            for wk in ("window", "limit", "limit_type", "limitType", "period", "interval", "key", "label", "type", "name"):
+                if isinstance(node.get(wk), str):
+                    hit = _window_key(node[wk])
+                    if hit:
+                        w_hint = hit
+                        break
+            used_pct, resets = extract_pct_and_reset(node)
+            if used_pct is not None and isinstance(w_hint, tuple):
+                record(w_hint[0], w_hint[1], used_pct, resets, prio)
+
+            for k, v in node.items():
+                if isinstance(v, (dict, list)):
+                    if _is_non_gemini_group(k):
+                        continue
+                    sub_win = _window_key(k) or w_hint
+                    sub_group = f"{cur_group} {k}".strip() if "gemini" in str(k).lower() else cur_group
+                    walk(v, sub_group, sub_win)
+
+        walk(parsed_json)
+
+    # 2) Fallback: plain text table/lines from `agy usage`
+    if not found:
+        cur_group = ""
+        for raw_line in text.splitlines():
+            line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw_line).strip()
+            if not line:
+                continue
+            low = line.lower()
+            if "gemini" in low:
+                cur_group = "gemini"
+            elif _is_non_gemini_group(line) and not re.search(r"\d+\s*%", line):
+                cur_group = "other"
+                continue
+            if _is_non_gemini_group(line) or (cur_group == "other" and "gemini" not in low):
+                continue
+            wk = _window_key(line)
+            if not wk:
+                continue
+            m_pct = re.search(r"(\d+(?:\.\d+)?)\s*%", line)
+            if not m_pct:
+                continue
+            val = round(float(m_pct.group(1)))
+            if re.search(r"\b(?:used|spent|consumed|utiliz)\b", low) and not re.search(r"\b(?:left|remain|avail)\b", low):
+                used_pct = val
+            else:
+                # `agy usage` prints how much is left (remaining %) by default
+                used_pct = max(0, min(100, 100 - val))
+            m_reset = re.search(r"(?:resets?|refresh(?:es)?)\s*(?:in|at|:)?\s*([^|\t\n]+)$", line, re.I)
+            resets = m_reset.group(1).strip() if m_reset else None
+            prio = 2 if ("gemini" in low or cur_group == "gemini") else 1
+            record(wk[0], wk[1], used_pct, resets, prio)
+
+    if not found:
+        return None
+    order = {"five_hour": 0, "seven_day": 1}
+    windows = [found[k][1] for k in sorted(found, key=lambda x: order.get(x, 9))]
+    return _finalize_quota({"at": now_iso, "source": "agy", "windows": windows})
+
+
+def agy_quota(refresh=False, agy=None):
+    """Gemini 5-hour and weekly quota from Antigravity CLI (`agy usage --json`), using subscription-only env.
+    When refresh=False, returns cached disk/memory quota without blocking; when refresh=True, queries `agy usage` live."""
+    global _agy_quota_checked_at
+    with _lock:
+        if not _agy_quota:
+            try:
+                _agy_quota.update(json.load(open(AGY_QUOTA, encoding="utf-8")))
+            except (OSError, ValueError):
+                pass
+        if not refresh:
+            return _finalize_quota(_agy_quota) if _agy_quota.get("windows") else None
+
+    ag = agy or agy_binary()
+    if not ag:
+        return {"windows": [], "error": "Antigravity CLI (agy) is not installed on this Mac."}
+    env = dict(os.environ)
+    env["PATH"] = ":".join([os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
+    env = subscription_only_env(env)
+
+    parsed = None
+    last_err = ""
+    for args in ([ag, "usage", "--json"], [ag, "usage"]):
         try:
-            w["reset_passed"] = bool(w["resets"]) and datetime.datetime.fromisoformat(w["resets"]) <= now
-        except ValueError:
-            w["reset_passed"] = False
-    return out
+            r = subprocess.run(args, capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL, env=env)
+        except subprocess.TimeoutExpired:
+            last_err = "Antigravity CLI timed out while checking quota."
+            continue
+        except OSError as e:
+            last_err = str(e)
+            break
+        out_text = (r.stdout or "").strip()
+        err_text = (r.stderr or "").strip()
+        parsed = parse_agy_usage(out_text)
+        if parsed and parsed.get("windows"):
+            break
+        if err_text or out_text:
+            last_err = clip(re.sub(r"\s+", " ", err_text or out_text), 220)
+
+    if parsed and parsed.get("windows"):
+        with _lock:
+            _agy_quota.clear()
+            _agy_quota.update({k: v for k, v in parsed.items() if k != "minutes_ago"})
+            _agy_quota_checked_at = datetime.datetime.now().timestamp()
+            try:
+                os.makedirs(CONFIG_DIR, exist_ok=True)
+                tmp = AGY_QUOTA + ".tmp"
+                json.dump(_agy_quota, open(tmp, "w", encoding="utf-8"))
+                os.replace(tmp, AGY_QUOTA)
+            except OSError:
+                pass
+            return _finalize_quota(_agy_quota)
+
+    with _lock:
+        if _agy_quota.get("windows"):
+            out = _finalize_quota(_agy_quota)
+            out["refresh_error"] = last_err or "Could not refresh Gemini quota from Antigravity CLI."
+            return out
+    return {"windows": [], "error": last_err or "Could not read Gemini quota from Antigravity CLI. Make sure you are signed in to agy with Google AI Pro/Ultra (not an API key)."}
 
 
 def read_stream(path):

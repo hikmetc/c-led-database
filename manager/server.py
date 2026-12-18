@@ -1095,7 +1095,7 @@ def research_state():
 
 def research_view():
     """What the Research section shows: readiness, the current or last session, its progress."""
-    out = {"ready": research_ready(), "session": None, "quota": DV.quota()}
+    out = {"ready": research_ready(), "session": None, "quota": DV.quota(), "gemini_quota": DV.agy_quota(refresh=False)}
     st = research_state()
     if not st:
         return out
@@ -2557,7 +2557,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 out["ready"].update(signed_in=claude_auth()["signed_in"], signin=signin_state(),
                                     gemini=bool(gemini_binary()), gemini_signed_in=gemini_auth()["signed_in"],
                                     agy=bool(agy_binary()), agy_signed_in=agy_auth()["signed_in"])
+                out["gemini_quota"] = DV.agy_quota(refresh=False)
                 return self.send(200, out)
+            if url.path == "/api/quota/gemini":
+                return self.send(200, DV.agy_quota(refresh=q.get("fresh") == "1") or {"windows": []})
             if url.path == "/api/models":
                 return self.send(200, known_models())
             if url.path == "/api/screen_all":

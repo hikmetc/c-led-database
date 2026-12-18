@@ -150,4 +150,57 @@ with tempfile.TemporaryDirectory() as tmp:
     alines, ares = DV.read_stream(alog)
     ok(alines == ["Checking PubMed.", "→ pubmed-search__pubmed_search: troponin hemolysis"], "Antigravity stream-json step_update events are parsed")
     ok(ares["ok"] is True and ares["turns"] == 3 and ares["minutes"] == 1.5, "Antigravity stream-json result event is parsed")
+
+# Antigravity CLI (agy) Gemini quota parsing & subscription-only live fetch
+j_rows = json.dumps([
+    {"group": "Claude and GPT models", "limit": "5-hour", "remaining_percent": 10, "resets_at": "2026-12-18T18:00:00Z"},
+    {"group": "Gemini models", "limit": "5-hour", "remaining_percent": 78, "resets_at": "2026-12-18T16:30:00Z"},
+    {"group": "Gemini models", "limit": "Weekly", "remaining_percent": 64, "resets_at": "2026-12-24T12:00:00Z"},
+])
+p_rows = DV.parse_agy_usage(j_rows)
+ok(p_rows and [w["key"] for w in p_rows["windows"]] == ["five_hour", "seven_day"], "parse_agy_usage orders 5-hour then weekly windows")
+ok(p_rows["windows"][0]["percent"] == 22 and p_rows["windows"][0]["remaining"] == 78, "parse_agy_usage converts remaining_percent to used & remaining and ignores Claude/GPT pool")
+ok(p_rows["windows"][1]["percent"] == 36 and p_rows["windows"][1]["remaining"] == 64, "parse_agy_usage parses weekly Gemini pool")
+
+j_nested = json.dumps({
+    "groups": [
+        {"name": "Claude / GPT", "windows": {"five_hour": {"remainingFraction": 0.05}}},
+        {"name": "Gemini Pro & Flash", "windows": {"five_hour": {"remainingFraction": 0.85, "resetsAt": time.time() + 7200}, "seven_day": {"utilization": 0.40, "resetsAt": time.time() + 3e5}}},
+    ]
+})
+p_nested = DV.parse_agy_usage(j_nested)
+ok(p_nested["windows"][0]["percent"] == 15 and p_nested["windows"][0]["remaining"] == 85 and p_nested["windows"][1]["percent"] == 40 and p_nested["windows"][1]["remaining"] == 60, "parse_agy_usage handles nested groups, fractions, and utilization")
+
+txt_out = """Model Group         Limit     Remaining   Resets
+Claude & GPT        5-hour    12% left    in 1h 10m
+Gemini models       5-hour    91% left    in 3h 45m
+Gemini models       Weekly    72% left    in 5d 2h
+"""
+p_txt = DV.parse_agy_usage(txt_out)
+ok(p_txt and p_txt["windows"][0]["percent"] == 9 and p_txt["windows"][0]["remaining"] == 91 and p_txt["windows"][1]["percent"] == 28 and p_txt["windows"][1]["remaining"] == 72, "parse_agy_usage falls back to plain-text agy usage table")
+
+with tempfile.TemporaryDirectory() as tmp:
+    DV.AGY_QUOTA = os.path.join(tmp, "agy_quota.json")
+    DV._agy_quota.clear()
+    ok(DV.agy_quota(refresh=False) is None, "agy_quota returns None before first fetch")
+    fake_agy = os.path.join(tmp, "fake_agy.py")
+    open(fake_agy, "w", encoding="utf-8").write(
+        "#!/usr/bin/env python3\nimport json, os, sys\n"
+        "assert 'GEMINI_API_KEY' not in os.environ and 'GOOGLE_API_KEY' not in os.environ, 'API key leaked!'\n"
+        "print(json.dumps({'groups': [{'name': 'Gemini models', 'windows': [{'window': '5-hour', 'remaining_percent': 82, 'resets_in': 'in 2h 30m'}, {'window': '7-day', 'remaining_percent': 55, 'resets_in': 'in 4d'}]}]}))\n"
+    )
+    os.chmod(fake_agy, 0o755)
+    old_key = os.environ.get("GEMINI_API_KEY")
+    os.environ["GEMINI_API_KEY"] = "must-be-stripped"
+    try:
+        live_q = DV.agy_quota(refresh=True, agy=fake_agy)
+    finally:
+        if old_key is None:
+            os.environ.pop("GEMINI_API_KEY", None)
+        else:
+            os.environ["GEMINI_API_KEY"] = old_key
+    ok(live_q and live_q["windows"][0]["percent"] == 18 and live_q["windows"][0]["remaining"] == 82 and live_q["windows"][1]["percent"] == 45 and live_q["windows"][1]["remaining"] == 55, "agy_quota(refresh=True) runs with subscription_only_env and caches to disk")
+    DV._agy_quota.clear()
+    cached_q = DV.agy_quota(refresh=False)
+    ok(cached_q and cached_q["windows"][0]["remaining"] == 82 and os.path.isfile(DV.AGY_QUOTA), "agy_quota(refresh=False) reloads cached quota from agy_quota.json")
 print(f"discovery checks: all {n} passed")

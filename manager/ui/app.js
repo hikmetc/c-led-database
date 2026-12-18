@@ -633,16 +633,79 @@ async function importSheet(path) {
 }
 
 /* ------------------------------------------------------------------ plan usage and completion (both search sections) */
-/** How full the account's usage windows are, as Claude Code last reported it during a session. */
-function usageCard(q) {
+let GQUOTA = null;
+let GQUOTA_LOADING = false;
+const isGeminiModel = (m) => String(m || '').trim().toLowerCase().startsWith('gemini-');
+/** How full the account's usage windows are (Claude Code or Gemini via Antigravity CLI). */
+function usageCard(q, { provider = 'claude', gq = GQUOTA, agyInstalled = false, loading = GQUOTA_LOADING } = {}) {
+	const clock = (t) => {
+		const s = String(t || '');
+		return esc(/^\d{4}-\d{2}-\d{2}T/.test(s) ? s.replace('T', ' ').slice(5, 16) : s);
+	};
+	const fmtAge = (m) => (m === null || m === undefined ? '' : m < 2 ? 'just now' : m < 120 ? `${m} min ago` : `${Math.round(m / 60)} h ago`);
+	if (provider === 'gemini') {
+		const head = `<div class="where" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>Plan usage · Gemini (Google AI Pro)</span>${agyInstalled ? `<button type="button" class="btn small" id="refresh-gquota" ${loading ? 'disabled' : ''}>${loading ? 'Checking…' : 'Refresh'}</button>` : ''}</div>`;
+		if (!agyInstalled) {
+			return `<div class="card usage" id="usage">${head}<p class="caption" style="margin:0">Antigravity CLI (agy) is not installed on this Mac. Run <span class="mono">manager/setup_antigravity.sh</span> to view your 5-hour and weekly Google AI Pro quota.</p></div>`;
+		}
+		if (loading && !gq?.windows?.length) {
+			return `<div class="card usage" id="usage">${head}<p class="caption" style="margin:0"><span class="spin"></span>Checking Gemini 5-hour and weekly quota via Antigravity CLI…</p></div>`;
+		}
+		if (!gq?.windows?.length) {
+			return `<div class="card usage" id="usage">${head}<p class="caption" style="margin:0">${gq?.error ? esc(gq.error) : 'Not checked yet. Click Refresh to read your 5-hour and weekly Gemini quota from Antigravity CLI.'}</p></div>`;
+		}
+		const age = fmtAge(gq.minutes_ago);
+		return `<div class="card usage" id="usage">${head}<div class="rows">${gq.windows
+			.map((w) => {
+				const rem = w.remaining !== undefined ? w.remaining : Math.max(0, 100 - (w.percent || 0));
+				return w.reset_passed
+					? `<span>${esc(w.label)}</span><div class="meter"><span style="width:0%"></span></div><span class="v">has reset since (was ${int(w.percent)} % used · ${int(rem)} % left)</span>`
+					: `<span>${esc(w.label)}</span><div class="meter ${w.percent >= 100 ? 'full' : w.percent >= 80 ? 'high' : ''}" role="img" aria-label="${int(w.percent)} percent used, ${int(rem)} percent left"><span style="width:${Math.min(100, w.percent)}%"></span></div><span class="v"><strong>${int(w.percent)} %</strong> used · <strong>${int(rem)} %</strong> left${w.resets ? ` · resets ${clock(w.resets)}` : ''}</span>`;
+			})
+			.join('')}</div><p class="caption" style="margin:0">As Antigravity CLI last reported it${age ? `, ${age}` : ''}. Shared across Gemini models on your Google AI Pro/Ultra plan.${gq.refresh_error ? ` (${esc(gq.refresh_error)})` : ''}</p></div>`;
+	}
 	if (!q?.windows?.length) return `<div class="card usage" id="usage"><div class="where">Plan usage</div><p class="caption" style="margin:0">Not known yet. Claude Code reports it while a session runs; it is shown here from the first session on.</p></div>`;
-	const clock = (t) => esc(String(t || '').replace('T', ' ').slice(5, 16));
-	const age = q.minutes_ago === null ? '' : q.minutes_ago < 2 ? 'just now' : q.minutes_ago < 120 ? `${q.minutes_ago} min ago` : `${Math.round(q.minutes_ago / 60)} h ago`;
+	const age = fmtAge(q.minutes_ago);
 	return `<div class="card usage" id="usage"><div class="where">Plan usage</div><div class="rows">${q.windows
-		.map((w) => (w.reset_passed
-			? `<span>${esc(w.label)}</span><div class="meter"><span style="width:0%"></span></div><span class="v">has reset since (was ${int(w.percent)} %)</span>`
-			: `<span>${esc(w.label)}</span><div class="meter ${w.percent >= 100 ? 'full' : w.percent >= 80 ? 'high' : ''}" role="img" aria-label="${int(w.percent)} percent used"><span style="width:${Math.min(100, w.percent)}%"></span></div><span class="v"><strong>${int(w.percent)} %</strong> used${w.resets ? ` · resets ${clock(w.resets)}` : ''}</span>`))
+		.map((w) => {
+			const rem = w.remaining !== undefined ? w.remaining : Math.max(0, 100 - (w.percent || 0));
+			return w.reset_passed
+				? `<span>${esc(w.label)}</span><div class="meter"><span style="width:0%"></span></div><span class="v">has reset since (was ${int(w.percent)} %)</span>`
+				: `<span>${esc(w.label)}</span><div class="meter ${w.percent >= 100 ? 'full' : w.percent >= 80 ? 'high' : ''}" role="img" aria-label="${int(w.percent)} percent used"><span style="width:${Math.min(100, w.percent)}%"></span></div><span class="v"><strong>${int(w.percent)} %</strong> used${w.resets ? ` · resets ${clock(w.resets)}` : ''} · ${int(rem)} % left</span>`;
+		})
 		.join('')}</div><p class="caption" style="margin:0">As Claude Code last reported it${age ? `, ${age}` : ''}. It is updated only while a session runs.</p></div>`;
+}
+function activeUsageContext() {
+	const claudeQuota = view.name === 'discovery' ? D?.quota : R?.quota;
+	const agyInstalled = !!(MODELS?.agy_installed || (view.name === 'discovery' ? D?.ready?.agy : R?.ready?.agy));
+	const sel = $('#r-model')?.value;
+	const fallbackModel = view.name === 'discovery' ? D?.run?.model : R?.session?.model;
+	const provider = isGeminiModel(sel !== undefined ? sel : fallbackModel) ? 'gemini' : 'claude';
+	return { claudeQuota, agyInstalled, provider };
+}
+function redrawUsageCard() {
+	const el = $('#usage');
+	if (!el) return;
+	const { claudeQuota, agyInstalled, provider } = activeUsageContext();
+	el.outerHTML = usageCard(claudeQuota, { provider, gq: GQUOTA, agyInstalled, loading: GQUOTA_LOADING });
+	bindUsageCard();
+}
+async function refreshGeminiQuota(fresh = true) {
+	if (GQUOTA_LOADING) return;
+	GQUOTA_LOADING = true;
+	redrawUsageCard();
+	try {
+		GQUOTA = await api(`/api/quota/gemini${fresh ? '?fresh=1' : ''}`);
+	} catch (e) {
+		GQUOTA = { ...(GQUOTA || { windows: [] }), error: e.message };
+	} finally {
+		GQUOTA_LOADING = false;
+		redrawUsageCard();
+	}
+}
+function bindUsageCard() {
+	const btn = $('#refresh-gquota');
+	if (btn) btn.onclick = () => refreshGeminiQuota(true);
 }
 /** How many of the required steps are finished. A count of steps, not a forecast of time. */
 function completionBlock(c) {
@@ -698,6 +761,16 @@ function effortField(selected) {
 		<span class="caption">How much the model reasons at each step (Claude --effort / Gemini thinkingLevel &amp; thinkingBudget). Higher is more careful and takes longer.</span></div>`;
 }
 function bindModelField() {
+	const sel = $('#r-model');
+	if (sel) {
+		sel.onchange = () => {
+			redrawUsageCard();
+			const { provider, agyInstalled } = activeUsageContext();
+			if (provider === 'gemini' && agyInstalled && !GQUOTA?.windows?.length && !GQUOTA_LOADING) {
+				refreshGeminiQuota(true);
+			}
+		};
+	}
 	const b = $('#check-models');
 	if (!b) return;
 	b.onclick = () => {
@@ -777,7 +850,7 @@ async function researchView(keepForm = false) {
 			${check(rd.firefox_polling, 'Firefox is watching the download queue', rd.firefox_minutes_ago === null ? 'Firefox has not been seen: open it and sign in with university access' : `Firefox last answered ${esc(rd.firefox_minutes_ago)} min ago: open it and sign in with university access`)}
 			${check(rd.converter_ready, 'The PDF to Markdown converter is ready', 'The PDF to Markdown converter is not ready')}
 		</ul></div>
-		${usageCard(R.quota)}
+		${usageCard(R.quota, { provider: isGeminiModel(form?.model ?? se?.model) ? 'gemini' : 'claude', gq: GQUOTA || R.gemini_quota, agyInstalled: !!(MODELS?.agy_installed || rd.agy), loading: GQUOTA_LOADING })}
 		${se ? `<div class="section" style="margin-top:0"><h2>${title}</h2>
 			<p class="caption">${what} · model ${esc(se.model)} · effort ${esc(effortName(se.effort))} · started ${esc(se.started.replace('T', ' ').slice(0, 16))}${se.run ? ` · folder <span class="mono">${esc(se.run.folder)}</span>` : ''}</p>
 			<div class="steps">${STAGES.map(([k, l]) => stageChip(k, l)).join('')}${se.run?.md_running ? '<span class="chip new">converting PDFs…</span>' : ''}</div>
@@ -808,7 +881,10 @@ async function researchView(keepForm = false) {
 	if ($('#start')) $('#start').onclick = () => startOp({ op: 'research', ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])), ...(view.from ? { from_discovery: { id: view.from.id, interferent: view.from.name } } : {}) });
 	if ($('#from-back')) $('#from-back').onclick = () => go({ name: 'discovery', id: view.from.id });
 	for (const el of main.querySelectorAll('[data-continue]')) el.onclick = () => startOp({ op: 'research', continue_run: el.dataset.continue, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' });
+	if (R.gemini_quota?.windows?.length && !GQUOTA?.windows?.length) GQUOTA = R.gemini_quota;
 	bindModelField();
+	bindUsageCard();
+	if (isGeminiModel($('#r-model')?.value ?? se?.model) && (MODELS?.agy_installed || rd.agy) && !GQUOTA?.windows?.length && !GQUOTA_LOADING) refreshGeminiQuota(true);
 	if (MODELS?.checking.running) pollModels();
 	// while a session runs, the view follows it; an open sheet is never disturbed
 	if (running) researchTimer = setTimeout(function tick() { if (view.name !== 'research') return; if (sheetEl.open) researchTimer = setTimeout(tick, 4000); else researchView(); }, 4000);
@@ -906,7 +982,7 @@ async function discoveryView(keepForm = false) {
 			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(!!rd.skill, 'The interference discovery skill is installed', 'The interference discovery skill was not found on this Mac')}
 		</ul></div>
-		${usageCard(D.quota)}
+		${usageCard(D.quota, { provider: isGeminiModel(form?.model ?? run?.model) ? 'gemini' : 'claude', gq: GQUOTA || D.gemini_quota, agyInstalled: !!(MODELS?.agy_installed || rd.agy), loading: GQUOTA_LOADING })}
 		${run ? `<div class="section" id="run" data-id="${esc(run.id)}"><h2>${title}</h2>
 			<p class="caption">${esc(run.mode_label)} · model ${esc(run.model)} · effort ${esc(effortName(run.effort))} · started ${when(run.created)}${run.attempts > 1 ? ` · continued ${run.attempts - 1}×, last ${when(run.started)}` : ''}${run.notes ? ` · note: ${esc(run.notes)}` : ''}</p>
 			<div class="steps" id="d-stats">${stat('PubMed queries', pr.pubmed)}${stat('Crossref queries', pr.crossref)}${stat('Round', pr.rounds)}${stat('Records screened', pr.screened)}${stat('Unique works', pr.works)}${stat('Interferents', run.inventory.length || pr.interferents)}${stat('Evidence rows', pr.evidence)}</div>
@@ -964,7 +1040,10 @@ async function discoveryView(keepForm = false) {
 		};
 	}
 	for (const el of main.querySelectorAll('[data-run]')) el.onclick = () => { view.id = el.dataset.run; discoveryView(); main.scrollTop = 0; scrollTo(0, 0); };
+	if (D.gemini_quota?.windows?.length && !GQUOTA?.windows?.length) GQUOTA = D.gemini_quota;
 	bindModelField();
+	bindUsageCard();
+	if (isGeminiModel($('#r-model')?.value ?? run?.model) && (MODELS?.agy_installed || rd.agy) && !GQUOTA?.windows?.length && !GQUOTA_LOADING) refreshGeminiQuota(true);
 	if (MODELS?.checking.running) pollModels();
 	// while a search runs, the view follows it; an open sheet is never disturbed
 	if (anyRunning) discoveryTimer = setTimeout(function tick() { if (view.name !== 'discovery') return; if (sheetEl.open) discoveryTimer = setTimeout(tick, 4000); else discoveryView(); }, 4000);
