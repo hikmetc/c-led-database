@@ -16,7 +16,120 @@ CONFIG_DIR = os.environ.get("MANAGER_CONFIG_DIR") or os.path.expanduser("~/Libra
 DIR = os.path.join(CONFIG_DIR, "discovery")
 SKILL_NAME = "laboratory-interference-discovery"
 MODES = {"quick": "Fast search", "deep": "Deep search"}
-EFFORTS = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Maximum"}   # Claude Code's --effort levels
+EFFORTS = {"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Maximum"}   # Claude Code --effort / Gemini thinking
+GEMINI_THINKING = {
+    "low": {"level": "LOW", "level4": "LOW", "budget": 1024},
+    "medium": {"level": "MEDIUM", "level4": "MEDIUM", "budget": 8192},
+    "high": {"level": "HIGH", "level4": "HIGH", "budget": 24576},
+    "xhigh": {"level": "HIGH", "level4": "XHIGH", "budget": 32768},
+    "max": {"level": "HIGH", "level4": "XHIGH", "budget": 32768},
+}
+
+
+def provider_of(model):
+    """Return 'gemini' for Gemini model ids, otherwise 'claude'."""
+    return "gemini" if str(model or "").strip().lower().startswith("gemini-") else "claude"
+
+
+def agy_binary():
+    """Find the Antigravity CLI (`agy`) on this Mac, or None when not installed."""
+    override = os.environ.get("MANAGER_AGY")
+    if override:
+        return override if os.path.exists(override) else None
+    found = shutil.which("agy")
+    if found:
+        return found
+    for p in (os.path.expanduser("~/.local/bin/agy"), "/opt/homebrew/bin/agy", "/usr/local/bin/agy"):
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return None
+
+
+def gemini_binary():
+    """Find the Gemini CLI (`gemini`) on this Mac, or None when not installed."""
+    override = os.environ.get("MANAGER_GEMINI")
+    if override:
+        return override if os.path.exists(override) else None
+    found = shutil.which("gemini")
+    if found:
+        return found
+    for p in ("/opt/homebrew/bin/gemini", "/usr/local/bin/gemini",
+              os.path.expanduser("~/.npm-global/bin/gemini"), os.path.expanduser("~/.local/bin/gemini")):
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return None
+
+
+def gemini_runtime(model):
+    """Which Google CLI runs a Gemini model: 'agy' (Antigravity CLI, AI Pro quota) for Gemini 4 / 3.8 / 3.1, else 'gemini'."""
+    m = str(model or "").strip().lower()
+    if re.match(r"^gemini-(?:4|3\.8|3\.1)", m):
+        return "agy"
+    return "gemini"
+
+
+def agy_model_slug(model, effort=""):
+    """Resolve a Manager Gemini model id + effort level to an exact Antigravity CLI (`agy`) model slug."""
+    m = str(model or "").strip().lower()
+    e = str(effort or "").strip().lower()
+    if re.search(r"-(?:low|medium|high|xhigh)$", m):
+        return m
+    if m in ("gemini-4-neon", "gemini-4-hydrogen"):
+        lvl = {"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "xhigh"}.get(e, "high")
+        return f"{m}-{lvl}"
+    if m == "gemini-4-carbon":
+        lvl = {"low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}.get(e, "high")
+        return f"{m}-{lvl}"
+    if m == "gemini-3.8-flash":
+        lvl = "medium" if e in ("low", "medium") else "high"
+        return f"{m}-{lvl}"
+    if m in ("gemini-3.1-pro-preview", "gemini-3.1-pro"):
+        return "gemini-3.1-pro-high"
+    return m
+
+
+def subscription_only_env(base_env):
+    """Return a copy of base_env with paid API / Vertex / GCA variables stripped so Antigravity CLI
+    can ONLY use the user's Google AI Pro/Ultra OAuth subscription quota (never pay-as-you-go API billing)."""
+    env = dict(base_env)
+    for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_GCA"):
+        env.pop(k, None)
+    return env
+
+
+def write_agy_mcp_config(workspace_dir, servers):
+    """Write workspace-scoped MCP servers to <workspace>/.agents/mcp_config.json for Antigravity CLI."""
+    path = os.path.join(workspace_dir, ".agents", "mcp_config.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"mcpServers": dict(servers or {})}, fh, indent=2)
+    os.chmod(path, 0o600)
+    return path
+
+
+def write_gemini_settings(path, servers, model="", effort=""):
+    """Write a Gemini CLI settings.json with MCP servers and thinking effort configuration."""
+    cfg = {
+        "mcpServers": dict(servers or {}),
+        "mcp": {"allowed": sorted((servers or {}).keys())},
+    }
+    if model and effort in GEMINI_THINKING:
+        t = GEMINI_THINKING[effort]
+        # Gemini 4.x supports thinkingLevel up to XHIGH; Gemini 3.x uses thinkingLevel up to HIGH; Gemini 2.5 uses thinkingBudget
+        if re.match(r"^gemini-4", model, re.I):
+            thinking = {"thinkingLevel": t["level4"]}
+        elif re.match(r"^gemini-3", model, re.I):
+            thinking = {"thinkingLevel": t["level"]}
+        else:
+            thinking = {"thinkingBudget": t["budget"]}
+        cfg["modelConfigs"] = {
+            "overrides": [{"match": {"model": model}, "modelConfig": {"generateContentConfig": {"thinkingConfig": thinking}}}]
+        }
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(cfg, fh, indent=2)
+    os.chmod(path, 0o600)
+    return path
 COLUMNS = ["Interferent", "Category", "Testing phase", "Mechanism", "Direction of effect", "Affected method/platform",
            "Reported effect", "Sample type", "Evidence type", "Citation", "PMID", "DOI", "Found in", "Data source"]
 RUN_ID = re.compile(r"\d{8}-\d{6}_[a-z0-9-]+")
@@ -73,10 +186,12 @@ def category_order(skill):
     return {c: i for i, c in enumerate(ids)}
 
 
-def ready(claude, servers):
+def ready(claude, servers, gemini=None, agy=None):
     skill = skill_dir()
-    return {"claude": bool(claude), "pubmed": "pubmed-search" in servers, "crossref": "crossref-search" in servers,
-            "skill": skill, "ok": bool(claude) and "pubmed-search" in servers and "crossref-search" in servers and bool(skill)}
+    gem = gemini_binary() if gemini is None else gemini
+    ag = agy_binary() if agy is None else agy
+    return {"claude": bool(claude), "gemini": bool(gem), "agy": bool(ag), "pubmed": "pubmed-search" in servers, "crossref": "crossref-search" in servers,
+            "skill": skill, "ok": bool(claude or gem or ag) and "pubmed-search" in servers and "crossref-search" in servers and bool(skill)}
 
 
 # ----------------------------------------------------------------------------- runs
@@ -185,8 +300,12 @@ def _read_stream(path):
     except OSError:
         return [], None
     if not c or size < c["pos"]:
-        c = _streams[path] = {"pos": 0, "lines": [], "result": None}
+        c = _streams[path] = {"pos": 0, "lines": [], "result": None, "gem_buf": ""}
     lines, result = c["lines"], c["result"]
+    def flush_gem():
+        if c["gem_buf"].strip():
+            lines.append(c["gem_buf"].strip())
+        c["gem_buf"] = ""
     try:
         with open(path, "rb") as fh:
             fh.seek(c["pos"])
@@ -207,7 +326,8 @@ def _read_stream(path):
                 continue
             if not isinstance(ev, dict):
                 continue
-            if ev.get("type") == "assistant":
+            et = ev.get("type")
+            if et == "assistant":
                 content = (ev.get("message") or {}).get("content") if isinstance(ev.get("message"), dict) else None
                 for block in content if isinstance(content, list) else []:
                     if not isinstance(block, dict):
@@ -218,14 +338,76 @@ def _read_stream(path):
                         inp = block.get("input") if isinstance(block.get("input"), dict) else {}
                         detail = inp.get("command") or inp.get("query") or inp.get("pmid") or inp.get("doi") or inp.get("file_path") or inp.get("description") or ""
                         lines.append(f"→ {str(block.get('name', 'tool')).replace('mcp__', '')}: {clip(str(detail).replace(chr(10), ' '))}")
-            elif ev.get("type") == "result":
-                result = {"ok": not ev.get("is_error"), "text": ev.get("result", ""), "turns": ev.get("num_turns"),
-                          "cost_usd": ev.get("total_cost_usd"), "minutes": round((ev.get("duration_ms") or 0) / 60000, 1)}
-            elif ev.get("type") == "rate_limit_event":
+            elif et == "message" and ev.get("role") == "assistant":
+                # Gemini CLI stream-json assistant message (delta or full)
+                text = ev.get("content")
+                if isinstance(text, str):
+                    if ev.get("delta"):
+                        c["gem_buf"] += text
+                    else:
+                        flush_gem()
+                        if text.strip():
+                            lines.append(text.strip())
+            elif et == "tool_use":
+                # Gemini CLI top-level tool_use event
+                flush_gem()
+                inp = ev.get("parameters") if isinstance(ev.get("parameters"), dict) else {}
+                detail = inp.get("command") or inp.get("query") or inp.get("pmid") or inp.get("doi") or inp.get("file_path") or inp.get("path") or inp.get("description") or ""
+                lines.append(f"→ {str(ev.get('tool_name') or ev.get('name') or 'tool').replace('mcp__', '')}: {clip(str(detail).replace(chr(10), ' '))}")
+            elif et == "error":
+                flush_gem()
+                msg = ev.get("message") or (ev.get("error") if isinstance(ev.get("error"), str) else json.dumps(ev.get("error") or ""))
+                if str(msg).strip():
+                    lines.append(clip(str(msg).strip(), 300))
+            elif et == "result":
+                flush_gem()
+                if "status" in ev and "is_error" not in ev:
+                    # Gemini CLI result event
+                    stats = ev.get("stats") if isinstance(ev.get("stats"), dict) else {}
+                    ok_flag = str(ev.get("status") or "").lower() == "success"
+                    err_obj = ev.get("error")
+                    err_text = err_obj.get("message", "") if isinstance(err_obj, dict) else str(err_obj or "")
+                    result = {"ok": ok_flag, "text": err_text or (lines[-1] if lines else ""), "turns": stats.get("tool_calls"),
+                              "cost_usd": None, "minutes": round((stats.get("duration_ms") or 0) / 60000, 1)}
+                else:
+                    result = {"ok": not ev.get("is_error"), "text": ev.get("result", ""), "turns": ev.get("num_turns"),
+                              "cost_usd": ev.get("total_cost_usd"), "minutes": round((ev.get("duration_ms") or 0) / 60000, 1)}
+            elif ev.get("event") == "step_update":
+                # Antigravity CLI (agy) stream-json step_update event
+                su = ev.get("step_update") if isinstance(ev.get("step_update"), dict) else {}
+                stype = su.get("step_type")
+                if stype == "agent_response":
+                    delta = su.get("text_delta")
+                    if isinstance(delta, str):
+                        c["gem_buf"] += delta
+                    if su.get("state") == "DONE":
+                        flush_gem()
+                elif stype == "tool" and su.get("state") == "DONE":
+                    flush_gem()
+                    ti = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
+                    inp = ti.get("parameters") if isinstance(ti.get("parameters"), dict) else {}
+                    detail = (inp.get("CommandLine") or inp.get("command") or inp.get("query") or inp.get("pmid")
+                              or inp.get("doi") or inp.get("file_path") or inp.get("path") or inp.get("AbsolutePath")
+                              or inp.get("TargetFile") or inp.get("description") or "")
+                    tname = str(su.get("tool_name") or ti.get("name") or "tool").replace("mcp__", "")
+                    lines.append(f"→ {tname}: {clip(str(detail).replace(chr(10), ' '))}")
+            elif ev.get("event") == "result":
+                # Antigravity CLI (agy) stream-json terminal result event
+                flush_gem()
+                res_obj = ev.get("result") if isinstance(ev.get("result"), dict) else {}
+                ok_flag = str(res_obj.get("status") or "").upper() == "SUCCESS"
+                err_text = str(res_obj.get("error") or "")
+                resp_text = str(res_obj.get("response") or "")
+                result = {"ok": ok_flag, "text": err_text or resp_text or (lines[-1] if lines else ""),
+                          "turns": res_obj.get("num_turns"), "cost_usd": None,
+                          "minutes": round((res_obj.get("duration_seconds") or 0) / 60, 1)}
+            elif et == "rate_limit_event":
                 try:
                     note_quota(ev.get("rate_limit_info"), ev.get("written_at"))
                 except Exception:                  # an odd usage event must not hide the rest of the log
                     pass
+        if c["gem_buf"].strip() and result is not None:
+            flush_gem()
     except OSError:
         pass
     del lines[:-600]
@@ -324,8 +506,9 @@ def proc_alive(pid, started=""):
             old = ""
         return bool(old) and old == started
     # recorded without a start time (an older manager, or ps gave nothing): it is our session only
-    # if that pid is a Claude Code process
-    return "claude" in _ps(pid, "command").lower()
+    # if that pid is a Claude Code, Antigravity CLI, or Gemini CLI process
+    cmd_str = _ps(pid, "command").lower()
+    return "claude" in cmd_str or "gemini" in cmd_str or "agy" in cmd_str
 
 
 def end_process(pid, started="", patience=6.0):
@@ -624,8 +807,9 @@ def note_handoff(rid, name, analyte, interferent):
 
 
 # ----------------------------------------------------------------------------- starting and stopping
-def prompt(st, d, skill, resumed):
+def prompt(st, d, skill, resumed, provider="claude"):
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    cli_name = "Antigravity CLI" if provider == "agy" else ("Gemini CLI" if provider == "gemini" else "Claude Code")
     text = f"""Use the skill "{SKILL_NAME}". Its files are in "{skill}": read "{skill}/SKILL.md" first, then
 the reference files it names (in "{skill}/references"), and follow the skill exactly.
 
@@ -636,7 +820,7 @@ mode: {st['mode']}{' (the skill calls the fast search "quick")' if st['mode'] ==
         text += f"note from the user about the analyte or the scope: {st['notes']}\n"
     text += f"""
 Environment note from the program that started this session (the EFLM Database Manager): you are
-running unattended, directly on the user's Mac in Claude Code.
+running unattended, directly on the user's Mac in {cli_name}.
 - Your working directory "{d}" is the run folder of this search. Write the working files there
   under exactly these names: search_log.json, candidates.json, merged.json, evidence.csv,
   report.md. The program reads search_log.json and evidence.csv while you work to show the
@@ -676,7 +860,7 @@ def slug(text):
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", text.lower())).strip("-")[:40] or "analyte"
 
 
-def start(p, claude, servers, sandbox=True):
+def start(p, claude, servers, sandbox=True, gemini=None, agy=None):
     """Start a new search, or continue an existing one (p['continue'] = its id). Returns the id."""
     skill = skill_dir()
     if not skill:
@@ -686,6 +870,7 @@ def start(p, claude, servers, sandbox=True):
     model = str(p.get("model") or "").strip()
     effort = str(p.get("effort") or "").strip()
     effort = effort if effort in EFFORTS else ""
+    provider = provider_of(model)
     if p.get("continue"):
         d = run_dir(p["continue"])
         st = load_session(d)
@@ -708,22 +893,46 @@ def start(p, claude, servers, sandbox=True):
         st = {"id": rid, "analyte": p["analyte"].strip(), "mode": p["mode"], "model": model, "effort": effort, "notes": str(p.get("notes") or "").strip(),
               "created": now.astimezone().isoformat(timespec="seconds"), "attempts": []}
         resumed = False
-    mcp = os.path.join(d, "mcp.json")
-    json.dump({"mcpServers": servers}, open(mcp, "w", encoding="utf-8"))
-    os.chmod(mcp, 0o600)                               # the server definitions may hold keys
     log_path = os.path.join(d, f"session-{len(st['attempts']) + 1}.jsonl")
-    cmd = [claude, "-p", prompt(st, d, skill, resumed), "--output-format", "stream-json", "--verbose",
-           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", skill, "--allowed-tools", *TOOLS, edit_rule(d)]
-    if model:
-        cmd += ["--model", model]
-    if effort:
-        cmd += ["--effort", effort]
-    if sandbox:                                        # the search writes only into its own folder
-        # the skill's folder is given to the session for reading; it is closed for writing, because
-        # the manager itself runs the skill's two check scripts afterwards, outside any sandbox
-        cmd += ["--settings", json.dumps(sandbox_settings(protected=[skill], unreadable=[mcp]))]
     env = dict(os.environ)
-    env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
+    env["PATH"] = ":".join([os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
+    if provider == "gemini":
+        rt = gemini_runtime(model)
+        if rt == "agy":
+            ag = agy or agy_binary()
+            if not ag:
+                raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
+            write_agy_mcp_config(d, servers)
+            env = subscription_only_env(env)
+            cmd = [ag, "-p", prompt(st, d, skill, resumed, provider="agy"), "--model", agy_model_slug(model, effort),
+                   "--output-format", "stream-json", "--dangerously-skip-permissions"]
+            if sandbox:
+                cmd.append("--sandbox")
+        else:
+            gem = gemini or gemini_binary()
+            if not gem:
+                raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
+            gem_cfg = write_gemini_settings(os.path.join(d, ".gemini", "settings.json"), servers, model=model, effort=effort)
+            env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
+            env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = gem_cfg
+            cmd = [gem, "-p", prompt(st, d, skill, resumed, provider="gemini"), "--model", model, "--output-format", "stream-json",
+                   "--approval-mode", "yolo"]
+            if servers:
+                cmd += ["--allowed-mcp-server-names", ",".join(sorted(servers.keys()))]
+    else:
+        mcp = os.path.join(d, "mcp.json")
+        json.dump({"mcpServers": servers}, open(mcp, "w", encoding="utf-8"))
+        os.chmod(mcp, 0o600)                           # the server definitions may hold keys
+        cmd = [claude, "-p", prompt(st, d, skill, resumed, provider="claude"), "--output-format", "stream-json", "--verbose",
+               "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", skill, "--allowed-tools", *TOOLS, edit_rule(d)]
+        if model:
+            cmd += ["--model", model]
+        if effort:
+            cmd += ["--effort", effort]
+        if sandbox:                                    # the search writes only into its own folder
+            # the skill's folder is given to the session for reading; it is closed for writing, because
+            # the manager itself runs the skill's two check scripts afterwards, outside any sandbox
+            cmd += ["--settings", json.dumps(sandbox_settings(protected=[skill], unreadable=[mcp]))]
     proc = subprocess.Popen(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
     SPAWNED.add(proc.pid)

@@ -15,10 +15,18 @@ LIMIT = 5                 # sessions the manager starts by itself for one run, a
 STALLED_AFTER = 45        # minutes without any sign of the download before it is taken as over
 FINAL = ("completed", "not applicable", "skipped")
 SIGN_IN = re.compile(r"claude auth login|not logged in|failed to authenticate|authentication|invalid api key|oauth|"
-                     r"sign[- ]in (?:has )?(?:expired|ended)|login reached its time limit", re.I)
-USAGE = re.compile(r"usage limit|limit reached|rate limit|out of (?:extra )?usage|credit balance", re.I)
+                     r"sign[- ]in (?:has )?(?:expired|ended)|login reached its time limit|"
+                     r"gemini_api_key|api_key_invalid|unauthenticated|permission_denied|exit code 41|"
+                     r"google_genai_use_vertexai", re.I)
+USAGE = re.compile(r"usage limit|limit reached|quota reached|rate limit|out of (?:extra )?usage|credit balance|"
+                   r"resource_exhausted|quota exceeded|too many requests|\b429\b", re.I)
 SIGN_IN_NOTE = ("Claude Code is not signed in. Use Sign in above; once you are signed in, the manager continues the run "
                 "by itself.")
+GEMINI_SIGN_IN_NOTE = ("Antigravity / Gemini CLI is not signed in. Run 'agy' (or 'gemini') once in Terminal, sign in with your Google AI Pro account, and use Continue.")
+
+
+def _sign_in_note(facts):
+    return GEMINI_SIGN_IN_NOTE if facts.get("provider") == "gemini" else SIGN_IN_NOTE
 
 
 def decide(session, facts, record):
@@ -26,15 +34,16 @@ def decide(session, facts, record):
 
     session: {"state": running|stopped|done|failed|ended, "text": its last message or error}
     facts:   {"run": the run as research_view() gives it or None, "new_pdfs": full texts that
-              arrived after the last table or report, "online": the Claude service can be
-              reached, "signed_in": Claude Code is signed in (True, False, or None when unknown),
+              arrived after the last table or report, "online": the model service can be
+              reached, "signed_in": the CLI is signed in (True, False, or None when unknown),
+              "provider": "claude" | "gemini" (default "claude"),
               "minutes_since_end": since the session ended}
     record:  {"count": sessions already started by the manager for this run, "off": bool}
 
     Returns (action, text): action is "none", "wait", "continue", "needs_user" or "done"."""
     action, text = _decide(session, facts, record)
     if action == "continue" and facts.get("signed_in") is False:
-        return "needs_user", SIGN_IN_NOTE                # a session would only fail: sign in first
+        return "needs_user", _sign_in_note(facts)        # a session would only fail: sign in first
     return action, text
 
 
@@ -49,15 +58,17 @@ def _decide(session, facts, record):
     count = int(record.get("count") or 0)
     run = facts.get("run") or {}
     stages = run.get("stages") or {}
+    is_gemini = facts.get("provider") == "gemini"
 
     if state != "done":                               # ended with an error, or without a result
         text = session.get("text") or ""
         if SIGN_IN.search(text):
             if facts.get("signed_in") is not True:
-                return "needs_user", SIGN_IN_NOTE
+                return "needs_user", _sign_in_note(facts)
             # signed in again since then: the run goes on like after any other error
         elif USAGE.search(text):
-            return "needs_user", ("The session ended at a usage limit of your Claude plan. The manager does not start it "
+            plan_name = "Gemini API / Google quota" if is_gemini else "your Claude plan"
+            return "needs_user", (f"The session ended at a usage limit of {plan_name}. The manager does not start it "
                                   "again by itself; use Continue (or start the search again) when the limit has reset.")
         if count >= LIMIT:
             return "needs_user", f"The manager has already continued this run {LIMIT} times by itself. Use Continue to go on."

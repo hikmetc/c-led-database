@@ -615,6 +615,56 @@ def claude_binary():
     return found[-1] if found else None
 
 
+def agy_binary():
+    """Antigravity CLI (`agy`) binary on this Mac, or None when not installed."""
+    return DV.agy_binary()
+
+
+def agy_auth():
+    """Whether Antigravity CLI has a Google OAuth subscription sign-in on this Mac (NEVER API keys)."""
+    if os.environ.get("MANAGER_AGY"):
+        return {"signed_in": True, "method": "test"}
+    gdir = os.path.expanduser("~/.gemini")
+    if (os.path.isdir(os.path.join(gdir, "antigravity-cli")) or os.path.isfile(os.path.join(gdir, "oauth_creds.json"))
+            or os.path.isfile(os.path.join(gdir, "google_accounts.json"))):
+        return {"signed_in": True, "method": "oauth"}
+    return {"signed_in": False, "method": None}
+
+
+def gemini_binary():
+    """Gemini CLI binary on this Mac, or None when not installed."""
+    return DV.gemini_binary()
+
+
+def gemini_auth():
+    """Whether Gemini CLI has credentials configured on this Mac (Google OAuth, API key, Vertex, or GCA)."""
+    if os.environ.get("MANAGER_GEMINI"):
+        return {"signed_in": True, "method": "test"}
+    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
+        return {"signed_in": True, "method": "api_key"}
+    if str(os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "")).lower() in ("1", "true", "yes"):
+        return {"signed_in": True, "method": "vertex"}
+    if str(os.environ.get("GOOGLE_GENAI_USE_GCA", "")).lower() in ("1", "true", "yes"):
+        return {"signed_in": True, "method": "gca"}
+    gdir = os.path.expanduser("~/.gemini")
+    if os.path.isfile(os.path.join(gdir, "oauth_creds.json")) or os.path.isfile(os.path.join(gdir, "google_accounts.json")):
+        return {"signed_in": True, "method": "oauth"}
+    try:
+        st = json.load(open(os.path.join(gdir, "settings.json"), encoding="utf-8"))
+        auth_type = (st.get("security", {}).get("auth", {}) or {}).get("selectedType") or st.get("selectedAuthType")
+        if auth_type:
+            return {"signed_in": True, "method": str(auth_type)}
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        env_text = open(os.path.join(gdir, ".env"), encoding="utf-8").read()
+        if re.search(r"^\s*(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*=\s*\S+", env_text, re.M):
+            return {"signed_in": True, "method": "dotenv"}
+    except OSError:
+        pass
+    return {"signed_in": False, "method": None}
+
+
 def search_servers():
     """The PubMed and Crossref servers as they are defined for the Claude desktop app."""
     path = os.path.expanduser("~/Library/Application Support/Claude/claude_desktop_config.json")
@@ -630,6 +680,17 @@ def search_servers():
 MODELS_CACHE = os.path.join(CONFIG_DIR, "models.json")
 MODEL_ID = re.compile(rb"claude-(?:fable|mythos|opus|sonnet|haiku)-\d+(?:-\d{1,2})?(?:-\d{8})?(?![\w-])")
 FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"]
+GEMINI_MODELS = [
+    {"id": "gemini-4-neon", "label": "Gemini 4 Neon", "runtime": "agy"},
+    {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen", "runtime": "agy"},
+    {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon", "runtime": "agy"},
+    {"id": "gemini-3.8-flash", "label": "Gemini 3.8 Flash", "runtime": "agy"},
+    {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro", "runtime": "agy"},
+    {"id": "gemini-3-pro-preview", "label": "Gemini 3 Pro (Preview)", "runtime": "gemini"},
+    {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash (Preview)", "runtime": "gemini"},
+    {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro", "runtime": "gemini"},
+    {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash", "runtime": "gemini"},
+]
 MODEL_CHECK = {"running": False, "done": 0, "total": 0}
 
 
@@ -680,9 +741,14 @@ def known_models():
     version = ""
     if claude and "/claude-code/" in claude:
         version = claude.split("/claude-code/")[1].split("/")[0]
+    gem = gemini_binary()
+    ag = agy_binary()
     return {
         "aliases": [{"id": f, "label": f"{f.capitalize()}, latest version", **checked.get(f, {})} for f in families],
         "models": [{"id": i, "label": _model_label(i) if re.match(r"claude-(fable|mythos|opus|sonnet|haiku)-", i) else i, **checked.get(i, {})} for i in ids],
+        "gemini_models": [{"id": m["id"], "label": m["label"], "runtime": m.get("runtime", "gemini"), **checked.get(m["id"], {})} for m in GEMINI_MODELS],
+        "gemini_installed": bool(gem),
+        "agy_installed": bool(ag),
         "claude_version": version, "checked_at": cache.get("checked_at"),
         "checking": dict(MODEL_CHECK),
     }
@@ -753,7 +819,8 @@ def chosen_model(body):
         raise Problem("The model name may only hold letters, digits, dots and hyphens.")
     if model:
         known = known_models()
-        entry = next((m for m in known["aliases"] + known["models"] if m["id"] == model), None)
+        all_models = known["aliases"] + known["models"] + known.get("gemini_models", [])
+        entry = next((m for m in all_models if m["id"] == model), None)
         if entry and entry.get("ok") is False:
             raise Problem(f"The model {model} did not answer for your account when it was checked"
                           + (f": {entry['why']}" if entry.get("why") else ".") + " Choose another model.")
@@ -828,12 +895,18 @@ def research_ready():
     servers = search_servers()
     claude = claude_binary()
     auth = claude_auth()
+    gem = gemini_binary()
+    gauth = gemini_auth()
+    ag = agy_binary()
+    aauth = agy_auth()
     return {"claude": claude, "signed_in": auth["signed_in"], "signin": signin_state(),
+            "gemini": gem, "gemini_signed_in": gauth["signed_in"],
+            "agy": ag, "agy_signed_in": aauth["signed_in"],
             "pubmed": "pubmed-search" in servers, "crossref": "crossref-search" in servers,
             "archive_tool": os.path.exists(tool), "firefox_minutes_ago": minutes,
             "firefox_polling": minutes is not None and minutes <= 3,
             "converter_ready": bool(ext.get("converter", {}).get("ready")),
-            "ok": bool(claude) and auth["signed_in"] is not False and len(servers) == 2 and os.path.exists(tool)}
+            "ok": ((bool(claude) and auth["signed_in"] is not False) or (bool(gem) and gauth["signed_in"]) or (bool(ag) and aauth["signed_in"])) and len(servers) == 2 and os.path.exists(tool)}
 
 
 # ----------------------------------------------------------------------------- signing in to Claude
@@ -927,15 +1000,17 @@ def research_rules(p):
     return specimen, extra, folder
 
 
-def research_prompt(p, archive, skill=None):
+def research_prompt(p, archive, skill=None, provider="claude", skills_dir=None):
     skill = skill or fallback_skill()
     specimen, precheck_extra, known_folder = research_rules(p)
     precheck = os.path.join(SCRIPTS, "screen_table.py")
     analyte = known_folder or str(p.get("analyte") or "").replace('"', "'")     # the database's own name when it has the analyte
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    cli_name = "Antigravity CLI" if provider == "agy" else ("Gemini CLI" if provider == "gemini" else "Claude Code")
+    skill_hint = (f"Read the pipeline skill instructions in \"{os.path.join(skills_dir, skill, 'SKILL.md')}\" first and follow them exactly." if (provider in ("gemini", "agy") and skills_dir) else f"/{skill}")
     note = f"""
 Environment note from the program that started this session (the EFLM Database Manager): you are
-running unattended, directly on the user's Mac in Claude Code, not in a cloud container.
+running unattended, directly on the user's Mac in {cli_name}, not in a cloud container.
 - The literature archive is {archive} and it is your working directory. It is already connected:
   skip Phase 0 step 1.
 - Where the skill says device_bash, use the Bash tool. Run the archive tool as one plain command,
@@ -999,12 +1074,12 @@ skills; where a skill says otherwise, these rules win.
   corrections, and put its final summary, with the rows that remain and why, into the report
   under the heading "Pre-check against the inclusion criteria"."""
     if p.get("continue_run"):
-        return (f"/{skill}\ncontinue the run {p['continue_run']} from its first unfinished phase\n"
+        return (f"{skill_hint}\ncontinue the run {p['continue_run']} from its first unfinished phase\n"
                 "Full texts may have arrived since the last session (" + (p.get("_auto") or "check the run's status") + "): convert and read every "
                 "PDF that the extraction does not cover yet, add its rows as a new version of the table (next-name, never overwriting), run the "
                 f"pre-check again and bring the report up to date.\n{note}")
     scope = "".join(f"\n{k}: {p[k]}" for k in ("sample_type", "date_range", "platforms") if p.get(k))
-    return (f"/{skill}\nuse this skill and prepare table for :\nanalyte: {p['analyte']}\ninterferent: {p['interferent']}\n"
+    return (f"{skill_hint}\nuse this skill and prepare table for :\nanalyte: {p['analyte']}\ninterferent: {p['interferent']}\n"
             f"analytical performance specification: {p['aps']}{scope}\n{note}")
 
 
@@ -1074,9 +1149,12 @@ def research_view():
         ended = (time.time() - os.path.getmtime(st["log"])) / 60
     except OSError:
         ended = 0
+    provider = DV.provider_of(st.get("model"))
+    rt = DV.gemini_runtime(st.get("model")) if provider == "gemini" else "claude"
+    signed = None if state == "running" else (agy_auth()["signed_in"] if rt == "agy" else (gemini_auth()["signed_in"] if provider == "gemini" else claude_auth()["signed_in"]))
     action, text = AC.decide({"state": state, "text": (result or {}).get("text") or "\n".join(lines[-3:])},
-                             {"run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(),
-                              "signed_in": None if state == "running" else claude_auth()["signed_in"], "minutes_since_end": ended}, record)
+                             {"run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(provider),
+                              "signed_in": signed, "provider": provider, "minutes_since_end": ended}, record)
     out["session"]["auto"] = {"action": action, "text": text, "count": int(record.get("count") or 0), "off": bool(record.get("off")), "limit": AC.LIMIT}
     return out
 
@@ -1106,20 +1184,23 @@ def pdfs_after(folder, run_dir):
     return n
 
 
-_online = {"at": 0.0, "ok": True}
+_online = {"claude": {"at": 0.0, "ok": True}, "gemini": {"at": 0.0, "ok": True}}
 
 
-def online():
-    """Whether the Claude service can be reached (asked at most twice a minute)."""
-    if time.time() - _online["at"] > 30:
+def online(provider="claude"):
+    """Whether the model service (Claude or Gemini) can be reached (asked at most twice a minute)."""
+    key = "gemini" if provider == "gemini" else "claude"
+    host = "generativelanguage.googleapis.com" if key == "gemini" else "api.anthropic.com"
+    slot = _online[key]
+    if time.time() - slot["at"] > 30:
         import socket
         try:
-            socket.create_connection(("api.anthropic.com", 443), timeout=5).close()
-            _online["ok"] = True
+            socket.create_connection((host, 443), timeout=5).close()
+            slot["ok"] = True
         except OSError:
-            _online["ok"] = False
-        _online["at"] = time.time()
-    return _online["ok"]
+            slot["ok"] = False
+        slot["at"] = time.time()
+    return slot["ok"]
 
 
 def auto_key(st, run):
@@ -1163,7 +1244,10 @@ def auto_step():
         if auto.get("action") != "continue":
             return auto.get("action")
         ready = research_ready()
-        if not (ready["claude"] and ready["signed_in"] and ready["pubmed"] and ready["crossref"] and ready["archive_tool"]):
+        provider = DV.provider_of(st.get("model"))
+        rt = DV.gemini_runtime(st.get("model")) if provider == "gemini" else "claude"
+        cli_ok = (ready["agy"] and ready["agy_signed_in"]) if rt == "agy" else ((ready["gemini"] and ready["gemini_signed_in"]) if provider == "gemini" else (ready["claude"] and ready["signed_in"]))
+        if not (cli_ok and ready["pubmed"] and ready["crossref"] and ready["archive_tool"]):
             return "wait"
         key = auto_key(st, run)
         record = auto_record(key)
@@ -1499,25 +1583,30 @@ def plan(body):
         st = research_state()
         if st and st["running"]:
             raise Problem("A research session is already running. Wait for it to finish or stop it first.")
-        if not ready["claude"]:
-            raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
+        model = chosen_model(body)
+        provider = DV.provider_of(model)
+        rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
+        if rt == "agy":
+            if not ready["agy"]:
+                raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
+            if not ready["agy_signed_in"]:
+                raise Problem("Antigravity CLI is not signed in. Run 'agy' once in Terminal and sign in with your Google AI Pro account (no API key), then try again.")
+        elif provider == "gemini":
+            if not ready["gemini"]:
+                raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
+            if not ready["gemini_signed_in"]:
+                raise Problem("Gemini CLI is not authenticated. Run 'gemini' once in Terminal and choose 'Sign in with Google', or set GEMINI_API_KEY, then try again.")
+        else:
+            if not ready["claude"]:
+                raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
+            require_signin()
         if not (ready["pubmed"] and ready["crossref"]):
             raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
         if not ready["archive_tool"]:
             raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
-        require_signin()
-        if not os.environ.get("MANAGER_CLAUDE") and not SKR.current():
+        if not os.environ.get("MANAGER_CLAUDE") and not os.environ.get("MANAGER_GEMINI") and not os.environ.get("MANAGER_AGY") and not SKR.current():
             raise Problem("The three literature skills (pipeline, screening, extraction) were not found on this Mac as one complete set. "
                           "Install them in the Claude desktop app, open a session that uses the pipeline once, and try again.")
-        model = str(body.get("model") or "").strip()
-        if model and not re.fullmatch(r"[A-Za-z0-9._\-]+", model):
-            raise Problem("The model name may only hold letters, digits, dots and hyphens.")
-        if model:
-            known = known_models()
-            entry = next((m for m in known["aliases"] + known["models"] if m["id"] == model), None)
-            if entry and entry.get("ok") is False:
-                raise Problem(f"The model {model} did not answer for your account when it was checked"
-                              + (f": {entry['why']}" if entry.get("why") else ".") + " Choose another model.")
         effort = chosen_effort(body)
         if body.get("continue_run"):
             lines = [f"Continue the archive run {body['continue_run']} with the pipeline skill, from its first unfinished phase."]
@@ -1534,12 +1623,27 @@ def plan(body):
                 except Problem:
                     body = {k: v for k, v in body.items() if k != "from_discovery"}
             lines += [f"{k.replace('_', ' ').capitalize()}: {body[k]}" for k in ("sample_type", "date_range", "platforms") if body.get(k)]
-        lines += [f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", "",
-                  "Claude Code runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
-                  "queues the full texts for Firefox (Full-Text Fetcher), waits for the download and the PDF-to-Markdown",
-                  "conversion, checks each PDF is the right article, extracts the 29-column table and writes the report.",
-                  "This can take from half an hour to several hours. You can close the manager; the session goes on."]
-        warnings = ["This uses your own Claude account and counts against its usage, like a session you start by hand."]
+        if rt == "agy":
+            lines += [f"Model: {DV.agy_model_slug(model, effort)} (Antigravity CLI)", f"Effort: {DV.EFFORTS[effort] if effort else 'High (default for Antigravity)'}", "",
+                      "Antigravity CLI runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
+                      "queues the full texts for Firefox (Full-Text Fetcher), waits for the download and the PDF-to-Markdown",
+                      "conversion, checks each PDF is the right article, extracts the 29-column table and writes the report.",
+                      "This can take from half an hour to several hours. You can close the manager; the session goes on."]
+            warnings = ["Uses ONLY your Google AI Pro/Ultra subscription quota via Antigravity CLI (API keys are stripped so no extra API fee can be billed)."]
+        elif provider == "gemini":
+            lines += [f"Model: {model} (Gemini CLI)", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Gemini CLI settings'}", "",
+                      "Gemini CLI runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
+                      "queues the full texts for Firefox (Full-Text Fetcher), waits for the download and the PDF-to-Markdown",
+                      "conversion, checks each PDF is the right article, extracts the 29-column table and writes the report.",
+                      "This can take from half an hour to several hours. You can close the manager; the session goes on."]
+            warnings = ["This uses your Gemini CLI credentials and counts against its usage."]
+        else:
+            lines += [f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", "",
+                      "Claude Code runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
+                      "queues the full texts for Firefox (Full-Text Fetcher), waits for the download and the PDF-to-Markdown",
+                      "conversion, checks each PDF is the right article, extracts the 29-column table and writes the report.",
+                      "This can take from half an hour to several hours. You can close the manager; the session goes on."]
+            warnings = ["This uses your own Claude account and counts against its usage, like a session you start by hand."]
         if not ready["firefox_polling"]:
             warnings.append("Firefox is not answering right now. Open Firefox and sign in with your university access before the download "
                             "phase starts; without it the full texts cannot be fetched and the run stops at the download.")
@@ -1551,23 +1655,39 @@ def plan(body):
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
 
     if op == "discovery":
-        ready = DV.ready(claude_binary(), search_servers())
+        ready = DV.ready(claude_binary(), search_servers(), gemini=gemini_binary(), agy=agy_binary())
         if DV.running():
             raise Problem("A literature screening is already running. Wait for it to finish or stop it first.")
-        if not ready["claude"]:
-            raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
+        model = chosen_model(body)
+        provider = DV.provider_of(model)
+        rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
+        if rt == "agy":
+            if not ready["agy"]:
+                raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
+            if not agy_auth()["signed_in"]:
+                raise Problem("Antigravity CLI is not signed in. Run 'agy' once in Terminal and sign in with your Google AI Pro account (no API key), then try again.")
+        elif provider == "gemini":
+            if not ready["gemini"]:
+                raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
+            if not gemini_auth()["signed_in"]:
+                raise Problem("Gemini CLI is not authenticated. Run 'gemini' once in Terminal and choose 'Sign in with Google', or set GEMINI_API_KEY, then try again.")
+        else:
+            if not ready["claude"]:
+                raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
+            require_signin()
         if not (ready["pubmed"] and ready["crossref"]):
             raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
         if not ready["skill"]:
             raise Problem(f"The skill {DV.SKILL_NAME} was not found on this Mac. Install it in the Claude desktop app, open a session that uses it once, and try again.")
-        require_signin()
-        model = chosen_model(body)
         effort = chosen_effort(body)
         mode = str(body.get("mode") or "")
         if not body.get("continue") and not str(body.get("analyte") or "").strip():
             raise Problem("Please give the analyte.")
         if mode not in DV.MODES:
             raise Problem("Please choose Fast search or Deep search.")
+        model_line = (f"Model: {DV.agy_model_slug(model, effort)} (Antigravity CLI)" if rt == "agy"
+                      else (f"Model: {model} (Gemini CLI)" if provider == "gemini" else f"Model: {model or 'the default of your Claude Code settings'}"))
+        effort_line = f"Effort: {DV.EFFORTS[effort] if effort else ('High (default for Antigravity)' if rt == 'agy' else ('the default of your Gemini CLI settings' if provider == 'gemini' else 'the default of your Claude Code settings'))}"
         if body.get("continue"):
             st = DV.load_session(DV.run_dir(body["continue"]))
             if st["running"]:
@@ -1575,7 +1695,7 @@ def plan(body):
             analyte = st["analyte"]
             title = "Continue a literature screening"
             lines = [f"Analyte: {analyte}", f"Search: {DV.MODES[mode]}" + (f" (it was a {DV.MODES[st['mode']].lower()} so far)" if st["mode"] != mode else ""),
-                     f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", "",
+                     model_line, effort_line, "",
                      "The session loads the working files of this search and goes on from where they stop;",
                      "queries that are already in its search log are not repeated."]
         else:
@@ -1589,8 +1709,9 @@ def plan(body):
             lines = [f"Analyte: {analyte}", f"Search: {DV.MODES[mode]}"]
             if str(body.get("notes") or "").strip():
                 lines.append(f"Note for the search: {str(body['notes']).strip()}")
-            lines += [f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", ""]
-        lines += ["Claude Code runs your interference discovery skill unattended. Given only the analyte, it searches PubMed and",
+            lines += [model_line, effort_line, ""]
+        cli_label = "Antigravity CLI" if rt == "agy" else ("Gemini CLI" if provider == "gemini" else "Claude Code")
+        lines += [f"{cli_label} runs your interference discovery skill unattended. Given only the analyte, it searches PubMed and",
                   "Crossref for everything reported to interfere with its measurement and writes an inventory in which every",
                   "interference is backed by its sources, each with full citation, PMID and DOI."]
         if mode == "deep":
@@ -1599,7 +1720,7 @@ def plan(body):
         else:
             lines += ["Fast search: the open sweep and the core categories in both databases, and one confirming round.",
                       "Not every category is searched and saturation is not checked; it can be continued as a deep search later."]
-        warnings = ["This uses your own Claude account and counts against its usage, like a session you start by hand."]
+        warnings = ["Uses ONLY your Google AI Pro/Ultra subscription quota via Antigravity CLI (API keys are stripped so no extra API fee can be billed)." if rt == "agy" else ("This uses your Gemini CLI credentials and counts against its usage." if provider == "gemini" else "This uses your own Claude account and counts against its usage, like a session you start by hand.")]
         if mode == "deep":
             warnings.append("A deep search of a well-studied analyte can take one to two hours or more and a large share of your plan's usage. "
                             "If it stops at the plan's limit, nothing is lost: continue it later from where it stopped.")
@@ -1618,8 +1739,9 @@ def plan(body):
         st = DV.load_session(DV.run_dir(body.get("id")))
         if not st["running"]:
             raise Problem("This search is not running.")
+        cli_label = "Gemini CLI" if DV.provider_of(st.get("model")) == "gemini" else "Claude Code"
         return new_plan(op, body, "Stop the running literature screening",
-                        [f"Analyte: {st['analyte']}", "The Claude Code session is stopped now.",
+                        [f"Analyte: {st['analyte']}", f"The {cli_label} session is stopped now.",
                          "What it has found so far stays; the search can be continued later from where it stopped."],
                         [], ["The manager's own folder: nothing is deleted.", "Database, archive, GitHub and website: not touched."])
 
@@ -1640,8 +1762,9 @@ def plan(body):
         st = research_state()
         if not st or not st["running"]:
             raise Problem("No research session is running.")
+        cli_label = "Gemini CLI" if DV.provider_of(st.get("model")) == "gemini" else "Claude Code"
         return new_plan(op, body, "Stop the running research session",
-                        ["The Claude Code session is stopped now.", "Files it has already written stay in the archive; the run can be continued later."],
+                        [f"The {cli_label} session is stopped now.", "Files it has already written stay in the archive; the run can be continued later."],
                         [], ["The literature archive: nothing is deleted.", "Downloads already queued for Firefox go on."])
 
     if op == "publish":
@@ -2103,18 +2226,42 @@ def apply_research(p):
     elif len(prepared) == 3:                         # all three, or none: a pipeline that calls an unprepared skill by name would not find it
         skill = prepared[0]                          # the pipeline of the set; it calls the other two by name
         log("The session uses the manager's copy of your skills (" + ", ".join(prepared) + "), with the inclusion rules of the database.")
-    cmd = [claude_binary(), "-p", research_prompt(p, archive, skill), "--output-format", "stream-json", "--verbose",
-           "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, *(["--add-dir", skills_dir] if skill else []),
-           "--allowed-tools", *RESEARCH_TOOLS, DV.edit_rule(archive)]
-    if model:
-        cmd += ["--model", model]
     effort = str(p.get("effort") or "").strip()
-    if effort in DV.EFFORTS:
-        cmd += ["--effort", effort]
-    if sandbox_on():
-        cmd += ["--settings", json.dumps(research_sandbox(archive, mcp))]
+    provider = DV.provider_of(model)
     env = dict(os.environ)
-    env["PATH"] = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
+    env["PATH"] = ":".join([os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
+    if provider == "gemini":
+        rt = DV.gemini_runtime(model)
+        if rt == "agy":
+            ag = agy_binary()
+            if not ag:
+                raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
+            DV.write_agy_mcp_config(archive, search_servers())
+            env = DV.subscription_only_env(env)
+            cmd = [ag, "-p", research_prompt(p, archive, skill, provider="agy", skills_dir=skills_dir if skill else None),
+                   "--model", DV.agy_model_slug(model, effort), "--output-format", "stream-json", "--dangerously-skip-permissions"]
+        else:
+            gem = gemini_binary()
+            if not gem:
+                raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
+            gem_cfg = DV.write_gemini_settings(os.path.join(RESEARCH_DIR, "gemini_settings.json"), search_servers(), model=model, effort=effort)
+            env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
+            env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = gem_cfg
+            cmd = [gem, "-p", research_prompt(p, archive, skill, provider="gemini", skills_dir=skills_dir if skill else None),
+                   "--model", model, "--output-format", "stream-json", "--approval-mode", "yolo"]
+            servers = search_servers()
+            if servers:
+                cmd += ["--allowed-mcp-server-names", ",".join(sorted(servers.keys()))]
+    else:
+        cmd = [claude_binary(), "-p", research_prompt(p, archive, skill, provider="claude"), "--output-format", "stream-json", "--verbose",
+               "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, *(["--add-dir", skills_dir] if skill else []),
+               "--allowed-tools", *RESEARCH_TOOLS, DV.edit_rule(archive)]
+        if model:
+            cmd += ["--model", model]
+        if effort in DV.EFFORTS:
+            cmd += ["--effort", effort]
+        if sandbox_on():
+            cmd += ["--settings", json.dumps(research_sandbox(archive, mcp))]
     proc = subprocess.Popen(cmd, cwd=archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
     DV.SPAWNED.add(proc.pid)
@@ -2139,7 +2286,7 @@ def apply_research_stop(_):
 
 
 def apply_discovery(p):
-    DV.start(p, claude_binary(), search_servers(), sandbox=sandbox_on())
+    DV.start(p, claude_binary(), search_servers(), sandbox=sandbox_on(), gemini=gemini_binary(), agy=agy_binary())
     log("The literature screening has started. Its progress is shown in the Literature screening section.")
     log("You can close the manager; the session goes on and is shown again when you come back.")
 
@@ -2407,7 +2554,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, research_view())
             if url.path == "/api/discovery":
                 out = DV.view(q.get("id"), claude_binary(), search_servers())
-                out["ready"].update(signed_in=claude_auth()["signed_in"], signin=signin_state())
+                out["ready"].update(signed_in=claude_auth()["signed_in"], signin=signin_state(),
+                                    gemini=bool(gemini_binary()), gemini_signed_in=gemini_auth()["signed_in"],
+                                    agy=bool(agy_binary()), agy_signed_in=agy_auth()["signed_in"])
                 return self.send(200, out)
             if url.path == "/api/models":
                 return self.send(200, known_models())

@@ -62,4 +62,14 @@ ok(act("done", {"run": run(), "new_pdfs": 3}, {"count": A.LIMIT})[0] == "needs_u
    "after five sessions of its own the manager stops and says so")
 ok(act("done", {"run": run(), "new_pdfs": 3}, {"count": 0, "off": True})[0] == "none", "switched off for this run, nothing is started")
 ok(act("done", {"run": run(), "new_pdfs": 3, "online": False})[0] == "wait", "no session is started while the Claude service cannot be reached")
+
+# Gemini CLI quota (429 / RESOURCE_EXHAUSTED) and auth errors (exit code 41 / GEMINI_API_KEY)
+for text in ("Error 429: RESOURCE_EXHAUSTED - Quota exceeded for quota metric", "HTTP 429 Too Many Requests"):
+    a, t = act("failed", {"run": run(), "provider": "gemini"}, text=text)
+    ok(a == "needs_user" and "Gemini" in t, f"Gemini quota stops auto-continue: {text[:30]}")
+for text in ("GEMINI_API_KEY is not set (exit code 41)", "API_KEY_INVALID: authentication failed"):
+    a, t = act("ended", {"run": run(), "provider": "gemini", "signed_in": False}, text=text)
+    ok(a == "needs_user" and "signed in" in t.lower(), f"Gemini auth stops auto-continue: {text[:30]}")
+ok(act("done", {"run": run(), "new_pdfs": 2, "provider": "gemini", "signed_in": False})[0] == "needs_user",
+   "no Gemini session is started while Gemini CLI is unauthenticated")
 print(f"automatic continuation checks: all {n} passed")

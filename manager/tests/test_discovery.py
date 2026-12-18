@@ -101,4 +101,53 @@ c = DV.pipeline_completion({"stages": {"screening": "completed", "download": "ru
 ok(c["percent"] == 30 and c["steps"][1]["done"] == 11 and c["steps"][1]["total"] == 22 and "note" not in c["steps"][1], "while the download runs it counts by its files")
 ok(DV.pipeline_completion(None, "running")["percent"] == 0 and DV.pipeline_completion({"stages": done, "status": "report ready"}, "failed")["percent"] == 99, "no run is 0 %, and only a session that ended well reaches 100 %")
 ok(DV._col(0) == "A" and DV._col(25) == "Z" and DV._col(26) == "AA", "column letters")
+
+# Gemini CLI support: provider detection, settings.json (thinkingLevel / thinkingBudget + MCP), stream-json parsing
+ok(DV.provider_of("gemini-2.5-pro") == "gemini" and DV.provider_of("gemini-3-flash-preview") == "gemini" and DV.provider_of("claude-sonnet-4-6") == "claude" and DV.provider_of("") == "claude", "provider_of distinguishes Gemini vs Claude")
+with tempfile.TemporaryDirectory() as tmp:
+    p4 = DV.write_gemini_settings(os.path.join(tmp, "g4", "settings.json"), {"pubmed-search": {"command": "uv"}}, model="gemini-4-neon", effort="xhigh")
+    c4 = json.load(open(p4))
+    ok(c4["modelConfigs"]["overrides"][0]["modelConfig"]["generateContentConfig"]["thinkingConfig"] == {"thinkingLevel": "XHIGH"}, "Gemini 4 Neon uses thinkingLevel XHIGH for xhigh")
+    p3 = DV.write_gemini_settings(os.path.join(tmp, "g3", "settings.json"), {"pubmed-search": {"command": "uv"}, "crossref-search": {"command": "uv"}}, model="gemini-3-pro-preview", effort="high")
+    c3 = json.load(open(p3))
+    ok(c3["mcp"]["allowed"] == ["crossref-search", "pubmed-search"] and c3["modelConfigs"]["overrides"][0]["modelConfig"]["generateContentConfig"]["thinkingConfig"] == {"thinkingLevel": "HIGH"}, "Gemini 3.x uses thinkingLevel and MCP allowlist")
+    p25 = DV.write_gemini_settings(os.path.join(tmp, "g25", "settings.json"), {"pubmed-search": {}}, model="gemini-2.5-pro", effort="medium")
+    c25 = json.load(open(p25))
+    ok(c25["modelConfigs"]["overrides"][0]["modelConfig"]["generateContentConfig"]["thinkingConfig"] == {"thinkingBudget": 8192}, "Gemini 2.5 uses thinkingBudget")
+    glog = os.path.join(tmp, "gemini.jsonl")
+    with open(glog, "w", encoding="utf-8") as fh:
+        for ev in (
+            {"type": "init", "session_id": "s1", "model": "gemini-2.5-pro"},
+            {"type": "message", "role": "assistant", "content": "Searching ", "delta": True},
+            {"type": "message", "role": "assistant", "content": "PubMed now.", "delta": True},
+            {"type": "tool_use", "tool_name": "mcp__pubmed-search__pubmed_search", "parameters": {"query": "creatinine interference"}},
+            {"type": "result", "status": "success", "stats": {"duration_ms": 120000, "tool_calls": 4}},
+        ):
+            fh.write(json.dumps(ev) + "\n")
+    lines, res = DV.read_stream(glog)
+    ok(lines == ["Searching PubMed now.", "→ pubmed-search__pubmed_search: creatinine interference"], "Gemini stream-json deltas and tool_use are parsed")
+    ok(res["ok"] is True and res["turns"] == 4 and res["minutes"] == 2.0, "Gemini result event stats are parsed")
+
+# Antigravity CLI (agy) support: runtime routing, slug resolution, zero-API-billing env stripping, MCP config, stream-json parsing
+ok(DV.gemini_runtime("gemini-4-neon") == "agy" and DV.gemini_runtime("gemini-3.8-flash") == "agy" and DV.gemini_runtime("gemini-2.5-pro") == "gemini", "gemini_runtime routes Gemini 4 / 3.8 / 3.1 to agy")
+ok(DV.agy_model_slug("gemini-4-neon", "xhigh") == "gemini-4-neon-xhigh" and DV.agy_model_slug("gemini-4-neon", "max") == "gemini-4-neon-xhigh" and DV.agy_model_slug("gemini-4-neon", "") == "gemini-4-neon-high", "agy_model_slug maps Neon efforts")
+ok(DV.agy_model_slug("gemini-4-carbon", "xhigh") == "gemini-4-carbon-high" and DV.agy_model_slug("gemini-3.8-flash", "medium") == "gemini-3.8-flash-medium", "agy_model_slug caps Carbon and Flash efforts")
+clean_env = DV.subscription_only_env({"PATH": "/usr/bin", "GEMINI_API_KEY": "secret", "GOOGLE_API_KEY": "secret2", "GOOGLE_GENAI_USE_VERTEXAI": "true", "GOOGLE_GENAI_USE_GCA": "1"})
+ok(clean_env == {"PATH": "/usr/bin"}, "subscription_only_env strips all paid API / Vertex / GCA variables")
+with tempfile.TemporaryDirectory() as tmp:
+    mcp_p = DV.write_agy_mcp_config(tmp, {"pubmed-search": {"command": "uv"}})
+    ok(mcp_p.endswith(os.path.join(".agents", "mcp_config.json")) and json.load(open(mcp_p))["mcpServers"]["pubmed-search"]["command"] == "uv", "write_agy_mcp_config writes .agents/mcp_config.json")
+    alog = os.path.join(tmp, "agy.jsonl")
+    with open(alog, "w", encoding="utf-8") as fh:
+        for ev in (
+            {"event": "init", "conversation_id": "c1", "init": {"cwd": tmp, "model": "gemini-4-neon-high"}},
+            {"event": "step_update", "step_update": {"step_type": "agent_response", "state": "ACTIVE", "text_delta": "Checking "}},
+            {"event": "step_update", "step_update": {"step_type": "agent_response", "state": "DONE", "text_delta": "PubMed."}},
+            {"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": "mcp__pubmed-search__pubmed_search", "tool_info": {"name": "mcp__pubmed-search__pubmed_search", "parameters": {"query": "troponin hemolysis"}}}},
+            {"event": "result", "result": {"status": "SUCCESS", "response": "Done.", "duration_seconds": 90.0, "num_turns": 3}},
+        ):
+            fh.write(json.dumps(ev) + "\n")
+    alines, ares = DV.read_stream(alog)
+    ok(alines == ["Checking PubMed.", "→ pubmed-search__pubmed_search: troponin hemolysis"], "Antigravity stream-json step_update events are parsed")
+    ok(ares["ok"] is True and ares["turns"] == 3 and ares["minutes"] == 1.5, "Antigravity stream-json result event is parsed")
 print(f"discovery checks: all {n} passed")

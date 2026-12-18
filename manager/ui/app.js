@@ -664,6 +664,11 @@ function modelField(selected) {
 	const m = MODELS;
 	const mark = (x) => (x.ok === true ? '  ✓' : x.ok === false ? '  — not available' : '');
 	const opt = (x, label) => `<option value="${esc(x.id)}" ${x.id === selected ? 'selected' : ''} ${x.ok === false ? 'disabled' : ''} title="${esc(x.why || '')}">${esc(label)}${mark(x)}</option>`;
+	const gModels = m.gemini_models || [];
+	const agyModels = gModels.filter((x) => x.runtime === 'agy');
+	const cliModels = gModels.filter((x) => x.runtime !== 'agy');
+	const agyOpt = (x) => `<option value="${esc(x.id)}" ${x.id === selected ? 'selected' : ''} ${x.ok === false ? 'disabled' : ''} title="${esc(x.why || (!m.agy_installed ? 'Run manager/setup_antigravity.sh in Terminal to install Antigravity CLI (Google AI Pro quota, no API fee)' : 'Uses your Google AI Pro/Ultra subscription quota via Antigravity CLI (no API billing)'))}">${esc(x.label)}  ·  ${esc(x.id)}${!m.agy_installed ? '  (Antigravity CLI not installed)' : mark(x)}</option>`;
+	const gOpt = (x) => `<option value="${esc(x.id)}" ${x.id === selected ? 'selected' : ''} ${x.ok === false ? 'disabled' : ''} title="${esc(x.why || (!m.gemini_installed ? 'Install Gemini CLI (brew install gemini-cli) to use legacy Gemini models' : ''))}">${esc(x.label)}  ·  ${esc(x.id)}${!m.gemini_installed ? '  (Gemini CLI not installed)' : mark(x)}</option>`;
 	const c = m.checking;
 	const note = c.running
 		? `<span class="spin"></span>Checking which models work for your account: ${c.done} of ${c.total}…`
@@ -675,20 +680,22 @@ function modelField(selected) {
 			<option value="">Default of your Claude Code settings</option>
 			<optgroup label="Latest version of a family">${m.aliases.map((x) => opt(x, x.label)).join('')}</optgroup>
 			<optgroup label="A specific version">${m.models.map((x) => opt(x, `${x.label}  ·  ${x.id}`)).join('')}</optgroup>
+			${agyModels.length ? `<optgroup label="Gemini 4 · Antigravity CLI (AI Pro quota, no API fee)">${agyModels.map(agyOpt).join('')}</optgroup>` : ''}
+			${cliModels.length ? `<optgroup label="Gemini (Gemini CLI)">${cliModels.map(gOpt).join('')}</optgroup>` : ''}
 		</select>
-		<span class="caption">${plural(m.models.length, 'model')} known to Claude Code ${esc(m.claude_version)}. ${note}
+		<span class="caption">${plural(m.models.length, 'model')} known to Claude Code ${esc(m.claude_version)}${agyModels.length ? ` · ${agyModels.length} Antigravity models (${m.agy_installed ? 'Antigravity CLI ready' : 'Antigravity CLI not installed'})` : ''}. ${note}
 			${c.running ? '' : '<button type="button" class="linklike" id="check-models">Check which models work…</button>'}</span>`;
 }
-/* The effort levels are those of Claude Code's own --effort option. */
+/* The effort levels map to Claude Code's --effort option and Gemini CLI's thinkingLevel/thinkingBudget. */
 const EFFORTS = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'Extra high'], ['max', 'Maximum']];
 const effortName = (v) => (EFFORTS.find(([k]) => k === v) || [])[1]?.toLowerCase() || v;
 function effortField(selected) {
 	return `<div class="field"><label for="r-effort">Effort</label>
 		<select id="r-effort" data-f="effort">
-			<option value="">Default of your Claude Code settings</option>
+			<option value="">Default of your CLI settings</option>
 			${EFFORTS.map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${l}</option>`).join('')}
 		</select>
-		<span class="caption">How much the model reasons at each step. A higher level is more careful, takes longer and uses more of your plan.</span></div>`;
+		<span class="caption">How much the model reasons at each step (Claude --effort / Gemini thinkingLevel &amp; thinkingBudget). Higher is more careful and takes longer.</span></div>`;
 }
 function bindModelField() {
 	const b = $('#check-models');
