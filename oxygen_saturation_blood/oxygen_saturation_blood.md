@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 23 |
-| Evidence tables | 23 |
-| Evidence rows | 243 |
-| Rows with a numeric percent change (plottable) | 150 |
-| Rows exceeding the 1.5% APS | 90 |
+| Interference causes | 22 |
+| Evidence tables | 22 |
+| Evidence rows | 242 |
+| Rows with a numeric percent change (plottable) | 149 |
+| Rows exceeding the 1.5% APS | 89 |
 | Rows within the 1.5% APS | 60 |
 | Rows that cannot be judged against it | 93 |
-| Rows with a DOI | 180 |
+| Rows with a DOI | 179 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -54,12 +54,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.thrombocytosis` | thrombocytosis | `thrombocytosis` | 3 |
 | `so2.fetal_hemoglobin` | Fetal hemoglobin | `Fetal hemoglobin` | 2 |
 | `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 1 |
-| `so2.hemoglobin_a1c_glycated_hemoglobin` | Hemoglobin a1c / glycated hemoglobin | `HbA1c` | 1 |
 | `so2.local_anesthetics_benzocaine_prilocaine` | Local anesthetics (benzocaine, prilocaine) | `local_anesthetics` | 1 |
 
 ## Files
 
 - `oxygen_saturation_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `oxygen_saturation_blood_interferent_list.csv` - the 23 interference causes, with ids and concepts.
+- `oxygen_saturation_blood_interferent_list.csv` - the 22 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

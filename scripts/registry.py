@@ -232,7 +232,6 @@ CANON = {
  "local_anesthetics_benzocaine_prilocaine": ("Local anesthetics (benzocaine, prilocaine)", "local_anesthetics"),
  "rasburicase": ("rasburicase", "rasburicase"),
  "methylene_blue": ("Methylene blue", "Methylene blue"),
- "hemoglobin_a1c_glycated_hemoglobin": ("Hemoglobin a1c / glycated hemoglobin", "HbA1c"),
  "hydroxocobalamin": ("Hydroxocobalamin", "hydroxocobalamin"),
 },
 }
@@ -393,7 +392,6 @@ TABLE_MAP = {
  "oxygen-saturation-blood_local-anesthetics-benzocaine-prilocaine_20261213-1500_APS1.5_extraction_table.csv": "local_anesthetics_benzocaine_prilocaine",
  "oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv": "rasburicase",
  "oxygen-saturation-blood_methylene-blue_20261218-1345_APS1.5_extraction_table.csv": "methylene_blue",
- "oxygen-saturation-blood_hemoglobin-a1c-glycated-hemoglobin_20261213-1427_APS1.5_extraction_table.csv": "hemoglobin_a1c_glycated_hemoglobin",
  "oxygen-saturation-blood_hydroxocobalamin_20261218-1503_APS1.5_extraction_table.csv": "hydroxocobalamin",
 },
 }
