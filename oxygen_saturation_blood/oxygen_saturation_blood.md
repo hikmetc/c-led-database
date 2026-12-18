@@ -21,12 +21,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 23 |
 | Evidence tables | 23 |
-| Evidence rows | 294 |
+| Evidence rows | 292 |
 | Rows with a numeric percent change (plottable) | 161 |
 | Rows exceeding the 1.5% APS | 95 |
 | Rows within the 1.5% APS | 66 |
-| Rows that cannot be judged against it | 133 |
-| Rows with a DOI | 218 |
+| Rows that cannot be judged against it | 131 |
+| Rows with a DOI | 216 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -34,7 +34,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
 | `so2.storage_time` | Storage time | `storage_time` | 70 |
-| `so2.hemoglobin_variants_low_affinity_or_abnormal_absorption` | Hemoglobin variants (low-affinity or abnormal absorption) | `Hemoglobin variants` | 52 |
+| `so2.hemoglobin_variants_low_affinity_or_abnormal_absorption` | Hemoglobin variants (low-affinity or abnormal absorption) | `Hemoglobin variants` | 50 |
 | `so2.syringe_type_material` | syringe type / material | `syringe_material` | 20 |
 | `so2.leukocytosis` | leukocytosis | `leukocytosis` | 19 |
 | `so2.liquid_heparin_contamination` | liquid heparin contamination | `iv_fluid_contamination` | 15 |
