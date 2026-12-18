@@ -825,6 +825,7 @@ oxygen_saturation_blood,oxygen-saturation-blood_methemoglobin_20261211-1424_APS1
 oxygen_saturation_blood,oxygen-saturation-blood_methemoglobin_20261211-1424_APS1.5_extraction_table.csv,"Methemoglobin (acquired, dapsone)",so2.methemoglobin,1
 oxygen_saturation_blood,oxygen-saturation-blood_methemoglobin_20261211-1424_APS1.5_extraction_table.csv,"Methemoglobin (acquired, during inhaled nitric oxide therapy)",so2.methemoglobin,2
 oxygen_saturation_blood,oxygen-saturation-blood_methemoglobin_20261211-1424_APS1.5_extraction_table.csv,"Methemoglobin (acquired, sodium nitrite poisoning)",so2.methemoglobin,1
+oxygen_saturation_blood,oxygen-saturation-blood_methylene-blue_20261218-1345_APS1.5_extraction_table.csv,methylene blue,so2.methylene_blue,4
 oxygen_saturation_blood,oxygen-saturation-blood_perfluorocarbon-emulsion-perflubron_20261212-1252_APS1.5_extraction_table.csv,"Perflubron emulsion (Oxygent, perflubron-based emulsion AF0144, 600 g/L, egg yolk phospholipid emulsifier)",so2.perfluorocarbon_emulsion_perflubron,8
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport (Aerocom air tube delivery system) vs manual courier,so2.pneumatic_tube_transport,1
 oxygen_saturation_blood,oxygen-saturation-blood_pneumatic-tube-transport_20261210-1108_APS1.5_extraction_table.csv,Pneumatic tube transport (Swisslog PTS) vs human courier,so2.pneumatic_tube_transport,2

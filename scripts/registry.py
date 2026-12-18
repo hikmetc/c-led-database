@@ -231,6 +231,7 @@ CANON = {
  "hemoglobin_based_oxygen_carriers": ("hemoglobin-based oxygen carriers", "oxygen_carrier"),
  "local_anesthetics_benzocaine_prilocaine": ("Local anesthetics (benzocaine, prilocaine)", "local_anesthetics"),
  "rasburicase": ("rasburicase", "rasburicase"),
+ "methylene_blue": ("Methylene blue", "Methylene blue"),
 },
 }
 
@@ -389,6 +390,7 @@ TABLE_MAP = {
  "oxygen-saturation-blood_hemoglobin-based-oxygen-carriers_20261212-2138_APS1.5_extraction_table.csv": "hemoglobin_based_oxygen_carriers",
  "oxygen-saturation-blood_local-anesthetics-benzocaine-prilocaine_20261213-1500_APS1.5_extraction_table.csv": "local_anesthetics_benzocaine_prilocaine",
  "oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv": "rasburicase",
+ "oxygen-saturation-blood_methylene-blue_20261218-1345_APS1.5_extraction_table.csv": "methylene_blue",
 },
 }
 
