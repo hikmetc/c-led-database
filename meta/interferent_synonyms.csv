@@ -784,6 +784,8 @@ oxygen_saturation_blood,oxygen-saturation-blood_hemoglobin-based-oxygen-carriers
 oxygen_saturation_blood,oxygen-saturation-blood_hemoglobin-based-oxygen-carriers_20261212-2138_APS1.5_extraction_table.csv,"pyridoxalated haemoglobin-polyoxyethylene conjugate (PHP88, 8%)",so2.hemoglobin_based_oxygen_carriers,2
 oxygen_saturation_blood,oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,in vitro hemolysis induced by shear stress (syringe + 30-gauge needle),so2.hemolysis,3
 oxygen_saturation_blood,oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.csv,"spurious (in vitro) hemolysis, mechanically induced (cell-free hemoglobin)",so2.hemolysis,1
+oxygen_saturation_blood,oxygen-saturation-blood_hydroxocobalamin_20261218-1503_APS1.5_extraction_table.csv,hydroxocobalamin (OHCbl; Cyanokit),so2.hydroxocobalamin,1
+oxygen_saturation_blood,oxygen-saturation-blood_hydroxocobalamin_20261218-1503_APS1.5_extraction_table.csv,hydroxocobalamin (OHCob; Cyanokit),so2.hydroxocobalamin,11
 oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Extreme leukocytosis (acute leukemia secondary to myelodysplastic syndrome),so2.leukocytosis,1
 oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,Hyperleukocytosis (acute myeloid leukemia),so2.leukocytosis,3
 oxygen_saturation_blood,oxygen-saturation-blood_leukocytosis_20261211-1233_APS1.5_extraction_table.csv,"Hyperleukocytosis (acute myeloid leukemia), before versus after leukapheresis",so2.leukocytosis,1

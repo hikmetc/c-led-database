@@ -7,6 +7,7 @@ so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/
 so2.hemoglobin_a1c_glycated_hemoglobin,Hemoglobin a1c / glycated hemoglobin,HbA1c,1
 so2.hemoglobin_based_oxygen_carriers,hemoglobin-based oxygen carriers,oxygen_carrier,6
 so2.hemolysis,Hemolysis,hemolysis,4
+so2.hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,12
 so2.leukocytosis,leukocytosis,leukocytosis,19
 so2.lipemia,Lipemia,lipemia,4
 so2.liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15

@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 22 |
-| Evidence tables | 22 |
-| Evidence rows | 231 |
-| Rows with a numeric percent change (plottable) | 140 |
-| Rows exceeding the 1.5% APS | 80 |
+| Interference causes | 23 |
+| Evidence tables | 23 |
+| Evidence rows | 243 |
+| Rows with a numeric percent change (plottable) | 150 |
+| Rows exceeding the 1.5% APS | 90 |
 | Rows within the 1.5% APS | 60 |
-| Rows that cannot be judged against it | 91 |
-| Rows with a DOI | 168 |
+| Rows that cannot be judged against it | 93 |
+| Rows with a DOI | 180 |
 | Rows with a PubMed ID | 2 |
 
 ## Interference causes
@@ -38,6 +38,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.leukocytosis` | leukocytosis | `leukocytosis` | 19 |
 | `so2.liquid_heparin_contamination` | liquid heparin contamination | `iv_fluid_contamination` | 15 |
 | `so2.methemoglobin_forming_hemoglobin_variants` | Methemoglobin-forming hemoglobin variants | `methemoglobin` | 15 |
+| `so2.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 12 |
 | `so2.air_bubbles_in_sample` | Air bubbles in sample | `air_contamination` | 10 |
 | `so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane` | Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane) | `anesthetic` | 10 |
 | `so2.storage_temperature` | storage temperature | `storage_temperature` | 10 |
@@ -59,6 +60,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `oxygen_saturation_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `oxygen_saturation_blood_interferent_list.csv` - the 22 interference causes, with ids and concepts.
+- `oxygen_saturation_blood_interferent_list.csv` - the 23 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
