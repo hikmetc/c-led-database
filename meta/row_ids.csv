@@ -11369,14 +11369,9 @@ so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-15
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0051,active,1bbabda1f6d2365f4904,c907f0c563fde87e87e87e87e87e87e87e87e87e87e87f5de87d1cdffca5539ed1539539fb517020c06e08c,2026-12-18,
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0052,active,bf43a08dce07b34fc87e,c9006e1cde87e87955e87e87e87e87dd0e87e87e87e871cfe874b57df846539ed15395397f0253d905d88e0,2026-12-18,
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0053,active,6ecd4e04a6135ef21a55,c90c2ab57e87e87fc4e87e87cc3e8710ae87e87e87e8746fe8790a7df314539ed153953917e59f96766a42f,2026-12-18,
-so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0054,active,59c9c7d10372325a958f,c90c2a766e87e87fc4e87e87e87e87062e87e87e87e87015e8790a7dfeaf539ed153953980657a26566a42f,2026-12-18,
-so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0055,active,1629e2a439a77991f493,c90c2a766e87e87fc4e87e87e87e87865e87e87e87e87c65e8790a7dfcd8539ed1539539806a11e0166a42f,2026-12-18,
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0056,active,b3e066f855d70e66c201,c90c2ab57e87e87fc4e87e87cc3e8721ce87e87e87e87ac0e8790a7df19e539ed1539539bde4c0c1d66a42f,2026-12-18,
-so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0057,active,2f85d99aae19309cfdb6,c90c2a766e87e87fc4e87e87e87e877ace87e87e87e87c25e8790a7df2f9539ed1539539806684c1066a42f,2026-12-18,
-so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0058,active,d38070512526867aa6c6,c90c2a766e87e87fc4e87e87e87e872a9e87e87e87e87d09e8790a7df7b2539ed15395398069c5c1066a42f,2026-12-18,
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0059,active,e3c644e57499b73d7931,c90a4650ae87e87521e87e878fde87d4fe87e87e87e87f79e87edafb0419539ed1816539041a02611f51421,2026-12-18,
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0060,active,925852d05f5d3279a7fc,c90e193aab91e87e87e87e87e87e87e87e87e87e87e87f18e872807df72f539ed1539539c8d07ea5d4b949d,2026-12-18,
-so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0061,active,325e1cb6751ce22401d5,c90deb2d1e87e87521e87e87e87e87c25e87e87e87e876b4e8783e7dfa06539ed18165392843d20f5755740,2026-12-18,
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0009,retired,ea7e7719c851df79b0dd,,2026-12-18,2026-12-18
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0010,retired,f2275d47f08221ac2cb8,,2026-12-18,2026-12-18
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0011,retired,dae096e789078d7a9f22,,2026-12-18,2026-12-18
@@ -11390,6 +11385,11 @@ so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-15
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0034,retired,f82f13fdaa63b97f4081,,2026-12-18,2026-12-18
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0038,retired,16fab68853659833e324,,2026-12-18,2026-12-18
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0039,retired,a8d398b3754fc44319d3,,2026-12-18,2026-12-18
+so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0054,retired,59c9c7d10372325a958f,,2026-12-18,2026-12-18
+so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0055,retired,1629e2a439a77991f493,,2026-12-18,2026-12-18
+so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0057,retired,2f85d99aae19309cfdb6,,2026-12-18,2026-12-18
+so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0058,retired,d38070512526867aa6c6,,2026-12-18,2026-12-18
+so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0061,retired,325e1cb6751ce22401d5,,2026-12-18,2026-12-18
 so2.oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.0062,retired,10a34af7a6d9f1c8f968,,2026-12-18,2026-12-18
 so2.oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.0001,active,b3ae0d301db186ee132d,60abc690dfb6e87fc4e87fc43d9e70abce8766c45ca36c85e87aa18cf14b65ded153965de47411934294735,2026-12-11,
 so2.oxygen-saturation-blood_hemolysis_20261211-1117_APS1.5_extraction_table.0002,active,c2c58d61cc900bf3b908,d8a668138252e87955e87521584e87e87e87c3fe87e878f5e87891bbebf565d9d281665d5061875097b67e2,2026-12-11,
