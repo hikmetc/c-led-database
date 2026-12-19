@@ -234,7 +234,6 @@ CANON = {
  "methylene_blue": ("Methylene blue", "Methylene blue"),
  "hydroxocobalamin": ("Hydroxocobalamin", "hydroxocobalamin"),
  "hemoglobin_variants_low_affinity_or_abnormal_absorption": ("Hemoglobin variants (low-affinity or abnormal absorption)", "Hemoglobin variants"),
- "sickle_cell_hemoglobin_hbs": ("Sickle cell hemoglobin (hbs)", "Sickle cell hemoglobin (hbs)"),
 },
 }
 
@@ -396,7 +395,6 @@ TABLE_MAP = {
  "oxygen-saturation-blood_methylene-blue_20261218-1345_APS1.5_extraction_table.csv": "methylene_blue",
  "oxygen-saturation-blood_hydroxocobalamin_20261218-1503_APS1.5_extraction_table.csv": "hydroxocobalamin",
  "oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.csv": "hemoglobin_variants_low_affinity_or_abnormal_absorption",
- "oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv": "sickle_cell_hemoglobin_hbs",
 },
 }
 
