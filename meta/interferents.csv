@@ -98,6 +98,7 @@ so2.methylene_blue,oxygen_saturation_blood,methylene_blue,Methylene blue,Methyle
 so2.perfluorocarbon_emulsion_perflubron,oxygen_saturation_blood,perfluorocarbon_emulsion_perflubron,perfluorocarbon emulsion (perflubron),perfluorocarbon,8,1
 so2.pneumatic_tube_transport,oxygen_saturation_blood,pneumatic_tube_transport,Pneumatic tube transport,pneumatic_transport,7,6
 so2.rasburicase,oxygen_saturation_blood,rasburicase,rasburicase,rasburicase,8,5
+so2.sickle_cell_hemoglobin_hbs,oxygen_saturation_blood,sickle_cell_hemoglobin_hbs,Sickle cell hemoglobin (hbs),Sickle cell hemoglobin (hbs),15,7
 so2.storage_temperature,oxygen_saturation_blood,storage_temperature,storage temperature,storage_temperature,10,10
 so2.storage_time,oxygen_saturation_blood,storage_time,Storage time,storage_time,70,9
 so2.syringe_type_material,oxygen_saturation_blood,syringe_type_material,syringe type / material,syringe_material,20,12

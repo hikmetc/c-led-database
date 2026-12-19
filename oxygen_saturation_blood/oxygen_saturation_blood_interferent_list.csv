@@ -18,6 +18,7 @@ so2.methylene_blue,Methylene blue,Methylene blue,3
 so2.perfluorocarbon_emulsion_perflubron,perfluorocarbon emulsion (perflubron),perfluorocarbon,8
 so2.pneumatic_tube_transport,Pneumatic tube transport,pneumatic_transport,7
 so2.rasburicase,rasburicase,rasburicase,8
+so2.sickle_cell_hemoglobin_hbs,Sickle cell hemoglobin (hbs),Sickle cell hemoglobin (hbs),15
 so2.storage_temperature,storage temperature,storage_temperature,10
 so2.storage_time,Storage time,storage_time,70
 so2.syringe_type_material,syringe type / material,syringe_material,20

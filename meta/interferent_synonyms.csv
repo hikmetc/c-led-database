@@ -849,6 +849,13 @@ oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5
 oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia in suspected G6PD deficiency),so2.rasburicase,1
 oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia),so2.rasburicase,4
 oxygen_saturation_blood,oxygen-saturation-blood_rasburicase_20261213-1607_APS1.5_extraction_table.csv,Rasburicase (rasburicase-induced methemoglobinemia; G6PD testing negative),so2.rasburicase,1
+oxygen_saturation_blood,oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv,"sickle cell hemoglobin (HbS; 15 HbSS, 3 HbSCD)",so2.sickle_cell_hemoglobin_hbs,3
+oxygen_saturation_blood,oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv,"sickle cell hemoglobin (HbS; 32 HbSS, 1 HbS/beta+)",so2.sickle_cell_hemoglobin_hbs,1
+oxygen_saturation_blood,oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv,"sickle cell hemoglobin (HbS; 40 HbSS, 6 HbSC, 4 HbSbeta0 thalassemia)",so2.sickle_cell_hemoglobin_hbs,2
+oxygen_saturation_blood,oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv,sickle cell hemoglobin (HbS; sickle cell disease with P50 >40 mm Hg),so2.sickle_cell_hemoglobin_hbs,3
+oxygen_saturation_blood,oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv,sickle cell hemoglobin (HbS; sickle cell disease),so2.sickle_cell_hemoglobin_hbs,4
+oxygen_saturation_blood,oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv,sickle cell hemoglobin (HbSS; homozygous sickle cell anemia),so2.sickle_cell_hemoglobin_hbs,1
+oxygen_saturation_blood,oxygen-saturation-blood_sickle-cell-hemoglobin-hbs_20261219-2119_APS1.5_extraction_table.csv,sickle cell hemoglobin (HbSS; homozygous sickle cell disease),so2.sickle_cell_hemoglobin_hbs,1
 oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 0-3.9°C (ice-water bath),so2.storage_temperature,1
 oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 25°C,so2.storage_temperature,1
 oxygen_saturation_blood,oxygen-saturation-blood_storage-temperature_20261210-2251_APS1.5_extraction_table.csv,Storage temperature 4-8°C,so2.storage_temperature,1
