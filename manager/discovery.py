@@ -60,41 +60,180 @@ def gemini_binary():
     return None
 
 
+# The older models that only the separate Gemini CLI runs. Every other Gemini model is run by
+# Antigravity CLI, which lists its own models (agy_models).
+GEMINI_CLI_MODELS = [
+    {"id": "gemini-3-pro-preview", "label": "Gemini 3 Pro (Preview)"},
+    {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash (Preview)"},
+    {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro"},
+    {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash"},
+]
+# what is assumed when Antigravity CLI cannot be asked for its models (not installed, offline)
+AGY_FALLBACK = {"gemini-4-neon": {"label": "Gemini Neon", "efforts": ["low", "medium", "high", "xhigh"]},
+                "gemini-4-hydrogen": {"label": "Gemini Hydrogen", "efforts": ["low", "medium", "high", "xhigh"]},
+                "gemini-4-carbon": {"label": "Gemini Carbon", "efforts": ["low", "medium", "high"]}}
+AGY_EFFORTS = ["low", "medium", "high", "xhigh"]
+AGY_MODELS_CACHE = os.path.join(CONFIG_DIR, "agy_models.json")
+
+
 def gemini_runtime(model):
-    """Which Google CLI runs a Gemini model: 'agy' (Antigravity CLI, AI Pro quota) for Gemini 4 / 3.8 / 3.1, else 'gemini'."""
+    """Which Google CLI runs a Gemini model: 'gemini' (Gemini CLI) for the older models it alone
+    runs, else 'agy' (Antigravity CLI, the Google AI Pro/Ultra subscription)."""
     m = str(model or "").strip().lower()
-    if re.match(r"^gemini-(?:4|3\.8|3\.1)", m):
-        return "agy"
-    return "gemini"
+    return "gemini" if m in {x["id"] for x in GEMINI_CLI_MODELS} else "agy"
 
 
-def agy_model_slug(model, effort=""):
-    """Resolve a Manager Gemini model id + effort level to an exact Antigravity CLI (`agy`) model slug."""
+def parse_agy_models(text):
+    """`agy models` prints one "slug<TAB>label" line per model and effort ("gemini-4-neon-high
+    Gemini Neon (High)"). Returns {base id: {"label", "efforts"}} for the Gemini models; the
+    orchestrators and the other vendors' models it also lists are left out."""
+    out = {}
+    for line in (text or "").splitlines():
+        parts = line.strip().split(None, 1)
+        if not parts or not parts[0].startswith("gemini-") or "orchestrator" in parts[0]:
+            continue
+        m = re.fullmatch(r"(gemini-[a-z0-9.\-]+?)(?:-(low|medium|high|xhigh))?", parts[0])
+        if not m:
+            continue
+        label = re.sub(r"\s*\([^)]*\)\s*$", "", parts[1] if len(parts) > 1 else m.group(1)).strip()
+        entry = out.setdefault(m.group(1), {"label": label or m.group(1), "efforts": []})
+        if m.group(2) and m.group(2) not in entry["efforts"]:
+            entry["efforts"].append(m.group(2))
+    for e in out.values():
+        e["efforts"].sort(key=AGY_EFFORTS.index)
+    return out
+
+
+def agy_models(agy=None, refresh=False):
+    """The Gemini models this Antigravity CLI offers, as parse_agy_models gives them; asked from
+    the program itself (cached until the program changes), so that the list follows its updates.
+    None when it cannot be asked."""
+    ag = agy or agy_binary()
+    if not ag:
+        return None
+    try:
+        stamp = f"{os.path.realpath(ag)}:{os.path.getmtime(os.path.realpath(ag))}"
+    except OSError:
+        return None
+    try:
+        cache = json.load(open(AGY_MODELS_CACHE, encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    if cache.get("stamp") == stamp and cache.get("models") and not refresh:
+        return cache["models"]
+    try:
+        r = subprocess.run([ag, "models"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+                           env=subscription_only_env(os.environ))
+        models = parse_agy_models(r.stdout)
+    except (OSError, subprocess.SubprocessError):
+        models = {}
+    if not models:
+        return cache.get("models")                 # the last known list rather than nothing
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        json.dump({"stamp": stamp, "models": models}, open(AGY_MODELS_CACHE, "w", encoding="utf-8"))
+    except OSError:
+        pass
+    return models
+
+
+def agy_model_slug(model, effort="", models=None):
+    """The exact Antigravity CLI model id for a model and an effort level: Antigravity names one
+    model per effort ("gemini-4-neon-high"). The effort asked for is taken when the model has it,
+    else the nearest lower one ("max" is "xhigh"); without an effort, "high"."""
     m = str(model or "").strip().lower()
-    e = str(effort or "").strip().lower()
+    e = {"max": "xhigh"}.get(str(effort or "").strip().lower(), str(effort or "").strip().lower()) or "high"
     if re.search(r"-(?:low|medium|high|xhigh)$", m):
         return m
-    if m in ("gemini-4-neon", "gemini-4-hydrogen"):
-        lvl = {"low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "xhigh"}.get(e, "high")
-        return f"{m}-{lvl}"
-    if m == "gemini-4-carbon":
-        lvl = {"low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}.get(e, "high")
-        return f"{m}-{lvl}"
-    if m == "gemini-3.8-flash":
-        lvl = "medium" if e in ("low", "medium") else "high"
-        return f"{m}-{lvl}"
-    if m in ("gemini-3.1-pro-preview", "gemini-3.1-pro"):
-        return "gemini-3.1-pro-high"
-    return m
+    known = models if models is not None else (agy_models() or {})
+    efforts = (known.get(m) or AGY_FALLBACK.get(m) or {}).get("efforts")
+    if not efforts:
+        return m                                     # a model without effort variants
+    want = AGY_EFFORTS.index(e) if e in AGY_EFFORTS else AGY_EFFORTS.index("high")
+    lower = [x for x in efforts if AGY_EFFORTS.index(x) <= want]
+    return f"{m}-{lower[-1] if lower else efforts[0]}"
+
+
+def gemini_model_list(agy=None, ask=True):
+    """The Gemini models to offer, and whether Antigravity CLI itself listed them: its own list
+    (or a fallback when it cannot be asked, or ask is False), then the older models only Gemini
+    CLI runs."""
+    found = agy_models(agy) if ask and (agy or agy_binary()) else None
+    agy_list = [{"id": k, "label": v["label"], "runtime": "agy", "efforts": v["efforts"]}
+                for k, v in sorted((found or AGY_FALLBACK).items(), key=lambda kv: kv[0])]
+    return agy_list + [dict(x, runtime="gemini") for x in GEMINI_CLI_MODELS], found is not None
 
 
 def subscription_only_env(base_env):
-    """Return a copy of base_env with paid API / Vertex / GCA variables stripped so Antigravity CLI
-    can ONLY use the user's Google AI Pro/Ultra OAuth subscription quota (never pay-as-you-go API billing)."""
+    """Return a copy of base_env with paid API / Vertex / GCA variables stripped, so that a Google
+    CLI (Antigravity or Gemini CLI) can ONLY use the user's Google sign-in and subscription quota
+    (never pay-as-you-go API billing)."""
     env = dict(base_env)
     for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GENAI_USE_GCA"):
         env.pop(k, None)
     return env
+
+
+# ----------------------------------------------------------------------------- confining a Google CLI
+# Antigravity CLI has a terminal sandbox of its own, but on a personal Google account it cannot be
+# closed: a blocked command is simply run again outside it ("BypassSandbox"), and unattended
+# sessions approve that by themselves. The whole session is therefore started inside the macOS
+# sandbox (Seatbelt, the same mechanism Claude Code uses): the CLI, its tools, every command it
+# runs and the search servers it starts can write only into the folders named here. The network
+# stays open, because the model itself is reached over it.
+TEMP_PLACES = ["/private/tmp", "/private/var/folders", "/dev"]
+GOOGLE_CLI_STATE = {
+    # where each CLI keeps its own state (conversations, logs, caches), and what in there it must
+    # not change: its settings and its own programs
+    "agy": (["~/.gemini/antigravity-cli", "~/Library/Caches"],
+            ["~/.gemini/antigravity-cli/settings.json", "~/.gemini/antigravity-cli/bin", "~/.gemini/antigravity-cli/plugin_bin"]),
+    "gemini": (["~/.gemini", "~/Library/Caches"],
+               ["~/.gemini/settings.json", "~/.gemini/.env", "~/.gemini/GEMINI.md", "~/.gemini/antigravity-cli"]),
+}
+# Antigravity's own web tools are switched off: a session reaches the literature only through the
+# PubMed and Crossref servers, as a Claude session does.
+AGY_SESSION_SETTINGS = {"permissions": {"deny": ["read_url(*)", "execute_url(*)"]}}
+
+
+def _sb_path(p):
+    real = os.path.realpath(os.path.expanduser(p))
+    return '"' + real.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def seatbelt_profile(writable, protected=(), unreadable=()):
+    """A macOS sandbox profile: everything is allowed except writing outside `writable` (and the
+    temporary folders), writing into `protected`, and reading `unreadable` and the usual places of
+    keys, tokens and browser sign-ins (SECRET_PLACES, except the keychain)."""
+    allowed = " ".join(f"(subpath {_sb_path(p)})" for p in list(writable) + TEMP_PLACES)
+    rules = ["(version 1)", "(allow default)", f"(deny file-write* (require-not (require-any {allowed})))"]
+    if protected:
+        rules.append("(deny file-write* " + " ".join(f"(subpath {_sb_path(p)})" for p in protected) + ")")
+    # the keychain stays readable: the CLI keeps its Google sign-in there, and its files are
+    # encrypted and opened through the system's own service, not read as plain files
+    secrets = [p for p in SECRET_PLACES if p != "~/Library/Keychains"]
+    rules.append("(deny file-read* " + " ".join(f"(subpath {_sb_path(p)})" for p in list(unreadable) + secrets) + ")")
+    return "\n".join(rules)
+
+
+def google_cli_command(cmd, runtime, writable, protected=(), sandbox=True):
+    """The command line of a Gemini session: the CLI's own command, started inside the macOS
+    sandbox unless the sandbox is switched off in the settings."""
+    if not sandbox:
+        return cmd
+    if not os.path.exists("/usr/bin/sandbox-exec"):
+        raise Problem("The macOS sandbox (sandbox-exec) is not available on this Mac, so a Gemini session cannot be confined. "
+                      "Use a Claude model, or switch the sandbox off in config.json (\"sandbox\": false) if you accept that.")
+    state, closed = GOOGLE_CLI_STATE[runtime]
+    return ["/usr/bin/sandbox-exec", "-p", seatbelt_profile(list(writable) + state, list(protected) + closed)] + cmd
+
+
+def agy_command(ag, prompt_text, model, effort, writable, protected=(), sandbox=True):
+    """An unattended Antigravity CLI session. --no-server keeps the tools in this process (a
+    shared server started elsewhere would run them outside the sandbox). Permissions are
+    approved without asking: nobody is there to answer, and the sandbox is what bounds them."""
+    cmd = [ag, "--no-server", "-p", prompt_text, "--model", agy_model_slug(model, effort), "--output-format", "stream-json",
+           "--dangerously-skip-permissions", "--settings", json.dumps(AGY_SESSION_SETTINGS)]
+    return google_cli_command(cmd, "agy", writable, protected, sandbox)
 
 
 def write_agy_mcp_config(workspace_dir, servers):
@@ -650,15 +789,22 @@ def _read_stream(path):
                         c["gem_buf"] += delta
                     if su.get("state") == "DONE":
                         flush_gem()
-                elif stype == "tool" and su.get("state") == "DONE":
+                elif stype == "tool" and su.get("state") in ("DONE", "ERROR"):
                     flush_gem()
                     ti = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
                     inp = ti.get("parameters") if isinstance(ti.get("parameters"), dict) else {}
-                    detail = (inp.get("CommandLine") or inp.get("command") or inp.get("query") or inp.get("pmid")
-                              or inp.get("doi") or inp.get("file_path") or inp.get("path") or inp.get("AbsolutePath")
-                              or inp.get("TargetFile") or inp.get("description") or "")
                     tname = str(su.get("tool_name") or ti.get("name") or "tool").replace("mcp__", "")
-                    lines.append(f"→ {tname}: {clip(str(detail).replace(chr(10), ' '))}")
+                    if inp.get("ServerName") and inp.get("ToolName"):          # Antigravity names a search server's tool this way
+                        tname = f"{inp['ServerName']}__{inp['ToolName']}"
+                    args = inp.get("Arguments") if isinstance(inp.get("Arguments"), dict) else inp
+                    detail = (inp.get("CommandLine") or args.get("command") or args.get("query") or args.get("pmid")
+                              or args.get("doi") or inp.get("Path") or inp.get("file_path") or inp.get("path") or inp.get("AbsolutePath")
+                              or inp.get("TargetFile") or args.get("description") or "")
+                    line = f"→ {tname}: {clip(str(detail).replace(chr(10), ' '))}"
+                    if su.get("state") == "ERROR":
+                        err = ti.get("error") if isinstance(ti.get("error"), dict) else {}
+                        line += f" (failed: {clip(str(err.get('message') or 'error').replace(chr(10), ' '), 120)})"
+                    lines.append(line)
             elif ev.get("event") == "result":
                 # Antigravity CLI (agy) stream-json terminal result event
                 flush_gem()
@@ -1078,6 +1224,11 @@ def note_handoff(rid, name, analyte, interferent):
 def prompt(st, d, skill, resumed, provider="claude"):
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     cli_name = "Antigravity CLI" if provider == "agy" else ("Gemini CLI" if provider == "gemini" else "Claude Code")
+    sandbox_line = ("""- The whole session runs in a sandbox: your file tools and your shell commands can write only
+  in the working directory and the temporary folder. If something fails with "Operation not
+  permitted", do not look for a way around it (no BypassSandbox, no other path): say so in
+  report.md and go on.
+""" if provider in ("gemini", "agy") else "")
     text = f"""Use the skill "{SKILL_NAME}". Its files are in "{skill}": read "{skill}/SKILL.md" first, then
 the reference files it names (in "{skill}/references"), and follow the skill exactly.
 
@@ -1107,7 +1258,7 @@ running unattended, directly on the user's Mac in {cli_name}.
   log each piece. Skip the steps that need the missing tools and name them under Limitations.
 - Only these shell commands are available: python3, sleep, ls, cat, head, tail, grep, wc, find,
   mkdir, cp, date, echo. There is no web access other than the PubMed and Crossref tools.
-- Nobody is watching. Ask no questions. If the analyte is ambiguous, take its most common meaning
+{sandbox_line}- Nobody is watching. Ask no questions. If the analyte is ambiguous, take its most common meaning
   in the clinical laboratory and say which one you took in the first line of the report. If the
   PubMed or the Crossref tools keep failing, write what happened into report.md, say it in your
   final message, and stop.
@@ -1172,21 +1323,23 @@ def start(p, claude, servers, sandbox=True, gemini=None, agy=None):
                 raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
             write_agy_mcp_config(d, servers)
             env = subscription_only_env(env)
-            cmd = [ag, "-p", prompt(st, d, skill, resumed, provider="agy"), "--model", agy_model_slug(model, effort),
-                   "--output-format", "stream-json", "--dangerously-skip-permissions"]
-            if sandbox:
-                cmd.append("--sandbox")
+            # the search writes only into its own folder; the skill's folder is closed, because the
+            # manager itself runs the skill's check scripts afterwards, and so is the server list
+            cmd = agy_command(ag, prompt(st, d, skill, resumed, provider="agy"), model, effort, [d],
+                              protected=[skill, os.path.join(d, ".agents")], sandbox=sandbox)
         else:
             gem = gemini or gemini_binary()
             if not gem:
                 raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
             gem_cfg = write_gemini_settings(os.path.join(d, ".gemini", "settings.json"), servers, model=model, effort=effort)
+            env = subscription_only_env(env)
             env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
             env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = gem_cfg
             cmd = [gem, "-p", prompt(st, d, skill, resumed, provider="gemini"), "--model", model, "--output-format", "stream-json",
                    "--approval-mode", "yolo"]
             if servers:
                 cmd += ["--allowed-mcp-server-names", ",".join(sorted(servers.keys()))]
+            cmd = google_cli_command(cmd, "gemini", [d], protected=[skill, os.path.join(d, ".gemini")], sandbox=sandbox)
     else:
         mcp = os.path.join(d, "mcp.json")
         json.dump({"mcpServers": servers}, open(mcp, "w", encoding="utf-8"))

@@ -121,6 +121,29 @@ something it blocks), set `"sandbox": false` in
 never touches the database:
 a finished run appears under "New from archive" and goes through screening and import there.
 
+A **Gemini** session (Research or Literature screening) is confined differently, because its
+program allows less. Antigravity CLI (`agy`) has a terminal sandbox, but on a personal Google
+account a command it blocks is simply run again outside it ("BypassSandbox"), and an unattended
+session approves that by itself; tested with agy 1.6.1. The manager therefore starts the whole
+session inside the macOS sandbox itself (`sandbox-exec`, the same Seatbelt that Claude Code uses;
+`seatbelt_profile` in `manager/discovery.py`), with `--no-server` so that its tools run in that
+process and not in a shared server started elsewhere. The CLI, its file tools, every command it
+runs and the search servers it starts can write only into the archive (Research) or the
+search's own folder (Literature screening), the temporary folder, the Full-Text Fetcher's log
+folder (Research) and the CLI's own state folder (`~/.gemini/antigravity-cli`, without its
+settings and programs). The archive tool's code (`_system/tools`), the server list the manager
+writes for the session (`.agents`) and the skill's folder are closed to it, and so are the places
+of keys, tokens and browser sign-ins (the keychain excepted: the CLI keeps its Google sign-in
+there). Inside that sandbox the archive tool runs as well, through the same guard; it needs
+nothing outside it, because the PDF converter is started by the Firefox side, not by the session.
+Two differences from a Claude session remain: the session approves its own actions, and its
+commands are not cut off from the network (the model is reached over it); Antigravity's own web
+tools are switched off (`read_url`, `execute_url`). Gemini sessions never use an API key: the
+manager removes `GEMINI_API_KEY`, `GOOGLE_API_KEY` and the Vertex and Code Assist switches from
+their environment, and Gemini CLI counts as ready only when it is signed in with Google. The
+Gemini models offered are read from `agy models`, so the list follows Antigravity's updates; the
+older models only Gemini CLI runs are listed after them.
+
 The model is chosen in the form. The list is not fixed: it is read from the installed Claude
 Code program, which names every model it knows, so it follows the Claude desktop app's updates.
 "Check which models work" asks each model for a one-word answer through your account and marks

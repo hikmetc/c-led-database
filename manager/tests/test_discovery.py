@@ -129,9 +129,32 @@ with tempfile.TemporaryDirectory() as tmp:
     ok(res["ok"] is True and res["turns"] == 4 and res["minutes"] == 2.0, "Gemini result event stats are parsed")
 
 # Antigravity CLI (agy) support: runtime routing, slug resolution, zero-API-billing env stripping, MCP config, stream-json parsing
-ok(DV.gemini_runtime("gemini-4-neon") == "agy" and DV.gemini_runtime("gemini-3.8-flash") == "agy" and DV.gemini_runtime("gemini-2.5-pro") == "gemini", "gemini_runtime routes Gemini 4 / 3.8 / 3.1 to agy")
-ok(DV.agy_model_slug("gemini-4-neon", "xhigh") == "gemini-4-neon-xhigh" and DV.agy_model_slug("gemini-4-neon", "max") == "gemini-4-neon-xhigh" and DV.agy_model_slug("gemini-4-neon", "") == "gemini-4-neon-high", "agy_model_slug maps Neon efforts")
-ok(DV.agy_model_slug("gemini-4-carbon", "xhigh") == "gemini-4-carbon-high" and DV.agy_model_slug("gemini-3.8-flash", "medium") == "gemini-3.8-flash-medium", "agy_model_slug caps Carbon and Flash efforts")
+ok(DV.gemini_runtime("gemini-4-neon") == "agy" and DV.gemini_runtime("gemini-helium") == "agy" and DV.gemini_runtime("gemini-2.5-pro") == "gemini",
+   "gemini_runtime sends the older Gemini CLI models to Gemini CLI and every other Gemini model to Antigravity")
+listed = DV.parse_agy_models("Fetching available models...\ngemini-4-neon-high\tGemini Neon (High)\ngemini-4-neon-xhigh\tGemini Neon (XHigh)\n"
+                             "gemini-4-neon-low\tGemini Neon (Low)\ngemini-4-carbon-medium\tGemini Carbon (Medium)\ngemini-4-carbon-high\tGemini Carbon (High)\n"
+                             "gemini-pro-orchestrator-neon\tOrchestrator (Neon)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\n")
+ok(listed == {"gemini-4-neon": {"label": "Gemini Neon", "efforts": ["low", "high", "xhigh"]},
+              "gemini-4-carbon": {"label": "Gemini Carbon", "efforts": ["medium", "high"]}},
+   "the model list is read from `agy models`: one entry per model with its efforts, without orchestrators or other vendors")
+ok(DV.agy_model_slug("gemini-4-neon", "xhigh", listed) == "gemini-4-neon-xhigh" and DV.agy_model_slug("gemini-4-neon", "max", listed) == "gemini-4-neon-xhigh"
+   and DV.agy_model_slug("gemini-4-neon", "", listed) == "gemini-4-neon-high", "an effort the model has is used; max is xhigh; no effort is high")
+ok(DV.agy_model_slug("gemini-4-neon", "medium", listed) == "gemini-4-neon-low" and DV.agy_model_slug("gemini-4-carbon", "xhigh", listed) == "gemini-4-carbon-high"
+   and DV.agy_model_slug("gemini-4-carbon", "low", listed) == "gemini-4-carbon-medium", "an effort the model lacks falls to the nearest lower one, else the lowest it has")
+ok(DV.agy_model_slug("gemini-4-neon-low", "high", listed) == "gemini-4-neon-low", "a full model id is kept as it is")
+prof = DV.seatbelt_profile(["/tmp/run folder"], ["/tmp/run folder/_system/tools"])
+ok("(deny file-write* (require-not (require-any (subpath \"" + os.path.realpath("/tmp/run folder") + "\")" in prof and "/private/var/folders" in prof,
+   "the sandbox profile allows writing only in the given folders and the temporary folders")
+ok("(deny file-write* (subpath \"" + os.path.realpath("/tmp/run folder/_system/tools") + "\"))" in prof, "a protected folder inside them stays closed")
+ok(os.path.expanduser("~/.ssh") in prof and os.path.expanduser("~/.claude.json") in prof and "Keychains" not in prof,
+   "keys and sign-ins of other programs cannot be read; the keychain, where the CLI keeps its own sign-in, can")
+cmd = DV.agy_command("/x/agy", "do it", "gemini-4-neon", "high", ["/tmp/run"], sandbox=True)
+ok(cmd[:2] == ["/usr/bin/sandbox-exec", "-p"] and cmd[3:5] == ["/x/agy", "--no-server"] and "--dangerously-skip-permissions" in cmd and "--sandbox" not in cmd,
+   "an Antigravity session runs inside the macOS sandbox, in its own process, without its own bypassable terminal sandbox")
+ok(json.loads(cmd[cmd.index("--settings") + 1]) == {"permissions": {"deny": ["read_url(*)", "execute_url(*)"]}}, "its web tools are switched off")
+ok(os.path.realpath(os.path.expanduser("~/.gemini/antigravity-cli")) in cmd[2] and os.path.realpath(os.path.expanduser("~/.gemini/antigravity-cli/settings.json")) in cmd[2],
+   "it may write its own state folder but not its settings")
+ok(DV.agy_command("/x/agy", "do it", "gemini-4-neon", "high", ["/tmp/run"], sandbox=False)[0] == "/x/agy", "with the sandbox switched off in the settings it runs as before")
 clean_env = DV.subscription_only_env({"PATH": "/usr/bin", "GEMINI_API_KEY": "secret", "GOOGLE_API_KEY": "secret2", "GOOGLE_GENAI_USE_VERTEXAI": "true", "GOOGLE_GENAI_USE_GCA": "1"})
 ok(clean_env == {"PATH": "/usr/bin"}, "subscription_only_env strips all paid API / Vertex / GCA variables")
 with tempfile.TemporaryDirectory() as tmp:
@@ -147,8 +170,16 @@ with tempfile.TemporaryDirectory() as tmp:
             {"event": "result", "result": {"status": "SUCCESS", "response": "Done.", "duration_seconds": 90.0, "num_turns": 3}},
         ):
             fh.write(json.dumps(ev) + "\n")
+    with open(alog, "a", encoding="utf-8") as fh:
+        for ev in ({"event": "step_update", "step_update": {"step_type": "tool", "state": "DONE", "tool_name": "call_mcp_tool", "tool_info": {"name": "call_mcp_tool",
+                    "parameters": {"Arguments": {"max_results": 3, "query": "hemolysis potassium"}, "ServerName": "pubmed-search", "ToolName": "pubmed_search"}}}},
+                   {"event": "step_update", "step_update": {"step_type": "tool", "state": "ERROR", "tool_name": "write_file", "tool_info": {"name": "write_file",
+                    "parameters": {"Path": "/x/y.txt"}, "error": {"type": "TOOL_ERROR", "message": "open /x/y.txt: operation not permitted"}}}}):
+            fh.write(json.dumps(ev) + "\n")
     alines, ares = DV.read_stream(alog)
-    ok(alines == ["Checking PubMed.", "→ pubmed-search__pubmed_search: troponin hemolysis"], "Antigravity stream-json step_update events are parsed")
+    ok(alines[:2] == ["Checking PubMed.", "→ pubmed-search__pubmed_search: troponin hemolysis"], "Antigravity stream-json step_update events are parsed")
+    ok(alines[2:] == ["→ pubmed-search__pubmed_search: hemolysis potassium", "→ write_file: /x/y.txt (failed: open /x/y.txt: operation not permitted)"],
+       "Antigravity's search-server calls show the server, tool and query; a failed step is shown with its error")
     ok(ares["ok"] is True and ares["turns"] == 3 and ares["minutes"] == 1.5, "Antigravity stream-json result event is parsed")
 
 # Antigravity CLI (agy) Gemini quota parsing & subscription-only live fetch

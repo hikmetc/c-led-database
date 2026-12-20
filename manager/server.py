@@ -637,31 +637,21 @@ def gemini_binary():
 
 
 def gemini_auth():
-    """Whether Gemini CLI has credentials configured on this Mac (Google OAuth, API key, Vertex, or GCA)."""
+    """Whether Gemini CLI is signed in with a Google account on this Mac. An API key, Vertex AI or
+    Code Assist billing does not count: the manager starts Gemini CLI without those keys, so that
+    a session can never run up an API bill."""
     if os.environ.get("MANAGER_GEMINI"):
         return {"signed_in": True, "method": "test"}
-    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-        return {"signed_in": True, "method": "api_key"}
-    if str(os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "")).lower() in ("1", "true", "yes"):
-        return {"signed_in": True, "method": "vertex"}
-    if str(os.environ.get("GOOGLE_GENAI_USE_GCA", "")).lower() in ("1", "true", "yes"):
-        return {"signed_in": True, "method": "gca"}
     gdir = os.path.expanduser("~/.gemini")
-    if os.path.isfile(os.path.join(gdir, "oauth_creds.json")) or os.path.isfile(os.path.join(gdir, "google_accounts.json")):
-        return {"signed_in": True, "method": "oauth"}
     try:
         st = json.load(open(os.path.join(gdir, "settings.json"), encoding="utf-8"))
-        auth_type = (st.get("security", {}).get("auth", {}) or {}).get("selectedType") or st.get("selectedAuthType")
-        if auth_type:
-            return {"signed_in": True, "method": str(auth_type)}
+        auth_type = str((st.get("security", {}).get("auth", {}) or {}).get("selectedType") or st.get("selectedAuthType") or "")
     except (OSError, ValueError, AttributeError):
-        pass
-    try:
-        env_text = open(os.path.join(gdir, ".env"), encoding="utf-8").read()
-        if re.search(r"^\s*(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*=\s*\S+", env_text, re.M):
-            return {"signed_in": True, "method": "dotenv"}
-    except OSError:
-        pass
+        auth_type = ""
+    if re.search(r"api|vertex|gca|cloud", auth_type, re.I):
+        return {"signed_in": False, "method": auth_type}         # set up for billed access: not used
+    if os.path.isfile(os.path.join(gdir, "oauth_creds.json")) or os.path.isfile(os.path.join(gdir, "google_accounts.json")):
+        return {"signed_in": True, "method": "oauth"}
     return {"signed_in": False, "method": None}
 
 
@@ -680,17 +670,6 @@ def search_servers():
 MODELS_CACHE = os.path.join(CONFIG_DIR, "models.json")
 MODEL_ID = re.compile(rb"claude-(?:fable|mythos|opus|sonnet|haiku)-\d+(?:-\d{1,2})?(?:-\d{8})?(?![\w-])")
 FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"]
-GEMINI_MODELS = [
-    {"id": "gemini-4-neon", "label": "Gemini 4 Neon", "runtime": "agy"},
-    {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen", "runtime": "agy"},
-    {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon", "runtime": "agy"},
-    {"id": "gemini-3.8-flash", "label": "Gemini 3.8 Flash", "runtime": "agy"},
-    {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro", "runtime": "agy"},
-    {"id": "gemini-3-pro-preview", "label": "Gemini 3 Pro (Preview)", "runtime": "gemini"},
-    {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash (Preview)", "runtime": "gemini"},
-    {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro", "runtime": "gemini"},
-    {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash", "runtime": "gemini"},
-]
 MODEL_CHECK = {"running": False, "done": 0, "total": 0}
 
 
@@ -743,10 +722,13 @@ def known_models():
         version = claude.split("/claude-code/")[1].split("/")[0]
     gem = gemini_binary()
     ag = agy_binary()
+    # tests run with a stand-in for Claude and must not ask the real Antigravity CLI
+    gemini_list, agy_listed = DV.gemini_model_list(ag, ask=not (os.environ.get("MANAGER_CLAUDE") and not os.environ.get("MANAGER_AGY")))
     return {
         "aliases": [{"id": f, "label": f"{f.capitalize()}, latest version", **checked.get(f, {})} for f in families],
         "models": [{"id": i, "label": _model_label(i) if re.match(r"claude-(fable|mythos|opus|sonnet|haiku)-", i) else i, **checked.get(i, {})} for i in ids],
-        "gemini_models": [{"id": m["id"], "label": m["label"], "runtime": m.get("runtime", "gemini"), **checked.get(m["id"], {})} for m in GEMINI_MODELS],
+        "gemini_models": [{"id": m["id"], "label": m["label"], "runtime": m["runtime"], **checked.get(m["id"], {})} for m in gemini_list],
+        "agy_models_listed": agy_listed,
         "gemini_installed": bool(gem),
         "agy_installed": bool(ag),
         "claude_version": version, "checked_at": cache.get("checked_at"),
@@ -821,6 +803,9 @@ def chosen_model(body):
         known = known_models()
         all_models = known["aliases"] + known["models"] + known.get("gemini_models", [])
         entry = next((m for m in all_models if m["id"] == model), None)
+        if DV.provider_of(model) == "gemini" and DV.gemini_runtime(model) == "agy" and known.get("agy_models_listed") and not entry \
+                and not re.search(r"-(?:low|medium|high|xhigh)$", model):
+            raise Problem(f"Antigravity CLI does not offer the model {model} (any more). Choose one of the Gemini models in the list.")
         if entry and entry.get("ok") is False:
             raise Problem(f"The model {model} did not answer for your account when it was checked"
                           + (f": {entry['why']}" if entry.get("why") else ".") + " Choose another model.")
@@ -850,16 +835,41 @@ def research_sandbox(archive, mcp=None):
         unreadable=[mcp] if mcp else [])
 
 
-def session_confinement(kind):
+def research_writable(archive):
+    """Where a Gemini research session may write. The archive tool runs inside the same sandbox
+    there (a Gemini session cannot let one command out of it), so the tool's own log folder is
+    writable as well; the tool writes nothing else outside the archive when a session calls it."""
+    return [archive, "~/Library/Logs/FullTextFetcher"]
+
+
+def research_closed(archive):
+    """What a Gemini research session must not change inside those folders: the archive tool's
+    code and the search server list the manager wrote for it."""
+    return [os.path.join(archive, "_system", "tools"), os.path.join(archive, ".agents")]
+
+
+def session_confinement(kind, provider="claude"):
     """The sentence of a plan that says what an unattended session can and cannot do. It states
     what is enforced, no more."""
+    where = "the literature archive" if kind == "research" else "its own folder"
+    if provider == "gemini":
+        if not sandbox_on():
+            return ("The Gemini session works on its own and approves its own actions. The sandbox is switched off in the settings "
+                    "(\"sandbox\": false), so nothing confines it: it can read, write and run anything with your user's rights, and "
+                    "it reads text that comes from publishers.")
+        return ("The Gemini session works on its own and approves its own actions, but it runs inside the macOS sandbox: with its "
+                "file tools and its shell commands alike it can write only into " + where + ", the temporary folder and its own "
+                "state folder (~/.gemini/antigravity-cli), and it cannot read the usual places of keys, tokens and browser sign-ins. "
+                + ("The archive tool's own code is closed to it. " if kind == "research" else "")
+                + "Unlike a Claude session, its commands are not cut off from the network: Antigravity CLI offers no way to do that on "
+                "a personal account. Its web tools are switched off, so it is told to reach the literature only through PubMed and "
+                "Crossref. The session reads text that comes from publishers; these limits are what bound what such text could make it do.")
     if not sandbox_on():
         return ("The session works on its own with a list of allowed tools: reading files, writing files in "
                 + ("the literature archive" if kind == "research" else "its own folder") + ", the PubMed and Crossref tools, "
                 "and a list of shell commands (python3, ls, cat, find, cp and similar). The sandbox is switched off in the settings "
                 "(\"sandbox\": false), so nothing confines those shell commands: python3 can run any code with your user's rights, "
                 "and the session reads text that comes from publishers.")
-    where = ("the literature archive" if kind == "research" else "its own folder")
     return ("The session works on its own and is confined. It can write only into " + where + " and the temporary folder, with the "
             "file tools and with shell commands alike; its shell commands run in a sandbox and have no network access. It can read "
             "files elsewhere on this Mac, except the usual places of keys, tokens and browser sign-ins, and the search servers' settings. Its only way out to the network is the "
@@ -1007,6 +1017,22 @@ def research_prompt(p, archive, skill=None, provider="claude", skills_dir=None):
     analyte = known_folder or str(p.get("analyte") or "").replace('"', "'")     # the database's own name when it has the analyte
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     cli_name = "Antigravity CLI" if provider == "agy" else ("Gemini CLI" if provider == "gemini" else "Claude Code")
+    if provider in ("gemini", "agy"):
+        sandbox_note = """- The whole session runs in a sandbox: your file tools and your shell commands alike can write
+  only inside the archive, the temporary folder and your own working folder. The archive tool,
+  called through the guard as shown above, runs in the same sandbox and works there. Do not open
+  web pages or use web tools; the literature is reached only through the PubMed and Crossref
+  tools. If something fails with "Operation not permitted", do not look for a way around it (no
+  BypassSandbox, no other path): write what failed into the report and go on.
+"""
+    else:
+        sandbox_note = """- Shell commands run in a sandbox: they can write only inside the archive and the temporary
+  folder and have no network. The archive tool, called through the guard, is the one exception, and only when it is called
+  alone, exactly in the form shown above (no pipe, no redirect, no cd, no second command on the
+  line): then it runs outside the sandbox, which its download and conversion steps need. If a
+  command fails with "Operation not permitted", do not look for a way around it: write what
+  failed into the report and go on.
+"""
     skill_hint = (f"Read the pipeline skill instructions in \"{os.path.join(skills_dir, skill, 'SKILL.md')}\" first and follow them exactly." if (provider in ("gemini", "agy") and skills_dir) else f"/{skill}")
     note = f"""
 Environment note from the program that started this session (the EFLM Database Manager): you are
@@ -1026,13 +1052,7 @@ running unattended, directly on the user's Mac in {cli_name}, not in a cloud con
 - Only these shell commands are available: python3, sleep, ls, cat, head, tail, grep, wc, find,
   mkdir, cp, date, echo, pdftotext, pdftoppm, pdfinfo. There is no web access other than the
   PubMed and Crossref tools.
-- Shell commands run in a sandbox: they can write only inside the archive and the temporary
-  folder and have no network. The archive tool, called through the guard, is the one exception, and only when it is called
-  alone, exactly in the form shown above (no pipe, no redirect, no cd, no second command on the
-  line): then it runs outside the sandbox, which its download and conversion steps need. If a
-  command fails with "Operation not permitted", do not look for a way around it: write what
-  failed into the report and go on.
-- Do not sit waiting for full texts that Firefox is still retrying. Once the first download
+{sandbox_note}- Do not sit waiting for full texts that Firefox is still retrying. Once the first download
   round is over, work with what has arrived: convert, extract, write the report, and end. The
   manager watches the download after you and continues this run by itself when more full texts
   arrive, so nothing is lost by ending; waiting in a session only spends the user's usage.
@@ -1595,7 +1615,7 @@ def plan(body):
             if not ready["gemini"]:
                 raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
             if not ready["gemini_signed_in"]:
-                raise Problem("Gemini CLI is not authenticated. Run 'gemini' once in Terminal and choose 'Sign in with Google', or set GEMINI_API_KEY, then try again.")
+                raise Problem("Gemini CLI is not signed in with Google. Run 'gemini' once in Terminal and choose 'Sign in with Google', then try again. API keys are not used, so that no API fee can arise.")
         else:
             if not ready["claude"]:
                 raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
@@ -1636,7 +1656,7 @@ def plan(body):
                       "queues the full texts for Firefox (Full-Text Fetcher), waits for the download and the PDF-to-Markdown",
                       "conversion, checks each PDF is the right article, extracts the 29-column table and writes the report.",
                       "This can take from half an hour to several hours. You can close the manager; the session goes on."]
-            warnings = ["This uses your Gemini CLI credentials and counts against its usage."]
+            warnings = ["Uses only your Google sign-in in Gemini CLI (API keys are left out, so no API fee can arise) and counts against its usage."]
         else:
             lines += [f"Model: {model or 'the default of your Claude Code settings'}", f"Effort: {DV.EFFORTS[effort] if effort else 'the default of your Claude Code settings'}", "",
                       "Claude Code runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
@@ -1649,7 +1669,7 @@ def plan(body):
                             "phase starts; without it the full texts cannot be fetched and the run stops at the download.")
         if not ready["converter_ready"]:
             warnings.append("The PDF to Markdown converter is not ready; the extraction would read the PDFs directly.")
-        warnings.append(session_confinement("research"))
+        warnings.append(session_confinement("research", provider))
         where = ["The literature archive: the session writes into the run's folder. It is told never to overwrite a file, and the archive's own tools (_system) are closed to it; other run folders of the archive are not technically closed.",
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
@@ -1670,7 +1690,7 @@ def plan(body):
             if not ready["gemini"]:
                 raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
             if not gemini_auth()["signed_in"]:
-                raise Problem("Gemini CLI is not authenticated. Run 'gemini' once in Terminal and choose 'Sign in with Google', or set GEMINI_API_KEY, then try again.")
+                raise Problem("Gemini CLI is not signed in with Google. Run 'gemini' once in Terminal and choose 'Sign in with Google', then try again. API keys are not used, so that no API fee can arise.")
         else:
             if not ready["claude"]:
                 raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
@@ -1720,7 +1740,7 @@ def plan(body):
         else:
             lines += ["Fast search: the open sweep and the core categories in both databases, and one confirming round.",
                       "Not every category is searched and saturation is not checked; it can be continued as a deep search later."]
-        warnings = ["Uses ONLY your Google AI Pro/Ultra subscription quota via Antigravity CLI (API keys are stripped so no extra API fee can be billed)." if rt == "agy" else ("This uses your Gemini CLI credentials and counts against its usage." if provider == "gemini" else "This uses your own Claude account and counts against its usage, like a session you start by hand.")]
+        warnings = ["Uses ONLY your Google AI Pro/Ultra subscription quota via Antigravity CLI (API keys are stripped so no extra API fee can be billed)." if rt == "agy" else ("Uses only your Google sign-in in Gemini CLI (API keys are left out, so no API fee can arise) and counts against its usage." if provider == "gemini" else "This uses your own Claude account and counts against its usage, like a session you start by hand.")]
         if mode == "deep":
             warnings.append("A deep search of a well-studied analyte can take one to two hours or more and a large share of your plan's usage. "
                             "If it stops at the plan's limit, nothing is lost: continue it later from where it stopped.")
@@ -1729,7 +1749,7 @@ def plan(body):
         rs = research_state()
         if rs and rs["running"]:
             warnings.append("A research session (Research section) is running at the same time; both draw on the same usage.")
-        warnings.append(session_confinement("discovery"))
+        warnings.append(session_confinement("discovery", provider))
         where = ["The manager's own folder: the working files and the result of this search (" + DV.DIR + ").",
                  "This Mac's database, the literature archive, GitHub and the website: not touched.",
                  "You can close the manager; the session goes on and is shown again when you come back."]
@@ -2238,13 +2258,14 @@ def apply_research(p):
                 raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
             DV.write_agy_mcp_config(archive, search_servers())
             env = DV.subscription_only_env(env)
-            cmd = [ag, "-p", research_prompt(p, archive, skill, provider="agy", skills_dir=skills_dir if skill else None),
-                   "--model", DV.agy_model_slug(model, effort), "--output-format", "stream-json", "--dangerously-skip-permissions"]
+            cmd = DV.agy_command(ag, research_prompt(p, archive, skill, provider="agy", skills_dir=skills_dir if skill else None), model, effort,
+                                 research_writable(archive), protected=research_closed(archive), sandbox=sandbox_on())
         else:
             gem = gemini_binary()
             if not gem:
                 raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
             gem_cfg = DV.write_gemini_settings(os.path.join(RESEARCH_DIR, "gemini_settings.json"), search_servers(), model=model, effort=effort)
+            env = DV.subscription_only_env(env)
             env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
             env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = gem_cfg
             cmd = [gem, "-p", research_prompt(p, archive, skill, provider="gemini", skills_dir=skills_dir if skill else None),
@@ -2252,6 +2273,7 @@ def apply_research(p):
             servers = search_servers()
             if servers:
                 cmd += ["--allowed-mcp-server-names", ",".join(sorted(servers.keys()))]
+            cmd = DV.google_cli_command(cmd, "gemini", research_writable(archive), protected=research_closed(archive), sandbox=sandbox_on())
     else:
         cmd = [claude_binary(), "-p", research_prompt(p, archive, skill, provider="claude"), "--output-format", "stream-json", "--verbose",
                "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, *(["--add-dir", skills_dir] if skill else []),
