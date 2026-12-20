@@ -1,0 +1,43 @@
+# Lactate (plasma, blood)
+
+## Analyte
+
+- **Component:** Lactate
+- **System (matrix):** plasma, blood
+- **Kind of property:** substance concentration
+- **Reporting unit:** mmol/L
+- **Analyte id:** `lac`
+- **Other spellings in the literature:** 
+
+## Analytical performance specification
+
+- **Selected APS:** 12.0% (allowable bias (relative), user-selected)
+
+A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `lactate_blood_plasma_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
+
+## Contents
+
+| | |
+|---|---|
+| Interference causes | 1 |
+| Evidence tables | 1 |
+| Evidence rows | 15 |
+| Rows with a numeric percent change (plottable) | 12 |
+| Rows exceeding the 12.0% APS | 2 |
+| Rows within the 12.0% APS | 10 |
+| Rows that cannot be judged against it | 3 |
+| Rows with a DOI | 13 |
+| Rows with a PubMed ID | 0 |
+
+## Interference causes
+
+| interferent_id | Interferent | Concept | Rows |
+|---|---|---|---|
+| `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `low sample volume` | 15 |
+
+## Files
+
+- `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
+- `lactate_blood_plasma_interferent_list.csv` - the 1 interference causes, with ids and concepts.
+- `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
+

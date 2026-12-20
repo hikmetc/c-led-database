@@ -54,6 +54,11 @@ ANALYTES = {
     kind_of_property="%", unit="%",
     aps_percent=1.5, aps_note="",
     synonyms=""),
+ "lactate_blood_plasma": dict(
+    prefix="lac", component="Lactate", system="plasma, blood",
+    kind_of_property="substance concentration", unit="mmol/L",
+    aps_percent=12.0, aps_note="",
+    synonyms=""),
 }
 
 # canonical interferent id -> (name, cross-analyte concept)
@@ -235,6 +240,9 @@ CANON = {
  "hydroxocobalamin": ("Hydroxocobalamin", "hydroxocobalamin"),
  "hemoglobin_variants_low_affinity_or_abnormal_absorption": ("Hemoglobin variants (low-affinity or abnormal absorption)", "Hemoglobin variants"),
 },
+"lactate_blood_plasma": {
+ "underfilled_tube_low_sample_volume": ("Underfilled tube / low sample volume", "low sample volume"),
+},
 }
 
 # evidence table -> default canonical interferent id
@@ -396,6 +404,9 @@ TABLE_MAP = {
  "oxygen-saturation-blood_hydroxocobalamin_20261218-1503_APS1.5_extraction_table.csv": "hydroxocobalamin",
  "oxygen-saturation-blood_hemoglobin-variants-low-affinity-or-abno_20261218-1559_APS1.5_extraction_table.csv": "hemoglobin_variants_low_affinity_or_abnormal_absorption",
 },
+"lactate_blood_plasma": {
+ "lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv": "underfilled_tube_low_sample_volume",
+},
 }
 
 # wording-level overrides, applied in order, only inside multi-cause tables
@@ -481,4 +492,5 @@ OVERRIDES = {
  ],
 },
 "oxygen_saturation_blood": {},
+"lactate_blood_plasma": {},
 }

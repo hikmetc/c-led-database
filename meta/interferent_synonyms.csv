@@ -771,6 +771,14 @@ inr_plasma,inr_heparin_interference_extraction.csv,Unfractionated heparin contam
 inr_plasma,inr_heparin_interference_extraction.csv,Unfractionated heparin from the catheter locking solution exceeding the reagent neutralisation capacity,inr.ufh,1
 inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia (analytical, in vitro reaction temperature >37 C)",inr.elevated_temperature,34
 inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia (in vivo, core or perfusate temperature >37 C)",inr.elevated_temperature,17
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Low blood sample volume (20 µl fixed blood drop on test strip),lac.underfilled_tube_low_sample_volume,1
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Low blood sample volume (small blood drop on test strip),lac.underfilled_tube_low_sample_volume,1
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Low sample volume in syringe (1 mL vs 50 mL),lac.underfilled_tube_low_sample_volume,1
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Partially filled lithium-heparin evacuated tube (50% fill volume),lac.underfilled_tube_low_sample_volume,1
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Underfilled blood gas syringe (low sample volume),lac.underfilled_tube_low_sample_volume,8
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Underfilled evacuated lithium heparin PST tube (low sample volume / increased heparin concentration),lac.underfilled_tube_low_sample_volume,1
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Underfilled evacuated sodium heparin tube (low sample volume / increased heparin concentration),lac.underfilled_tube_low_sample_volume,1
+lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Underfilled sodium fluoride / potassium oxalate evacuated tube (short draw),lac.underfilled_tube_low_sample_volume,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble (gas phase) in blood gas collection device,so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble in blood gas syringe (ambient air),so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air contamination of arterial blood gas syringe during storage,so2.air_bubbles_in_sample,8
