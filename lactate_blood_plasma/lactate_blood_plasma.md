@@ -12,6 +12,7 @@
 ## Analytical performance specification
 
 - **Selected APS:** 12.0% (allowable bias (relative), user-selected)
+- **Note:** https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac
 
 A row exceeds the APS when the absolute value of its numeric percent change is greater than the APS; nothing else decides it. A row without a numeric percent change cannot be judged and is counted as such. The machine-readable record is `lactate_blood_plasma_analyte.csv`; the derived build also carries `pct_change` per row, so a site can re-judge every row against a user-supplied APS instead of this one.
 

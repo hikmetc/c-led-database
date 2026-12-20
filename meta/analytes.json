@@ -69,7 +69,7 @@
     "aps_absolute": "",
     "aps_absolute_unit": "",
     "abs_unit": "mmol/L",
-    "aps_note": "",
+    "aps_note": "https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     "synonyms": "",
     "interferent_count": 1,
     "evidence_tables": 1,

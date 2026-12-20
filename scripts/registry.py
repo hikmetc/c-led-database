@@ -57,7 +57,7 @@ ANALYTES = {
  "lactate_blood_plasma": dict(
     prefix="lac", component="Lactate", system="plasma, blood",
     kind_of_property="substance concentration", unit="mmol/L",
-    aps_percent=12.0, aps_note="",
+    aps_percent=12.0, aps_note="https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     synonyms=""),
 }
 
