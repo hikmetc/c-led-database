@@ -242,6 +242,7 @@ CANON = {
 },
 "lactate_blood_plasma": {
  "underfilled_tube_low_sample_volume": ("Underfilled tube / low sample volume", "low sample volume"),
+ "squeezed_difficult_cannula_blood_draw": ("Squeezed / difficult cannula blood draw", "difficult blood draw"),
 },
 }
 
@@ -406,6 +407,7 @@ TABLE_MAP = {
 },
 "lactate_blood_plasma": {
  "lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv": "underfilled_tube_low_sample_volume",
+ "lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv": "squeezed_difficult_cannula_blood_draw",
 },
 }
 
