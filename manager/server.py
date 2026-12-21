@@ -340,6 +340,10 @@ def archive_runs():
         # it still waits for full texts): the run's own record says whether that phase is finished
         if str(item["stages"].get("extraction") or "").lower().startswith(("pending", "in progress", "running")):
             item["unfinished"] = True
+        # the table is done but the session stopped before it wrote the run's report (a usage limit,
+        # for example): the run is still listed under Unfinished runs so that it can be continued
+        elif str(item["stages"].get("report") or "").lower().startswith(("pending", "in progress", "running")):
+            item["report_pending"] = True
         src = tables[-1]
         item["table"] = os.path.basename(src)
         try:

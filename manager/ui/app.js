@@ -835,7 +835,7 @@ async function researchView(keepForm = false) {
 		if (key === 'report' && /report ready/.test(run?.status || '')) st = 'completed';
 		return `<span class="chip ${st === 'completed' || closed ? 'ok' : st ? 'new' : ''}">${label}${st ? `: ${esc(st)}` : ''}</span>`;
 	};
-	const unfinished = (archive || []).filter((r) => r.run_id && (r.status === 'no_table' || (r.unfinished && r.status !== 'imported')));
+	const unfinished = (archive || []).filter((r) => r.run_id && (r.status === 'no_table' || ((r.unfinished || r.report_pending) && r.status !== 'imported')));
 	const live = $('#live');
 	const atEnd = live ? live.scrollTop + live.clientHeight >= live.scrollHeight - 30 : true;
 	const title = running ? '<span class="spin"></span>Session running' : se?.state === 'done' ? 'Last session: finished' : se?.state === 'stopped' ? 'Last session: stopped' : 'Last session: ended without a result';
@@ -872,7 +872,7 @@ async function researchView(keepForm = false) {
 			${field('r-dr', 'date_range', 'Date range (optional)', '2000-2026')}
 			${field('r-pl', 'platforms', 'Platforms (optional)', '', 'full')}
 			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>
-		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : 'extraction not finished'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}`}`;
+		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : r.unfinished ? 'extraction not finished' : 'report not written yet'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}`}`;
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
 	for (const [id, off] of [['#auto-off', true], ['#auto-on', false]]) if ($(id)) $(id).onclick = async () => { await api('/api/research/auto', { off }); researchView(true); };
 	if ($('#stop')) $('#stop').onclick = () => review({ op: 'research_stop' }, { danger: true, confirmLabel: 'Stop', after: () => researchView(true) });

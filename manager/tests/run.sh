@@ -19,6 +19,7 @@ trap cleanup EXIT
 "$PY" "$REPO/manager/tests/test_skills.py" | tail -1             # the manager's copy of the literature skills
 "$PY" "$REPO/manager/tests/test_guard.py" | tail -1              # the guard in front of the archive tool
 "$PY" "$REPO/manager/tests/test_autocontinue.py" | tail -1       # when the manager continues a run by itself
+"$PY" "$REPO/manager/tests/test_archive_runs.py" | tail -1       # which archive runs are listed as unfinished
 
 git clone -q --bare "$REPO" "$WORK/origin.git"
 git clone -q "$WORK/origin.git" "$WORK/repo"
