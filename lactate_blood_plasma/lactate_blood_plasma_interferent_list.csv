@@ -1,3 +1,4 @@
 interferent_id,interferent,concept,evidence_rows
 lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,difficult blood draw,3
 lac.underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,low sample volume,15
+lac.venous_stasis_tourniquet,Venous stasis (tourniquet),Venous stasis,10

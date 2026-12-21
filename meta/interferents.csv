@@ -81,6 +81,7 @@ inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collec
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
 lac.squeezed_difficult_cannula_blood_draw,lactate_blood_plasma,squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,difficult blood draw,3,3
 lac.underfilled_tube_low_sample_volume,lactate_blood_plasma,underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,low sample volume,15,8
+lac.venous_stasis_tourniquet,lactate_blood_plasma,venous_stasis_tourniquet,Venous stasis (tourniquet),Venous stasis,10,2
 so2.air_bubbles_in_sample,oxygen_saturation_blood,air_bubbles_in_sample,Air bubbles in sample,air_contamination,10,3
 so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
 so2.carboxyhemoglobin,oxygen_saturation_blood,carboxyhemoglobin,carboxyhemoglobin,carboxyhemoglobin,1,1

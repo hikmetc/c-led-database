@@ -782,6 +782,8 @@ lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_AP
 lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Underfilled evacuated lithium heparin PST tube (low sample volume / increased heparin concentration),lac.underfilled_tube_low_sample_volume,1
 lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Underfilled evacuated sodium heparin tube (low sample volume / increased heparin concentration),lac.underfilled_tube_low_sample_volume,1
 lactate_blood_plasma,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,Underfilled sodium fluoride / potassium oxalate evacuated tube (short draw),lac.underfilled_tube_low_sample_volume,1
+lactate_blood_plasma,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv,phlebotomy tourniquet use (venous stasis),lac.venous_stasis_tourniquet,2
+lactate_blood_plasma,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv,tourniquet application (venous stasis),lac.venous_stasis_tourniquet,8
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble (gas phase) in blood gas collection device,so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble in blood gas syringe (ambient air),so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air contamination of arterial blood gas syringe during storage,so2.air_bubbles_in_sample,8

@@ -64,6 +64,7 @@ inr_plasma,International Normalized Ratio (prothrombin time),inr_heparin_interfe
 inr_plasma,International Normalized Ratio (prothrombin time),inr_temperature_interference.csv,inr.elevated_temperature,Elevated temperature / hyperthermia,51
 lactate_blood_plasma,Lactate,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,3
 lactate_blood_plasma,Lactate,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,lac.underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,15
+lactate_blood_plasma,Lactate,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv,lac.venous_stasis_tourniquet,Venous stasis (tourniquet),10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,Air bubbles in sample,10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,so2.bilirubin,bilirubin,9
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_carboxyhemoglobin_20261212-1302_APS1.5_extraction_table.csv,so2.carboxyhemoglobin,carboxyhemoglobin,1
