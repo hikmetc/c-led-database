@@ -62,6 +62,7 @@ inr_plasma,International Normalized Ratio (prothrombin time),inr_dabigatran_inte
 inr_plasma,International Normalized Ratio (prothrombin time),inr_fxa_interference_extraction.csv,inr.fxa_inhibitors,Direct factor Xa inhibitors (mixed),77
 inr_plasma,International Normalized Ratio (prothrombin time),inr_heparin_interference_extraction.csv,inr.heparin_contamination,Heparin contamination of the specimen or line draw,142
 inr_plasma,International Normalized Ratio (prothrombin time),inr_temperature_interference.csv,inr.elevated_temperature,Elevated temperature / hyperthermia,51
+lactate_blood_plasma,Lactate,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,68
 lactate_blood_plasma,Lactate,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,3
 lactate_blood_plasma,Lactate,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,lac.underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,15
 lactate_blood_plasma,Lactate,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv,lac.venous_stasis_tourniquet,Venous stasis (tourniquet),10
