@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 5 |
-| Evidence tables | 5 |
-| Evidence rows | 99 |
+| Interference causes | 6 |
+| Evidence tables | 6 |
+| Evidence rows | 102 |
 | Rows with a numeric percent change (plottable) | 75 |
 | Rows exceeding the 12.0% APS | 24 |
 | Rows within the 12.0% APS | 51 |
-| Rows that cannot be judged against it | 24 |
-| Rows with a DOI | 88 |
+| Rows that cannot be judged against it | 27 |
+| Rows with a DOI | 90 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -38,11 +38,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `low sample volume` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `Venous stasis` | 10 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `heparin contamination` | 3 |
+| `lac.perchloric_acid` | Perchloric acid | `Perchloric acid` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `difficult blood draw` | 3 |
 
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 5 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 6 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
