@@ -1,5 +1,6 @@
 interferent_id,interferent,concept,evidence_rows
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
+lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,heparin contamination,3
 lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,difficult blood draw,3
 lac.underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,low sample volume,15
 lac.venous_stasis_tourniquet,Venous stasis (tourniquet),Venous stasis,10

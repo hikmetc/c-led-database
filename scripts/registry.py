@@ -245,6 +245,7 @@ CANON = {
  "squeezed_difficult_cannula_blood_draw": ("Squeezed / difficult cannula blood draw", "difficult blood draw"),
  "venous_stasis_tourniquet": ("Venous stasis (tourniquet)", "Venous stasis"),
  "collection_tube_and_anticoagulant": ("Collection tube and anticoagulant", "collection_tube"),
+ "liquid_sodium_heparin_dilution": ("Liquid sodium heparin dilution", "heparin contamination"),
 },
 }
 
@@ -412,6 +413,7 @@ TABLE_MAP = {
  "lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv": "squeezed_difficult_cannula_blood_draw",
  "lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv": "venous_stasis_tourniquet",
  "lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv": "collection_tube_and_anticoagulant",
+ "lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv": "liquid_sodium_heparin_dilution",
 },
 }
 

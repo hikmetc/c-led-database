@@ -80,6 +80,7 @@ inr.ufh,inr_plasma,ufh,Unfractionated heparin contamination,anticoagulant_contam
 inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collection_tube,52,3
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
+lac.liquid_sodium_heparin_dilution,lactate_blood_plasma,liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,heparin contamination,3,2
 lac.squeezed_difficult_cannula_blood_draw,lactate_blood_plasma,squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,difficult blood draw,3,3
 lac.underfilled_tube_low_sample_volume,lactate_blood_plasma,underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,low sample volume,15,8
 lac.venous_stasis_tourniquet,lactate_blood_plasma,venous_stasis_tourniquet,Venous stasis (tourniquet),Venous stasis,10,2
