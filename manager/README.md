@@ -12,7 +12,7 @@ lets you change it, always after a review:
 | Section | What you can do |
 |---|---|
 | Overview | Row, analyte and table counts in the three places, whether they agree, the state of the last website build |
-| Research | Start a literature search and extraction for an analyte, an interferent and an APS, follow it, stop it, continue an unfinished run |
+| Research | Start a literature search and extraction for an analyte, an interferent and an APS, follow it, stop it, continue an unfinished run, try missing full texts again, repeat a search |
 | Literature screening | Give only an analyte: find everything reported to interfere with its measurement, as a fast or a deep search of PubMed and Crossref; follow, stop, continue; download the interference list as CSV and XLSX |
 | New from archive | Every run of the literature archive with its status: not in the database, newer than the database, in the database, cannot be imported. Import or update a run |
 | Database | Browse analytes, tables and rows. Change values, delete rows, add a row, delete a table. Edit an analyte (name, system, unit, kind of property, APS, synonyms), delete an analyte, rename an interference cause or move it to another concept |
@@ -183,6 +183,20 @@ again. A download with no sign of life for 45 minutes (Firefox closed) is taken 
 
 The sessions use your Claude sign-in and count against the limits of your plan; no key of the
 API is used and nothing is charged per session.
+
+
+### Trying missing full texts again
+
+"Try the N missing full texts again…" under the last session, and "Try again…" in the list "Runs
+with missing full texts", put only the articles that did not arrive back into the download queue
+(the archive tool's own `retry` command). The literature is not searched again and nothing is
+overwritten. When the download is over and new full texts are there, the manager starts one session
+that adds their rows as a new version of the table and updates the report; when nothing new came, it
+says so and starts none. The request is kept in `research/refetch.json`, so it survives closing the
+manager. Full texts you open yourself from the add-on's "Waiting for you" list are read together,
+once no further one has come for five minutes.
+
+"Search again…" fills in the form with the same search; it starts a new run with its own folder.
 
 ### Signing in to Claude
 

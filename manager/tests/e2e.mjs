@@ -323,6 +323,26 @@ await page.waitForFunction(() => document.querySelector('#main h1')?.textContent
 ok((await page.$$('[data-import*="potassium__research-stub"]')).length === 1, 'the finished run appears under "New from archive", ready to import');
 ok(clean() && head() === origin('rev-parse', 'main'), 'the research changed nothing in the database');
 
+// two of its three full texts did not arrive: they can be tried again
+{
+	const topic = `${process.env.MANAGER_TEST_ARCHIVE}/potassium__research-stub`;
+	const dir = `${topic}/${fs.readdirSync(topic)[0]}/02_fulltext`;
+	fs.mkdirSync(`${dir}/pdf`, { recursive: true });
+	fs.writeFileSync(`${dir}/download_summary.json`, JSON.stringify([{ row: 2, label: 'Here', doi: '10.1/a', status: 'downloaded' }, { row: 3, label: 'Robot check article', doi: '10.1/b', status: 'failed' }, { row: 4, label: 'Other', doi: '10.1/c', status: 'failed' }]));
+}
+await page.reload(); await nav('research');
+await page.waitForSelector('#incomplete', { state: 'attached', timeout: 30000 });
+ok(/Try the 2 missing full texts again/.test(await page.textContent('#main')) && /1 of 3 full texts/.test(await page.textContent('#incomplete')), 'a run with missing full texts offers to try them again, in the session and in the list of all such runs');
+await page.click('.row-actions [data-refetch]');
+p = await plan();
+ok(/Robot check article/.test(p.text) && !/Here/.test(p.text) && p.title === 'Done', 'the plan lists the missing articles, and confirming queues them');
+await page.waitForSelector('#refetch-note', { timeout: 30000 });
+ok(/being fetched since|tried again/.test(await page.textContent('#refetch-note')), 'the section shows that they are being fetched');
+await page.click('#again');
+await page.waitForFunction(() => document.querySelector('#r-in')?.value === 'research stub', null, { timeout: 30000 });
+ok((await page.inputValue('#r-an')) === 'Potassium' && (await page.inputValue('#r-aps')) === '%0.4' && (await page.inputValue('#r-effort')) === 'xhigh', 'Search again fills in the form with the same search and starts nothing');
+ok(clean(), 'neither changed the database');
+
 await nav('research');
 await page.fill('#r-an', 'Potassium'); await page.fill('#r-in', 'slow'); await page.fill('#r-aps', '%0.4');
 await page.click('#start'); await plan();

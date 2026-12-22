@@ -72,7 +72,7 @@ os.makedirs(os.path.join(out, "potassium__empty", "2026-11-27_1300__APS-0.4", "0
 import datetime
 os.makedirs(os.path.join(out, "_system", "tools"), exist_ok=True)
 open(os.path.join(out, "_system", "tools", "literature_archive.py"), "w").write(
-    "import json\nprint(json.dumps({'status': 'report ready', 'download': {'downloaded': 2, 'total': 3}, 'md_running': False}))\n")
+    "import json, sys\nif 'retry' in sys.argv:\n    print(json.dumps({'ok': True, 'articles': 2}))\n    sys.exit()\nprint(json.dumps({'status': 'report ready', 'download': {'downloaded': 2, 'total': 3}, 'md_running': False}))\n")
 json.dump({"last_poll": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "converter": {"ready": True}},
           open(os.path.join(out, "_system", "extension_status.json"), "w"))
 print("test archive:", out)

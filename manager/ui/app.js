@@ -807,11 +807,14 @@ async function pollModels() {
 	if (MODELS.checking.running) modelTimer = setTimeout(pollModels, 2000);
 }
 
+let REFETCH_SEEN = null;
 async function researchView(keepForm = false) {
 	clearTimeout(researchTimer);
-	let form = keepForm || !$('#start') ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value]));
-	if (view.prefill) {
-		form = { ...view.prefill };          // handed over from an interference list: taken once, then the form is the user's
+	const typed = () => (keepForm || !$('#start') ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value])));
+	let form = typed();
+	const prefill = view.prefill;
+	if (prefill) {
+		form = { ...prefill };               // handed over from an interference list: taken once, then the form is the user's
 		view.prefill = null;
 	}
 	try {
@@ -823,6 +826,13 @@ async function researchView(keepForm = false) {
 	}
 	$('#n-research').textContent = R.session?.state === 'running' ? '1' : '';
 	if (view.name !== 'research') return;
+	const moved = JSON.stringify(R.refetch || {});       // a repeated download went on: the counts of the runs changed too
+	if (archive && REFETCH_SEEN !== null && REFETCH_SEEN !== moved) {
+		try { archive = await api('/api/archive'); } catch { /* the next look shows it */ }
+		if (view.name !== 'research') return;
+	}
+	REFETCH_SEEN = moved;
+	if (!prefill && form) form = typed() || form;        // what was typed while the answers were on their way counts
 	const rd = R.ready;
 	const se = R.session;
 	const check = (ok, yes, no) => `<li><span class="dot ${ok ? '' : 'warn'}"></span>${ok ? yes : no}</li>`;
@@ -836,6 +846,17 @@ async function researchView(keepForm = false) {
 		return `<span class="chip ${st === 'completed' || closed ? 'ok' : st ? 'new' : ''}">${label}${st ? `: ${esc(st)}` : ''}</span>`;
 	};
 	const unfinished = (archive || []).filter((r) => r.run_id && (r.status === 'no_table' || ((r.unfinished || r.report_pending) && r.status !== 'imported')));
+	// runs with a table whose full texts did not all arrive: they can be tried again at any time
+	const refetch = R.refetch || {};
+	const fetching = (id) => ['fetching', 'waiting'].includes(refetch[id]?.state);
+	const incomplete = (archive || []).filter((r) => r.run_id && r.status !== 'no_table' && (r.fulltexts?.missing || fetching(r.run_id))).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+	const refetchNote = (id) => {
+		const f = refetch[id];
+		if (!f) return '';
+		const when = esc(String(f.at || '').replace('T', ' ').slice(0, 16));
+		const news = plural(f.new || 0, 'new full text');
+		return { fetching: `being fetched since ${when}`, waiting: `${news} arrived; a session reads ${f.new === 1 ? 'it' : 'them'} next`, ready: `${news} arrived: use Continue`, continued: `tried again ${when}: ${news}`, nothing: `tried again ${when}: nothing new` }[f.state] || '';
+	};
 	const live = $('#live');
 	const atEnd = live ? live.scrollTop + live.clientHeight >= live.scrollHeight - 30 : true;
 	const title = running ? '<span class="spin"></span>Session running' : se?.state === 'done' ? 'Last session: finished' : se?.state === 'stopped' ? 'Last session: stopped' : 'Last session: ended without a result';
@@ -860,6 +881,9 @@ async function researchView(keepForm = false) {
 				${se.run?.run_id && ['wait', 'continue'].includes(se.auto.action) ? ' <button type="button" class="linklike" id="auto-off">Do not continue by itself</button>' : ''}${se.auto.off ? ' <button type="button" class="linklike" id="auto-on">Continue by itself again</button>' : ''}</div>` : ''}
 			<div class="row-actions" style="margin-top:12px">
 				${running ? '<button class="btn danger" id="stop">Stop the session…</button>' : '<button class="btn" id="toarchive">Open “New from archive”</button>'}
+				${!running && se.run?.missing && !fetching(se.run.run_id) ? `<button class="btn" data-refetch="${esc(se.run.run_id)}">Try the ${plural(se.run.missing, 'missing full text')} again…</button>` : ''}
+				${!running ? '<button class="btn" id="again">Search again…</button>' : ''}
+				${refetchNote(se.run?.run_id) ? `<span class="chip ${fetching(se.run.run_id) ? 'new' : ''}" id="refetch-note">${refetchNote(se.run.run_id)}</span>` : ''}
 				${se.result ? `<span class="caption" title="Counted against the limits of your Claude plan (the bars above). Nothing is charged per session.">Uses your Claude plan · no extra charge</span>` : ''}
 			</div></div>` : ''}
 		${running ? '' : `<div class="section"><h2>New search</h2>${view.from ? `<div class="note" id="from-note" style="margin-bottom:12px;background:var(--new-bg);color:var(--text)">From the interference list of ${esc(view.from.analyte)}: ${esc(view.from.interferent)}. Check the two names (they also name the archive folder) and give the analytical performance specification. <button type="button" class="linklike" id="from-back">Back to the list</button></div>` : ''}<div class="card"><div class="form-grid">
@@ -872,7 +896,13 @@ async function researchView(keepForm = false) {
 			${field('r-dr', 'date_range', 'Date range (optional)', '2000-2026')}
 			${field('r-pl', 'platforms', 'Platforms (optional)', '', 'full')}
 			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>
-		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : r.unfinished ? 'extraction not finished' : 'report not written yet'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}`}`;
+		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : r.unfinished ? 'extraction not finished' : 'report not written yet'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}
+		${incomplete.length ? `<details class="section more" id="incomplete" ${view.openIncomplete ? 'open' : ''}><summary>Runs with missing full texts (${incomplete.length})</summary>
+			<p class="caption">Try them again once the cause is solved: a new version of the Full-Text Fetcher, a publisher key, or your university network. Only the missing ones are fetched.</p>
+			<div class="list">${incomplete.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div>${refetchNote(r.run_id) ? `<div class="s">${refetchNote(r.run_id)}</div>` : ''}</div>
+				<span class="chip">${esc(r.fulltexts.downloaded)} of ${esc(r.fulltexts.total)} full texts</span>
+				${r.fulltexts.new && !fetching(r.run_id) ? `<button class="btn" data-continue="${esc(r.run_id)}" title="${plural(r.fulltexts.new, 'full text')} arrived after the last table">Continue…</button>` : ''}
+				${fetching(r.run_id) ? '<span class="chip new">in progress</span>' : `<button class="btn" data-refetch="${esc(r.run_id)}">Try again…</button>`}</div>`).join('')}</div></details>` : ''}`}`;
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
 	for (const [id, off] of [['#auto-off', true], ['#auto-on', false]]) if ($(id)) $(id).onclick = async () => { await api('/api/research/auto', { off }); researchView(true); };
 	if ($('#stop')) $('#stop').onclick = () => review({ op: 'research_stop' }, { danger: true, confirmLabel: 'Stop', after: () => researchView(true) });
@@ -881,6 +911,15 @@ async function researchView(keepForm = false) {
 	if ($('#start')) $('#start').onclick = () => startOp({ op: 'research', ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])), ...(view.from ? { from_discovery: { id: view.from.id, interferent: view.from.name } } : {}) });
 	if ($('#from-back')) $('#from-back').onclick = () => go({ name: 'discovery', id: view.from.id });
 	for (const el of main.querySelectorAll('[data-continue]')) el.onclick = () => startOp({ op: 'research', continue_run: el.dataset.continue, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' });
+	for (const el of main.querySelectorAll('[data-refetch]')) el.onclick = () => review({ op: 'refetch', run_id: el.dataset.refetch, model: $('#r-model')?.value || se?.params?.model || '', effort: $('#r-effort')?.value || se?.params?.effort || '' }, { confirmLabel: 'Try again', after: () => researchView(true) });
+	if ($('#incomplete')) $('#incomplete').ontoggle = (e) => { view.openIncomplete = e.target.open; };
+	// the same search once more: the form is filled in, and nothing starts before "Review and start"
+	if ($('#again')) $('#again').onclick = async () => {
+		const p = se.params;
+		view.prefill = { analyte: p.analyte || se.run?.analyte || '', interferent: p.interferent || se.run?.interferent || '', aps: p.aps || (se.run?.aps != null ? `%${se.run.aps}` : ''), model: p.model || '', effort: p.effort || '', sample_type: p.sample_type || '', date_range: p.date_range || '', platforms: p.platforms || '' };
+		await researchView();
+		$('#start')?.scrollIntoView({ block: 'center' });
+	};
 	if (R.gemini_quota?.windows?.length && !GQUOTA?.windows?.length) GQUOTA = R.gemini_quota;
 	bindModelField();
 	bindUsageCard();
@@ -890,7 +929,7 @@ async function researchView(keepForm = false) {
 	if (running) researchTimer = setTimeout(function tick() { if (view.name !== 'research') return; if (sheetEl.open) researchTimer = setTimeout(tick, 4000); else researchView(); }, 4000);
 	else if (rd.signin?.running) researchTimer = setTimeout(() => view.name === 'research' && !sheetEl.open && researchView(), 3000);
 	// while the manager waits to continue the run by itself, look again now and then (not while the user is typing)
-	else if (se && ['wait', 'continue'].includes(se.auto?.action)) researchTimer = setTimeout(function tick() {
+	else if ((se && ['wait', 'continue'].includes(se.auto?.action)) || Object.keys(refetch).some(fetching)) researchTimer = setTimeout(function tick() {
 		if (view.name !== 'research') return;
 		const typing = main.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
 		if (sheetEl.open || typing) researchTimer = setTimeout(tick, 15000); else researchView();

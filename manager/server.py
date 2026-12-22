@@ -308,6 +308,24 @@ def left_out_rows(hdr):
     return out
 
 
+def fulltext_rows(run_dir):
+    """The archive's own record of every article of the run and what became of its full text."""
+    try:
+        rows = json.load(open(os.path.join(run_dir, "02_fulltext", "download_summary.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def fulltext_counts(run_dir):
+    """How many full texts the run has, how many can be tried again (they have a DOI or a PMID),
+    and how many arrived after its last table or report was written."""
+    rows = fulltext_rows(run_dir)
+    return {"total": len(rows), "downloaded": sum(r.get("status") == "downloaded" for r in rows),
+            "missing": sum(r.get("status") != "downloaded" and bool(r.get("doi") or r.get("pmid")) for r in rows),
+            "new": pdfs_after(os.path.join(run_dir, "02_fulltext", "pdf"), run_dir)}
+
+
 def archive_runs():
     cfg = load_config()
     base = cfg["archive"]
@@ -333,6 +351,7 @@ def archive_runs():
                 "aps": params.get("aps", {}).get("percent"), "created": params.get("created"),
                 "versions": len(tables), "run_id": params.get("run_id"),
                 "stages": {k: (v.get("status") if isinstance(v, dict) else None) for k, v in (params.get("stages") or {}).items()}}
+        item["fulltexts"] = fulltext_counts(run_dir)
         if not tables:
             runs.append(dict(item, status="no_table", note="No extraction table in this run yet."))
             continue
@@ -590,6 +609,7 @@ def registry_rename_cause(folder, key, name, concept):
 # database: a finished run appears under "New from archive" and is imported from there.
 RESEARCH_DIR = os.path.join(CONFIG_DIR, "research")
 RESEARCH_STATE = os.path.join(RESEARCH_DIR, "current.json")
+RESEARCH_REFETCH = os.path.join(RESEARCH_DIR, "refetch.json")  # runs whose missing full texts are being tried again
 RESEARCH_AUTO = os.path.join(RESEARCH_DIR, "auto.json")       # how often the manager continued the current run by itself
 def fallback_skill():
     """The pipeline skill as a session finds it when it did not get the manager's copy: the
@@ -1121,9 +1141,83 @@ def research_state():
     return st
 
 
+def archive_tool(archive, *args, timeout=20):
+    """One command of the archive's own tool; its answer is JSON."""
+    tool = os.path.join(archive, "_system", "tools", "literature_archive.py")
+    r = subprocess.run([sys.executable, tool, "--archive", archive, *args], capture_output=True, text=True, timeout=timeout)
+    return json.loads(r.stdout)
+
+
+def run_facts(archive, run_dir, d):
+    """A run as the manager follows it: its own record `d` and what the archive tool says about it."""
+    stages = d.get("stages", {})
+    run = {"run_id": d.get("run_id"), "folder": os.path.relpath(run_dir, archive),
+           "analyte": d.get("analyte"), "interferent": d.get("interferent"), "aps": (d.get("aps") or {}).get("percent"),
+           "stages": {k: (v.get("status") if isinstance(v, dict) else None) for k, v in stages.items()},
+           "shortlist": stages.get("screening", {}).get("shortlist"), "rows": stages.get("extraction", {}).get("rows"),
+           "missing": fulltext_counts(run_dir)["missing"]}
+    try:
+        info = archive_tool(archive, "status", "--run-dir", run["folder"])
+        dl = info.get("download") or {}
+        pdf_dir = os.path.join(archive, dl.get("pdf_folder") or os.path.join(run["folder"], "02_fulltext", "pdf"))
+        run.update(status=info.get("status"), downloaded=dl.get("downloaded"), total=dl.get("total"),
+                   no_fulltext=dl.get("no_fulltext"), failed=dl.get("failed"),
+                   md_running=info.get("md_running"), downloading=info.get("downloading"), queued=info.get("queued"),
+                   poll_minutes=(info.get("extension") or {}).get("minutes_ago"), update_minutes=minutes_since(dl.get("updated")),
+                   new_pdfs=pdfs_after(pdf_dir, run_dir), by_hand_minutes=by_hand_minutes(run_dir, pdf_dir))
+    except Exception:
+        pass
+    return run
+
+
+def by_hand_minutes(run_dir, pdf_dir):
+    """Minutes since the last full text the user opened in Firefox ("Waiting for you") arrived, or None."""
+    ages = []
+    for r in fulltext_rows(run_dir):
+        if r.get("source") == "opened by you" and r.get("filename"):
+            try:
+                st = os.stat(os.path.join(pdf_dir, os.path.basename(r["filename"])))
+                ages.append((time.time() - max(st.st_mtime, getattr(st, "st_birthtime", 0))) / 60)
+            except OSError:
+                pass
+    return min(ages) if ages else None
+
+
+def find_archive_run(run_id):
+    """(folder, its own record) of the run with this id, or (None, None)."""
+    for f in glob.glob(os.path.join(load_config()["archive"], "*__*", "*", "00_parameters.json")):
+        try:
+            d = json.load(open(f, encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if run_id and d.get("run_id") == run_id:
+            return os.path.dirname(f), d
+    return None, None
+
+
+def refetch_load():
+    try:
+        r = json.load(open(RESEARCH_REFETCH, encoding="utf-8"))
+    except (OSError, ValueError):
+        r = {}
+    return r if isinstance(r, dict) else {}
+
+
+def refetch_save(records):
+    os.makedirs(RESEARCH_DIR, exist_ok=True)
+    keep = dict(sorted(records.items(), key=lambda x: x[1].get("at") or "", reverse=True)[:50])
+    tmp = RESEARCH_REFETCH + ".tmp"
+    json.dump(keep, open(tmp, "w", encoding="utf-8"), indent=1)
+    os.replace(tmp, RESEARCH_REFETCH)
+
+
+def is_fetching(run):
+    return bool(run.get("queued") or run.get("downloading") or str(run.get("status") or "").lower().startswith(("retrying", "downloading", "queued")))
+
+
 def research_view():
     """What the Research section shows: readiness, the current or last session, its progress."""
-    out = {"ready": research_ready(), "session": None, "quota": DV.quota(), "gemini_quota": DV.agy_quota(refresh=False)}
+    out = {"ready": research_ready(), "session": None, "refetch": refetch_load(), "quota": DV.quota(), "gemini_quota": DV.agy_quota(refresh=False)}
     st = research_state()
     if not st:
         return out
@@ -1146,25 +1240,7 @@ def research_view():
                 == re.sub(r"[^a-z0-9]+", " ", str(st["params"][k]).lower()).strip() for k in ("analyte", "interferent")):
             newest = (d.get("created", ""), f, d)
     if newest:
-        d = newest[2]
-        stages = d.get("stages", {})
-        run = {"run_id": d.get("run_id"), "folder": os.path.relpath(os.path.dirname(newest[1]), cfg["archive"]),
-               "stages": {k: (v.get("status") if isinstance(v, dict) else None) for k, v in stages.items()},
-               "shortlist": stages.get("screening", {}).get("shortlist"), "rows": stages.get("extraction", {}).get("rows")}
-        tool = os.path.join(cfg["archive"], "_system", "tools", "literature_archive.py")
-        try:
-            r = subprocess.run([sys.executable, tool, "--archive", cfg["archive"], "status", "--run-dir", run["folder"]],
-                               capture_output=True, text=True, timeout=20)
-            info = json.loads(r.stdout)
-            dl = info.get("download") or {}
-            run.update(status=info.get("status"), downloaded=dl.get("downloaded"), total=dl.get("total"),
-                       no_fulltext=dl.get("no_fulltext"), failed=dl.get("failed"),
-                       md_running=info.get("md_running"), downloading=info.get("downloading"), queued=info.get("queued"),
-                       poll_minutes=(info.get("extension") or {}).get("minutes_ago"), update_minutes=minutes_since(dl.get("updated")),
-                       new_pdfs=pdfs_after(os.path.join(cfg["archive"], dl.get("pdf_folder") or os.path.join(run["folder"], "02_fulltext", "pdf")),
-                                           os.path.join(cfg["archive"], run["folder"])))
-        except Exception:
-            pass
+        run = run_facts(cfg["archive"], os.path.dirname(newest[1]), newest[2])
     state = "running" if st["running"] else ("stopped" if st.get("stopped") else ("done" if result and result["ok"] else "failed" if result else "ended"))
     completion = DV.pipeline_completion(run, state)
     out["quota"] = DV.quota()
@@ -1259,11 +1335,59 @@ def auto_save(record):
 AUTO_LOCK = threading.Lock()
 
 
+def session_ready(model):
+    """Whether a session with this model could start now (installed, signed in, tools in place, online)."""
+    ready = research_ready()
+    provider = DV.provider_of(model)
+    rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
+    cli_ok = (ready["agy"] and ready["agy_signed_in"]) if rt == "agy" else ((ready["gemini"] and ready["gemini_signed_in"]) if provider == "gemini" else (ready["claude"] and ready["signed_in"]))
+    return bool(cli_ok and ready["pubmed"] and ready["crossref"] and ready["archive_tool"])
+
+
+def refetch_step():
+    """Runs whose missing full texts are being tried again: when the download is over, note what came
+    of it, and continue the run if there is something new to read. One session at a time."""
+    records, started = refetch_load(), None
+    for run_id, rec in records.items():
+        if rec.get("state") not in ("fetching", "waiting"):
+            continue
+        run_dir, d = find_archive_run(run_id)
+        if not run_dir:
+            rec.update(state="gone")
+            continue
+        run = run_facts(load_config()["archive"], run_dir, d)
+        if "status" not in run or is_fetching(run) or run.get("md_running"):
+            continue                                 # the archive did not answer, or it is still at work
+        new = int(run.get("new_pdfs") or 0)
+        rec.update(new=new, missing=run.get("missing"))
+        if not new:
+            rec.update(state="nothing")
+            continue
+        rec["state"] = "waiting"                     # the PDFs are there; a session has to read them
+        if load_config().get("auto_continue", True) is False:
+            rec["state"] = "ready"                   # the user starts it with Continue
+            continue
+        st = research_state()
+        if started or (st and st["running"]) or not session_ready(rec.get("model") or "") or not online(DV.provider_of(rec.get("model") or "")):
+            continue
+        rec["state"] = "continued"
+        started = (run_id, rec, new)
+    refetch_save(records)
+    if started:
+        run_id, rec, new = started
+        apply_research({"continue_run": run_id, "model": rec.get("model") or "", "effort": rec.get("effort") or "",
+                        "_auto": f"{new} full text{'s' if new != 1 else ''} arrived after the missing ones were tried again"})
+        return "continued"
+    return None
+
+
 def auto_step():
     """One look at the last research session: continue its run if there is something to do. The
     manager starts at most AC.LIMIT sessions by itself for one run; a session the user stopped,
     or a run the user switched this off for, is left alone."""
     with AUTO_LOCK:
+        if refetch_load() and refetch_step() == "continued":
+            return "continued"
         st = research_state()
         if not st or st["running"] or st.get("stopped"):
             return None
@@ -1271,11 +1395,9 @@ def auto_step():
         auto, run = view.get("auto") or {}, view.get("run") or {}
         if auto.get("action") != "continue":
             return auto.get("action")
-        ready = research_ready()
-        provider = DV.provider_of(st.get("model"))
-        rt = DV.gemini_runtime(st.get("model")) if provider == "gemini" else "claude"
-        cli_ok = (ready["agy"] and ready["agy_signed_in"]) if rt == "agy" else ((ready["gemini"] and ready["gemini_signed_in"]) if provider == "gemini" else (ready["claude"] and ready["signed_in"]))
-        if not (cli_ok and ready["pubmed"] and ready["crossref"] and ready["archive_tool"]):
+        if (refetch_load().get(run.get("run_id")) or {}).get("state") in ("fetching", "waiting"):
+            return "wait"                            # refetch_step() continues this run
+        if not session_ready(st.get("model")):
             return "wait"
         key = auto_key(st, run)
         record = auto_record(key)
@@ -1354,6 +1476,9 @@ def new_plan(op, params, title, lines, warnings=(), where=()):
     return {"token": token, "title": title, "lines": list(lines), "warnings": list(warnings), "where": list(where)}
 
 
+# operations that work on the archive or on a session, never on the repository
+SESSION_OPS = ("research", "research_stop", "refetch", "discovery", "discovery_stop", "discovery_delete")
+
 LOCAL_ONLY = ["This Mac: the change is made and saved as a local commit (your local backup).",
               "GitHub and the website: not touched until you choose Publish."]
 
@@ -1378,7 +1503,7 @@ def plan(body):
         return new_plan(op, {}, "Restore after an interrupted operation", lines,
                         ["If you edited any of these files yourself in the meantime, that edit is lost too."],
                         ["This Mac: the listed files go back to the last local commit.", "GitHub and the website: not touched."])
-    if op not in ("publish", "research", "research_stop", "discovery", "discovery_stop", "discovery_delete") and IA.changed_files():
+    if op not in ("publish", *SESSION_OPS) and IA.changed_files():
         if interrupted():
             raise Problem("The last operation was interrupted and left changes behind. Restore the repository first (Overview, \"Restore…\").")
         raise Problem("The repository has uncommitted changes that this app did not make. Commit or discard them first (git status).")
@@ -1681,6 +1806,45 @@ def plan(body):
         where = ["The literature archive: the session writes into the run's folder. It is told never to overwrite a file, and the archive's own tools (_system) are closed to it; other run folders of the archive are not technically closed.",
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
+
+    if op == "refetch":
+        archive = load_config()["archive"]
+        run_dir, d = find_archive_run(body.get("run_id"))
+        if not run_dir:
+            raise Problem("This run was not found in the archive.")
+        ready = research_ready()
+        if not ready["archive_tool"]:
+            raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
+        st = research_state()
+        if st and st["running"] and ((research_view().get("session") or {}).get("run") or {}).get("run_id") == d["run_id"]:
+            raise Problem("A session is working on this run right now. Wait for it to finish first.")
+        run = run_facts(archive, run_dir, d)
+        if is_fetching(run):
+            raise Problem("The full texts of this run are already in the download queue.")
+        missing = [r for r in fulltext_rows(run_dir) if r.get("status") != "downloaded" and (r.get("doi") or r.get("pmid"))]
+        if not missing:
+            raise Problem("This run has no missing full text that could be tried again.")
+        model, effort = chosen_model(body), chosen_effort(body)
+        by_itself = load_config().get("auto_continue", True) is not False
+        never = sum(r.get("status") == "nofulltext" for r in missing)
+        lines = [f"{d.get('analyte')} \u00b7 {d.get('interferent')}  ({d['run_id']})",
+                 f"Try {len(missing)} missing full text{'s' if len(missing) != 1 else ''} again ({len(fulltext_rows(run_dir)) - len(missing)} are there already and are not fetched again)", ""]
+        lines += [f"   {str(r.get('label') or r.get('doi') or r.get('pmid'))[:110]}" for r in missing[:12]]
+        if len(missing) > 12:
+            lines.append(f"   ... and {len(missing) - 12} more")
+        lines += ["", "Firefox (Full-Text Fetcher) fetches them; the literature is not searched again.",
+                  ("If new full texts arrive, the manager continues the run by itself: a session adds their rows as a new version of the table and updates the report."
+                   if by_itself else "If new full texts arrive, use Continue: a session then adds their rows as a new version of the table and updates the report."),
+                  f"That session: model {model or 'default of your settings'}, effort {DV.EFFORTS[effort] if effort else 'default of your settings'}."]
+        warnings = []
+        if not ready["firefox_polling"]:
+            warnings.append("Firefox is not answering right now. The request waits in the queue until Firefox is open, with your university access.")
+        if never:
+            warnings.append(f"For {never} of them no source had a full text last time; they may stay missing.")
+        warnings.append("Fetching uses none of your plan's usage. Only a session that reads new full texts does.")
+        return new_plan(op, {"run_id": d["run_id"], "model": model, "effort": effort}, "Try the missing full texts again", lines, warnings,
+                        ["The literature archive: the request goes into its download queue; new PDFs are added to the run's folder. Nothing there is overwritten.",
+                         "This Mac's database, GitHub and the website: not touched."])
 
     if op == "discovery":
         ready = DV.ready(claude_binary(), search_servers(), gemini=gemini_binary(), agy=agy_binary())
@@ -2305,6 +2469,31 @@ def apply_research(p):
     log("You can close the manager; the session goes on and is shown again when you come back.")
 
 
+def apply_refetch(p):
+    archive = load_config()["archive"]
+    run_dir, _ = find_archive_run(p["run_id"])
+    if not run_dir:
+        raise Problem("This run is no longer in the archive.")
+    try:
+        answer = archive_tool(archive, "retry", "--run-dir", os.path.relpath(run_dir, archive), timeout=60)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        raise Problem(f"The archive tool did not accept the request ({type(e).__name__}). Nothing was queued.")
+    if not answer.get("ok"):
+        raise Problem("The archive tool found no article of this run that could be tried again. Nothing was queued.")
+    try:                                             # a request of the user: the manager's own count for this run starts again
+        if json.load(open(RESEARCH_AUTO, encoding="utf-8")).get("run_id") == p["run_id"]:
+            os.remove(RESEARCH_AUTO)
+    except (OSError, ValueError):
+        pass
+    with AUTO_LOCK:
+        records = refetch_load()
+        records[p["run_id"]] = {"state": "fetching", "articles": answer.get("articles"), "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                "model": str(p.get("model") or ""), "effort": str(p.get("effort") or "")}
+        refetch_save(records)
+    log(f"{answer.get('articles')} articles are in the download queue. Firefox takes them within a minute.")
+    log("When the download is over, the manager lets a session read what is new. You can follow it in the Research section.")
+
+
 def apply_research_stop(_):
     st = research_state()
     if st and st["running"]:
@@ -2477,7 +2666,7 @@ def apply_recover(p):
 
 APPLY = {"import": apply_import, "change_table": apply_change_table, "delete_table": apply_delete_table,
          "reject_rows": apply_reject_rows, "edit_analyte": apply_edit_analyte, "delete_analyte": apply_delete_analyte,
-         "rename_cause": apply_rename_cause, "research": apply_research, "research_stop": apply_research_stop,
+         "rename_cause": apply_rename_cause, "research": apply_research, "research_stop": apply_research_stop, "refetch": apply_refetch,
          "discovery": apply_discovery, "discovery_stop": apply_discovery_stop, "discovery_delete": apply_discovery_delete,
          "publish": apply_publish, "discard": apply_discard, "pull": apply_pull, "recover": apply_recover}
 
@@ -2486,7 +2675,7 @@ def start(token):
     p = PLANS.pop(token, None)
     if not p:
         raise Problem("This plan is no longer valid (the data changed or another plan was made). Review the operation again.")
-    session_op = p["op"] in ("research", "research_stop", "discovery", "discovery_stop", "discovery_delete")
+    session_op = p["op"] in SESSION_OPS
     if not session_op and p.get("head") and git("rev-parse", "HEAD", check=False).strip() != p["head"]:
         raise Problem("The repository moved to another commit since this plan was made, so its row numbers and files may no longer "
                       "be the ones you reviewed. Nothing was done. Review the operation again.")

@@ -13,6 +13,7 @@ import re
 
 LIMIT = 5                 # sessions the manager starts by itself for one run, at most
 STALLED_AFTER = 45        # minutes without any sign of the download before it is taken as over
+BY_HAND_QUIET = 5         # minutes without a further full text opened by the user before a session reads them
 FINAL = ("completed", "not applicable", "skipped")
 SIGN_IN = re.compile(r"claude auth login|not logged in|failed to authenticate|authentication|invalid api key|oauth|"
                      r"sign[- ]in (?:has )?(?:expired|ended)|login reached its time limit|"
@@ -103,6 +104,10 @@ def _decide(session, facts, record):
         return "needs_user", f"The manager has already continued this run {LIMIT} times by itself. Use Continue to go on."
     if not facts.get("online"):
         return "wait", "There is more to do, but the Claude service cannot be reached. The manager continues the run when the internet is back."
+    by_hand = run.get("by_hand_minutes")
+    if new and by_hand is not None and by_hand < BY_HAND_QUIET:
+        return "wait", (f"{new} full text{'s' if new != 1 else ''} you opened yourself arrived. The manager continues the run once no further "
+                        f"one has come for {BY_HAND_QUIET} minutes, so that one session reads them all.")
     if new:
         return "continue", f"{new} full text{'s' if new != 1 else ''} arrived after the last session read the others"
     return "continue", "not finished: " + ", ".join(unfinished)
