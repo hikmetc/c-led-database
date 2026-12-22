@@ -672,7 +672,11 @@ def search_servers():
 
 
 MODELS_CACHE = os.path.join(CONFIG_DIR, "models.json")
-MODEL_ID = re.compile(rb"claude-(?:fable|mythos|opus|sonnet|haiku)-\d+(?:-\d{1,2})?(?:-\d{8})?(?![\w-])")
+# The program keeps its strings packed together, so an id can run straight into the next word
+# ("claude-sonnet-5-6tier_8_40", "claude-haiku-5-5claude-sonnet-5-5"): an id ends where no further
+# digit and no "-<character>" follows (that keeps Bedrock / Vertex ids like "...-20250805-v1:0" out).
+MODEL_ID = re.compile(rb"claude-(?:fable|mythos|opus|sonnet|haiku)-\d+(?:-\d{1,2})?(?:-\d{8})?(?!\d|-\w)")
+MODEL_SCAN = 2                                              # raise when MODEL_ID changes: the cache is read again
 FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"]
 MODEL_CHECK = {"running": False, "done": 0, "total": 0}
 
@@ -704,7 +708,7 @@ def known_models():
     if os.environ.get("MANAGER_CLAUDE"):                       # tests: a stand-in, with a short list
         ids = ["claude-test-9-1", "claude-test-9", "claude-bad-1"]
         cache = cache if cache.get("source") == "test" else {"source": "test", "ids": ids, "checked": {}}
-    elif claude and cache.get("source") != claude:
+    elif claude and (cache.get("source") != claude or cache.get("scan") != MODEL_SCAN):
         found = set()
         with open(claude, "rb") as fh:                         # the program lists the ids it knows
             tail = b""
@@ -715,7 +719,7 @@ def known_models():
                 found.update(m.decode() for m in MODEL_ID.findall(tail + chunk))
                 tail = chunk[-64:]
         ids = sorted(found, key=_model_sort)
-        cache = {"source": claude, "ids": ids, "checked": cache.get("checked", {}) if cache.get("ids") == ids else {}}
+        cache = {"source": claude, "scan": MODEL_SCAN, "ids": ids, "checked": cache.get("checked", {}) if cache.get("ids") == ids else {}}
         os.makedirs(CONFIG_DIR, exist_ok=True)
         json.dump(cache, open(MODELS_CACHE, "w", encoding="utf-8"))
     ids = cache.get("ids", [])
