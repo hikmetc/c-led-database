@@ -248,6 +248,7 @@ CANON = {
  "liquid_sodium_heparin_dilution": ("Liquid sodium heparin dilution", "heparin contamination"),
  "perchloric_acid": ("Perchloric acid", "Perchloric acid"),
  "delayed_sample_processing_and_room_temperature_storage": ("Delayed sample processing and room-temperature storage", "Delayed sample processing and room-temperature storage"),
+ "hematocrit_hemoglobin_concentration": ("Hematocrit / hemoglobin concentration", "Hematocrit / hemoglobin concentration"),
 },
 }
 
@@ -418,6 +419,7 @@ TABLE_MAP = {
  "lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv": "liquid_sodium_heparin_dilution",
  "lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv": "perchloric_acid",
  "lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv": "delayed_sample_processing_and_room_temperature_storage",
+ "lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv": "hematocrit_hemoglobin_concentration",
 },
 }
 

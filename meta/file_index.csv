@@ -64,6 +64,7 @@ inr_plasma,International Normalized Ratio (prothrombin time),inr_heparin_interfe
 inr_plasma,International Normalized Ratio (prothrombin time),inr_temperature_interference.csv,inr.elevated_temperature,Elevated temperature / hyperthermia,51
 lactate_blood_plasma,Lactate,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,68
 lactate_blood_plasma,Lactate,lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv,lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,399
+lactate_blood_plasma,Lactate,lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv,lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,22
 lactate_blood_plasma,Lactate,lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv,lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,3
 lactate_blood_plasma,Lactate,lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv,lac.perchloric_acid,Perchloric acid,3
 lactate_blood_plasma,Lactate,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,3
