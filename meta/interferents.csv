@@ -81,7 +81,7 @@ inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collec
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,Delayed sample processing and room-temperature storage,399,1
-lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,22,1
+lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,20,1
 lac.liquid_sodium_heparin_dilution,lactate_blood_plasma,liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,heparin contamination,3,2
 lac.perchloric_acid,lactate_blood_plasma,perchloric_acid,Perchloric acid,Perchloric acid,3,2
 lac.squeezed_difficult_cannula_blood_draw,lactate_blood_plasma,squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,difficult blood draw,3,3

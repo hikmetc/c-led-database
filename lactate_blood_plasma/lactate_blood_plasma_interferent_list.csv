@@ -1,7 +1,7 @@
 interferent_id,interferent,concept,evidence_rows
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
 lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,Delayed sample processing and room-temperature storage,399
-lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,22
+lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,20
 lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,heparin contamination,3
 lac.perchloric_acid,Perchloric acid,Perchloric acid,3
 lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,difficult blood draw,3

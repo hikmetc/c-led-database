@@ -837,7 +837,7 @@ lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS
 lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,Sodium heparin evacuated tube underfilling (high heparin concentration),lac.collection_tube_and_anticoagulant,1
 lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,"Unaliquoted Li-heparin plasma (HP; 4 mL Li-heparin primary tube, Greiner Bio-One, kept on cells after centrifugation) vs NaF/K3EDTA plasma (2 mL tube, Greiner Bio-One, reference)",lac.collection_tube_and_anticoagulant,1
 lactate_blood_plasma,lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv,Delayed sample processing and room-temperature storage,lac.delayed_sample_processing_and_room_temperature_storage,399
-lactate_blood_plasma,lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv,Hematocrit,lac.hematocrit_hemoglobin_concentration,22
+lactate_blood_plasma,lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv,Hematocrit,lac.hematocrit_hemoglobin_concentration,20
 lactate_blood_plasma,lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv,"Liquid sodium heparin (self-prepared liquid heparin syringe, dilution)",lac.liquid_sodium_heparin_dilution,2
 lactate_blood_plasma,lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv,"Liquid sodium heparin (self-prepared washed syringe, dilution)",lac.liquid_sodium_heparin_dilution,1
 lactate_blood_plasma,lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv,Perchloric acid (added to intact plasma),lac.perchloric_acid,1
