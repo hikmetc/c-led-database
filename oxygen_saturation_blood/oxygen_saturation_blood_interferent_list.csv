@@ -2,23 +2,23 @@ interferent_id,interferent,concept,evidence_rows
 so2.air_bubbles_in_sample,Air bubbles in sample,air_contamination,10
 so2.bilirubin,bilirubin,bilirubin,9
 so2.carboxyhemoglobin,carboxyhemoglobin,carboxyhemoglobin,1
-so2.fetal_hemoglobin,Fetal hemoglobin,Fetal hemoglobin,2
+so2.fetal_hemoglobin,Fetal hemoglobin,hemoglobin_derivative,2
 so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)",anesthetic,10
 so2.hemoglobin_variants_low_affinity_or_abnormal_absorption,Hemoglobin variants (low-affinity or abnormal absorption),Hemoglobin variants,26
 so2.hemoglobin_based_oxygen_carriers,hemoglobin-based oxygen carriers,oxygen_carrier,6
 so2.hemolysis,Hemolysis,hemolysis,4
-so2.hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,12
+so2.hydroxocobalamin,Hydroxocobalamin,vitamin_b12,12
 so2.leukocytosis,leukocytosis,leukocytosis,19
 so2.lipemia,Lipemia,lipemia,4
-so2.liquid_heparin_contamination,liquid heparin contamination,iv_fluid_contamination,15
+so2.liquid_heparin_contamination,liquid heparin contamination,anticoagulant_contamination,15
 so2.local_anesthetics_benzocaine_prilocaine,"Local anesthetics (benzocaine, prilocaine)",local_anesthetics,1
-so2.methemoglobin,Methemoglobin,methemoglobin,5
-so2.methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,methemoglobin,15
-so2.methylene_blue,Methylene blue,Methylene blue,3
-so2.perfluorocarbon_emulsion_perflubron,perfluorocarbon emulsion (perflubron),perfluorocarbon,8
+so2.methemoglobin,Methemoglobin,hemoglobin_derivative,5
+so2.methemoglobin_forming_hemoglobin_variants,Methemoglobin-forming hemoglobin variants,hemoglobin_derivative,15
+so2.methylene_blue,Methylene blue,dye,3
+so2.perfluorocarbon_emulsion_perflubron,perfluorocarbon emulsion (perflubron),oxygen_carrier,8
 so2.pneumatic_tube_transport,Pneumatic tube transport,pneumatic_transport,7
 so2.rasburicase,rasburicase,rasburicase,8
 so2.storage_temperature,storage temperature,storage_temperature,10
-so2.storage_time,Storage time,storage_time,70
+so2.storage_time,Storage time,delayed_analysis,70
 so2.syringe_type_material,syringe type / material,syringe_material,20
 so2.thrombocytosis,thrombocytosis,thrombocytosis,3

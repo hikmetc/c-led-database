@@ -149,64 +149,53 @@ The same cause is worded differently by nearly every paper. Across the database 
 | `cardiac_glycoside` | 1 | 1,457 |
 | `drug_interference` | 2 | 952 |
 | `endogenous_substance` | 2 | 868 |
+| `delayed_analysis` | 6 | 809 |
 | `herbal_supplement` | 1 | 787 |
 | `drug_cross_reactivity` | 1 | 692 |
 | `specimen_matrix` | 3 | 676 |
+| `hemoglobin_derivative` | 2 | 419 |
 | `hemolysis` | 7 | 413 |
-| `Delayed sample processing and room-temperature storage` | 1 | 399 |
-| `hemoglobin_derivative` | 1 | 397 |
-| `anticoagulant_contamination` | 5 | 370 |
+| `anticoagulant_contamination` | 7 | 388 |
 | `storage_temperature` | 5 | 344 |
-| `delayed_analysis` | 4 | 340 |
 | `temperature` | 3 | 312 |
 | `biotin` | 2 | 274 |
 | `postmortem_change` | 1 | 221 |
 | `antidote` | 1 | 197 |
 | `autoantibody` | 2 | 184 |
+| `collection_tube` | 2 | 159 |
 | `anticoagulant_drug` | 1 | 146 |
-| `collection_tube` | 2 | 144 |
 | `lipemia` | 6 | 142 |
 | `air_contamination` | 5 | 129 |
+| `vitamin_b12` | 2 | 127 |
 | `leukocytosis` | 5 | 122 |
-| `vitamin_b12` | 1 | 115 |
-| `dye` | 1 | 106 |
+| `dye` | 2 | 109 |
 | `bilirubin` | 4 | 88 |
 | `syringe_material` | 3 | 86 |
-| `collection_technique` | 2 | 78 |
+| `collection_technique` | 3 | 81 |
 | `heterophilic_antibodies` | 2 | 75 |
-| `storage_time` | 1 | 70 |
-| `oxygen_carrier` | 2 | 54 |
+| `oxygen_carrier` | 2 | 62 |
+| `tourniquet_stasis` | 3 | 45 |
 | `volatile_anaesthetic` | 1 | 44 |
 | `pneumatic_transport` | 3 | 42 |
 | `sample_type` | 1 | 39 |
-| `tourniquet_stasis` | 2 | 35 |
 | `protein_complex` | 1 | 33 |
 | `specimen_quality` | 2 | 32 |
 | `thrombocytosis` | 3 | 31 |
 | `preservative` | 1 | 29 |
-| `iv_fluid_contamination` | 3 | 27 |
 | `analyzer_method` | 1 | 27 |
 | `Hemoglobin variants` | 1 | 26 |
 | `paraprotein` | 1 | 23 |
-| `methemoglobin` | 1 | 20 |
 | `Hematocrit / hemoglobin concentration` | 1 | 20 |
 | `steroid` | 1 | 18 |
-| `low sample volume` | 1 | 15 |
 | `centrifugation` | 1 | 13 |
-| `hydroxocobalamin` | 1 | 12 |
+| `iv_fluid_contamination` | 2 | 12 |
 | `anesthetic` | 1 | 10 |
-| `Venous stasis` | 1 | 10 |
 | `interpretation` | 1 | 9 |
 | `cross_reactivity` | 1 | 9 |
 | `rasburicase` | 1 | 8 |
-| `perfluorocarbon` | 1 | 8 |
 | `sample_condition` | 1 | 7 |
-| `heparin contamination` | 1 | 3 |
-| `difficult blood draw` | 1 | 3 |
-| `Perchloric acid` | 1 | 3 |
-| `Methylene blue` | 1 | 3 |
+| `perchloric_acid` | 1 | 3 |
 | `toxin` | 1 | 2 |
-| `Fetal hemoglobin` | 1 | 2 |
 | `local_anesthetics` | 1 | 1 |
 | `carboxyhemoglobin` | 1 | 1 |
 
