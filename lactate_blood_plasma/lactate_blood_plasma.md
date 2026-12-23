@@ -22,19 +22,19 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 7 |
 | Evidence tables | 7 |
-| Evidence rows | 511 |
-| Rows with a numeric percent change (plottable) | 386 |
+| Evidence rows | 501 |
+| Rows with a numeric percent change (plottable) | 376 |
 | Rows exceeding the 12.0% APS | 186 |
-| Rows within the 12.0% APS | 200 |
+| Rows within the 12.0% APS | 190 |
 | Rows that cannot be judged against it | 125 |
-| Rows with a DOI | 499 |
+| Rows with a DOI | 489 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
-| `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `Delayed sample processing and room-temperature storage` | 409 |
+| `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `Delayed sample processing and room-temperature storage` | 399 |
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `low sample volume` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `Venous stasis` | 10 |
