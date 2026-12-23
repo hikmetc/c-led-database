@@ -249,6 +249,7 @@ CANON = {
  "perchloric_acid": ("Perchloric acid", "perchloric_acid"),
  "delayed_sample_processing_and_room_temperature_storage": ("Delayed sample processing and room-temperature storage", "delayed_analysis"),
  "hematocrit_hemoglobin_concentration": ("Hematocrit / hemoglobin concentration", "Hematocrit / hemoglobin concentration"),
+ "hemolysis_free_hemoglobin": ("Hemolysis (free hemoglobin)", "hemolysis"),
 },
 }
 
@@ -420,6 +421,7 @@ TABLE_MAP = {
  "lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv": "perchloric_acid",
  "lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv": "delayed_sample_processing_and_room_temperature_storage",
  "lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv": "hematocrit_hemoglobin_concentration",
+ "lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv": "hemolysis_free_hemoglobin",
 },
 }
 
