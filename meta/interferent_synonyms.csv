@@ -771,7 +771,6 @@ inr_plasma,inr_heparin_interference_extraction.csv,Unfractionated heparin contam
 inr_plasma,inr_heparin_interference_extraction.csv,Unfractionated heparin from the catheter locking solution exceeding the reagent neutralisation capacity,inr.ufh,1
 inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia (analytical, in vitro reaction temperature >37 C)",inr.elevated_temperature,34
 inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia (in vivo, core or perfusate temperature >37 C)",inr.elevated_temperature,17
-lactate_blood_plasma,lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv,Bilirubin,lac.bilirubin_icterus,2
 lactate_blood_plasma,lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv,Conjugated bilirubin (icterus),lac.bilirubin_icterus,10
 lactate_blood_plasma,lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv,Unconjugated bilirubin (icterus),lac.bilirubin_icterus,12
 lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,'electrolyte balanced' syringe (vs 'plain syringe'),lac.collection_tube_and_anticoagulant,1
