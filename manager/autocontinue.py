@@ -107,7 +107,7 @@ def _decide(session, facts, record):
     by_hand = run.get("by_hand_minutes")
     if new and by_hand is not None and by_hand < BY_HAND_QUIET:
         return "wait", (f"{new} full text{'s' if new != 1 else ''} you opened yourself arrived. The manager continues the run once no further "
-                        f"one has come for {BY_HAND_QUIET} minutes, so that one session reads them all.")
+                        f"one has come for {BY_HAND_QUIET} minutes (in about {max(1, round(BY_HAND_QUIET - by_hand))} min), so that one session reads them all.")
     if new:
         return "continue", f"{new} full text{'s' if new != 1 else ''} arrived after the last session read the others"
     return "continue", "not finished: " + ", ".join(unfinished)

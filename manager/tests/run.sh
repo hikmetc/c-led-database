@@ -22,6 +22,7 @@ trap cleanup EXIT
 "$PY" "$REPO/manager/tests/test_archive_runs.py" | tail -1       # which archive runs are listed as unfinished
 "$PY" "$REPO/manager/tests/test_models.py" | tail -1            # the Claude model ids read from Claude Code
 "$PY" "$REPO/manager/tests/test_refetch.py" | tail -1           # trying the missing full texts of a run again
+"$PY" "$REPO/manager/tests/test_newrows.py" | tail -1           # what a repeated search adds, and continuing at once
 
 git clone -q --bare "$REPO" "$WORK/origin.git"
 git clone -q "$WORK/origin.git" "$WORK/repo"

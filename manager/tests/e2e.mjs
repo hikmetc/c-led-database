@@ -190,6 +190,50 @@ p = await plan();
 ok(p.title === 'Done' && csvRows('potassium_serum/database/potassium_testcause_20261127-1100_APS0.4_extraction_table.csv').length === 6, 'the run is imported into the database folder with its 5 rows');
 ok(/"test_cause": \("Test cause", "toxin"\)/.test(fs.readFileSync(path.join(REPO, 'scripts/registry.py'), 'utf8')), 'the new cause is registered');
 
+// ---------------------------------------------------------------- a repeated search: only its new rows are added
+{
+	const run = `${process.env.MANAGER_TEST_ARCHIVE}/potassium__testcause/2026-12-20_0900__APS-0.4`;
+	fs.mkdirSync(`${run}/04_extraction`, { recursive: true });
+	fs.writeFileSync(`${run}/00_parameters.json`, JSON.stringify({ run_id: 'potassium_testcause_20261220-0900_APS0.4', analyte: 'Potassium', interferent: 'test cause', aps: { text: '%0.4', percent: 0.4 }, created: '2026-12-20T09:00:00+03:00', scope: { interferent_original: 'Test cause' }, folder: { topic: 'potassium__testcause' } }));
+	const rows = csvRows('potassium_serum/database/potassium_testcause_20261127-1100_APS0.4_extraction_table.csv');
+	const at = (c) => rows[0].indexOf(c);
+	const reworded = rows.slice(1).map((r) => { const x = [...r]; x[at('Baseline analyte concentration')] += ' [read again]'; return x; });
+	const fresh = [1, 2].map((i) => { const x = [...rows[1]]; x[at('doi')] = '10.1234/manager.test.new'; x[at('Citation')] = 'Newman 2024.pdf'; x[at('Full reference (from PDF)')] = 'Newman A. An article found only by the repeated search of the manager test. J Test 2024;1:1-2'; x[at('Baseline analyte concentration')] = `4.${i} mmol/L`; return x; });
+	const cell = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+	fs.writeFileSync(`${run}/04_extraction/potassium_testcause_20261220-0900_APS0.4_extraction_table.csv`, [rows[0], ...reworded, ...fresh].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n');
+	const before = fs.readFileSync(path.join(REPO, 'potassium_serum/database/potassium_testcause_20261127-1100_APS0.4_extraction_table.csv'), 'utf8');
+	const added = 'potassium_serum/database/potassium_testcause_20261220-0900_APS0.4_extraction_table.csv';
+	await nav('archive'); await page.click('#reload');
+	await page.waitForSelector('[data-addnew*="2026-12-20_0900"]', { timeout: 60000 });
+	await page.click('[data-addnew*="2026-12-20_0900"]'); await page.waitForSelector('#only');
+	ok((await page.isChecked('#only')) && (await page.inputValue('#cause')) === 'test_cause' && !(await page.$('#dup')), 'a run of a cause the database has offers to add only its new rows');
+	await page.click('#ok'); await page.waitForSelector('#picked');
+	const cmp = await page.textContent('#sheet-body');
+	ok(/2 rows will be added/.test(cmp) && /Newman 2024/.test(cmp) && /In the database already/.test(cmp), 'the comparison lists the new article and leaves out those the database has, although their rows read differently');
+	await page.click('#ok'); await page.waitForSelector('#dois');
+	ok(/2 rows/.test(await page.textContent('#sheet-body')), 'only the rows that would be added are screened');
+	await page.click('#ok');
+	p = await plan();
+	ok(p.title === 'Done' && /No row that is in the database now is changed/.test(p.text) && csvRows(added).length === 3, 'the 2 new rows are in the database');
+	ok(fs.readFileSync(path.join(REPO, 'potassium_serum/database/potassium_testcause_20261127-1100_APS0.4_extraction_table.csv'), 'utf8') === before, 'the rows that were there are unchanged');
+	ok(clean() && /2 new rows/.test(git('log', '-1', '--format=%s')), 'the addition is saved as one commit that says how many rows are new');
+	// the same run gets a newer table with one more article: added to its own table, which keeps its rows
+	const more = [...fresh[0]]; more[at('doi')] = '10.1234/manager.test.later'; more[at('Citation')] = 'Later 2025.pdf'; more[at('Full reference (from PDF)')] = 'Later B. A full text that arrived after the first import of the manager test. J Test 2025;2:3-4';
+	fs.writeFileSync(`${run}/04_extraction/potassium_testcause_20261220-0900_APS0.4_extraction_table_v2.csv`, [rows[0], ...reworded, ...fresh, more].map((r) => r.map(cell).join(',')).join('\n') + '\n');
+	const two = csvRows(added);
+	await nav('archive');
+	ok(!(await page.$('[data-addnew*="2026-12-20_0900"]')), 'a run whose new rows were added is no longer waiting');
+	await page.click('#reload'); await page.waitForSelector('[data-addnew*="2026-12-20_0900"]', { timeout: 60000 });
+	await page.click('[data-addnew*="2026-12-20_0900"]'); await page.waitForSelector('#only'); await page.click('#ok'); await page.waitForSelector('#picked');
+	ok(/1 row will be added/.test(await page.textContent('#sheet-body')), 'a newer table of the run brings only its later article');
+	await page.click('#ok'); await page.waitForSelector('#dois'); await page.click('#ok');
+	p = await plan();
+	const three = csvRows(added);
+	ok(p.title === 'Done' && three.length === 4 && JSON.stringify(three.slice(0, 3)) === JSON.stringify(two), 'it is added to the table of the run, whose rows stay as they were');
+	const ids = fs.readFileSync(path.join(REPO, 'meta/row_ids.csv'), 'utf8').split('\n').filter((l) => l.includes('potassium_testcause_20261220-0900'));
+	ok(ids.length === 3 && ids.every((l) => l.includes(',active,')), 'no permanent row id was retired or given twice');
+}
+
 // ---------------------------------------------------------------- import: new analyte, with screening
 await nav('archive');
 await page.click('[data-import$="magnesium__hemolysis/2026-11-27_1000__APS-4"]'); await page.waitForSelector('#an');
@@ -230,6 +274,13 @@ await page.fill('#c-name', 'Hemolysis (free haemoglobin)'); await page.click('#o
 p = await plan();
 ok(p.title === 'Done' && /"hemolysis": \("Hemolysis \(free haemoglobin\)", "hemolysis"\)/.test(fs.readFileSync(path.join(REPO, 'scripts/registry.py'), 'utf8')), 'renaming a cause changes its name and keeps its id');
 
+// first the table the repeated search added: the cause stays, because another table uses it, and the run is waiting again
+await openTable('potassium_serum', 'potassium_testcause_20261220-0900_APS0.4_extraction_table.csv');
+await page.click('#deltable'); p = await plan();
+ok(p.title === 'Done' && /test_cause/.test(fs.readFileSync(path.join(REPO, 'scripts/registry.py'), 'utf8')), 'deleting one of two tables of a cause keeps the cause');
+await nav('archive'); await page.click('#reload');
+await page.waitForSelector('[data-addnew*="2026-12-20_0900"]', { timeout: 60000 });
+ok(true, 'a run whose added table was deleted is offered again');
 await openTable('potassium_serum', 'potassium_testcause_20261127-1100_APS0.4_extraction_table.csv');
 await page.click('#deltable');
 p = await plan();
@@ -331,16 +382,32 @@ ok(clean() && head() === origin('rev-parse', 'main'), 'the research changed noth
 	fs.writeFileSync(`${dir}/download_summary.json`, JSON.stringify([{ row: 2, label: 'Here', doi: '10.1/a', status: 'downloaded' }, { row: 3, label: 'Robot check article', doi: '10.1/b', status: 'failed' }, { row: 4, label: 'Other', doi: '10.1/c', status: 'failed' }]));
 }
 await page.reload(); await nav('research');
-await page.waitForSelector('#incomplete', { state: 'attached', timeout: 30000 });
-ok(/Try the 2 missing full texts again/.test(await page.textContent('#main')) && /1 of 3 full texts/.test(await page.textContent('#incomplete')), 'a run with missing full texts offers to try them again, in the session and in the list of all such runs');
+await page.waitForSelector('#past', { timeout: 30000 });
+ok(/Try the 2 missing full texts again/.test(await page.textContent('#main')) && /1 of 3 full texts/.test(await page.textContent('#past')), 'a run with missing full texts offers to try them again, in the session and in the list of past searches');
 await page.click('.row-actions [data-refetch]');
 p = await plan();
 ok(/Robot check article/.test(p.text) && !/Here/.test(p.text) && p.title === 'Done', 'the plan lists the missing articles, and confirming queues them');
 await page.waitForSelector('#refetch-note', { timeout: 30000 });
 ok(/being fetched since|tried again/.test(await page.textContent('#refetch-note')), 'the section shows that they are being fetched');
-await page.click('#again');
-await page.waitForFunction(() => document.querySelector('#r-in')?.value === 'research stub', null, { timeout: 30000 });
-ok((await page.inputValue('#r-an')) === 'Potassium' && (await page.inputValue('#r-aps')) === '%0.4' && (await page.inputValue('#r-effort')) === 'xhigh', 'Search again fills in the form with the same search and starts nothing');
+await page.fill('#past-find', 'research stub');
+ok((await page.$$eval('[data-past]', (els) => els.filter((e) => !e.hidden).length)) === 1 && (await page.$$('[data-past]')).length > 1, 'the past searches can be sifted by name');
+await page.click('[data-past]:not([hidden]) [data-again]');
+p = await plan({ confirm: false });
+ok(/Analyte: Potassium/.test(p.text) && /Interferent: research stub/.test(p.text) && /%0\.4/.test(p.text) && /This repeats the search potassium_research-stub/.test(p.text), 'Search again plans the same search as a new run, and starts nothing before it is confirmed');
+// a full text the user opened by hand has just arrived: the manager waits for more, the user need not
+{
+	const topic = `${process.env.MANAGER_TEST_ARCHIVE}/potassium__research-stub`;
+	const dir = `${topic}/${fs.readdirSync(topic)[0]}/02_fulltext`;
+	fs.writeFileSync(`${dir}/pdf/late.pdf`, '%PDF'); const t = new Date(Date.now() + 2000); fs.utimesSync(`${dir}/pdf/late.pdf`, t, t);
+	const list = JSON.parse(fs.readFileSync(`${dir}/download_summary.json`)); Object.assign(list[1], { status: 'downloaded', source: 'opened by you', filename: 'late.pdf' });
+	fs.writeFileSync(`${dir}/download_summary.json`, JSON.stringify(list));
+}
+await page.reload(); await nav('research'); await page.waitForSelector('#continue-now', { timeout: 30000 });
+ok(/1 full text you opened yourself arrived.*in about \d min/.test(await page.textContent('#auto-note')), 'the section says when the manager will continue the run by itself');
+await page.click('#continue-now');
+await page.waitForFunction(() => /Continuing potassium_research-stub/.test(document.querySelector('#main').textContent), null, { timeout: 30000 });
+await page.waitForFunction(() => /Last session: finished/.test(document.querySelector('#main').textContent), null, { timeout: 60000 });
+ok(true, 'Continue now starts the session at once');
 ok(clean(), 'neither changed the database');
 
 await nav('research');
@@ -348,6 +415,9 @@ await page.fill('#r-an', 'Potassium'); await page.fill('#r-in', 'slow'); await p
 await page.click('#start'); await plan();
 await page.waitForSelector('#stop', { timeout: 30000 });
 ok((await page.textContent('#n-research')) === '1' && !(await page.$('#start')), 'while a session runs, the section shows it and offers no second start');
+await page.click('#past-find'); await page.keyboard.type('pota'); await page.waitForTimeout(5000); await page.keyboard.type('ssium');
+ok((await page.inputValue('#past-find')) === 'potassium' && (await page.$$eval('[data-again]', (b) => b.length > 0 && b.every((x) => x.disabled))), 'the past searches stay in view meanwhile; a refresh does not disturb typing there, and none can be started twice');
+await page.fill('#past-find', '');
 await page.click('#stop');
 p = await plan();
 await page.waitForFunction(() => /Last session: stopped/.test(document.querySelector('#main').textContent), null, { timeout: 30000 });

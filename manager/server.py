@@ -42,6 +42,7 @@ spec = importlib.util.spec_from_file_location("cled_screening", os.path.join(SCR
 SC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SC)
 sys.path.insert(0, HERE)
+import newrows as NR  # noqa: E402  (what a run has that the database does not)
 import discovery as DV  # noqa: E402  (literature screening: which things interfere with an analyte)
 import autocontinue as AC  # noqa: E402  (when the manager continues a research run by itself)
 import skill_rules as SKR  # noqa: E402  (the database's inclusion rules, added to the manager's copy of the skills)
@@ -333,7 +334,7 @@ def archive_runs():
         return []
     hdr = header()
     R = IA.load_registry()
-    left_out = left_out_rows(hdr)
+    left_out, taken = left_out_rows(hdr), taken_load()
     runs = []
     for run_dir in sorted(glob.glob(os.path.join(base, "*__*", "*"))):
         ext = os.path.join(run_dir, "04_extraction")
@@ -397,6 +398,13 @@ def archive_runs():
             item.update(status="rejected", note="Every row of this run was left out by the inclusion criteria.")
         else:
             item["status"] = "new"
+        # does the database have evidence for this analyte and cause already? Then a run can add what is new
+        cause = (R.TABLE_MAP[folder].get(dest_name) or IA.slug(params.get("interferent") or scope.get("interferent_original") or "")) if folder else None
+        item["cause_in_database"] = bool(cause) and cause in R.TABLE_MAP[folder].values() if folder else False
+        note = taken.get(os.path.realpath(run_dir))
+        if note and item["status"] in ("new", "update") and (not note.get("added") or (dest and os.path.exists(dest))) and note.get("print") == hashlib.sha256(open(src, "rb").read()).hexdigest():
+            item.update(status="imported", note=(f"{note['added']} new row{'s' if note['added'] != 1 else ''} added" if note.get("added") else "nothing new for the database")
+                        + (f", {note['left_out']} left out (article already in the database)" if note.get("left_out") else ""))
         runs.append(item)
     order = {"new": 0, "update": 1, "invalid": 2, "no_table": 3, "rejected": 4, "imported": 5}
     runs.sort(key=lambda r: (order.get(r["status"], 9), r.get("created") or ""), reverse=False)
@@ -451,6 +459,11 @@ def importer_args(p):
         args += ["--synonyms", str(p.get("synonyms") or "").strip()]
     if p.get("allow_duplicate"):
         args.append("--allow-duplicate-cause")
+    if p.get("add_only"):
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        path = os.path.join(CONFIG_DIR, "leave_out.json")
+        json.dump(sorted(int(i) for i in p.get("leave_out") or []), open(path, "w", encoding="utf-8"))
+        args += ["--add-only", "--leave-out-json", path]
     if p.get("rejects"):
         os.makedirs(CONFIG_DIR, exist_ok=True)
         path = os.path.join(CONFIG_DIR, "rejects.json")
@@ -476,7 +489,8 @@ def screening(body):
             info = {"folder": folder or "new_analyte", "component": body.get("component"), "prefix": body.get("prefix"),
                     "system": body.get("system"),
                     "synonyms": body.get("synonyms"), "aps_percent": float(body["aps"]) if body.get("aps") not in (None, "") else None}
-        exclude, label = dest_name, os.path.basename(src)
+        # when rows are only added, the table that is there stays: compare with it as well
+        exclude, label = None if body.get("leave_out") is not None else dest_name, os.path.basename(src)
         # the concept of the cause the run is filed under (it decides how criterion 22 treats the specimen)
         key = body.get("interferent_key")
         concept = body.get("concept") or (R.CANON.get(folder, {}).get(key, (None, None))[1] if key else None)
@@ -492,7 +506,16 @@ def screening(body):
         dois = [d for d in (SC.row_doi(r) for r in rows) if d]
         doi_status = SC.check_dois(dois, os.path.join(CONFIG_DIR, "doi_cache.json"))
         retracted = SC.check_retractions(dois, os.path.join(CONFIG_DIR, "retraction_cache.json"))
+    # rows that are not taken anyway are not judged; the others keep their numbers in the run's table
+    leave = {int(i) for i in body.get("leave_out") or []}
+    numbers = [i for i in range(1, len(rows) + 1) if i not in leave]
+    rows = [rows[i - 1] for i in numbers]
     result = SC.screen(rows, info, ROOT, exclude_file=exclude, doi_status=doi_status, concept=concept, retracted=retracted)
+    if leave:
+        for res in result:
+            res["row"] = numbers[res["row"] - 1]
+            for e in res["reject"]:
+                e["detail"] = re.sub(r"(Identical to row )(\d+)( of this table)", lambda m: m.group(1) + str(numbers[int(m.group(2)) - 1]) + m.group(3), e["detail"])
     for res, r in zip(result, rows):
         pct = SC.number(r.get("Percentage change (calculated)"))
         res["preview"] = {"interferent": clip(r.get("Interferent"), 70), "platform": clip(r.get("Platform/Brand/Method"), 60),
@@ -504,6 +527,54 @@ def screening(body):
             "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"]} for k, v in SC.CRITERIA.items()},
             "dois_checked": doi_status is not None, "dois_unreachable": unchecked,
             "retractions_unknown": sum(1 for v in (retracted or {}).values() if v is None)}
+
+
+def new_rows(body):
+    """The articles of an archive run against those the database has for this analyte and cause."""
+    R = IA.load_registry()
+    folder, key = body.get("analyte_folder"), body.get("interferent_key")
+    if folder not in R.ANALYTES:
+        raise Problem("This analyte is not in the database yet: import the whole run.")
+    _, src, _ = IA.resolve_source(body["path"])
+    hdr = header()
+    text, _ = IA.read_table(src, hdr)
+    dest_name = re.sub(r"_extraction_table_v\d+\.csv$", "_extraction_table.csv", os.path.basename(src))
+    rows = list(csv.DictReader(io.StringIO(text, newline="")))
+    return dict(NR.compare(rows, ROOT, folder, key, R.TABLE_MAP[folder], dest_name, left_out_rows(hdr).get(f"{folder}/database/{dest_name}"),
+                           table_history(f"{folder}/database/{dest_name}")),
+                label=os.path.basename(src), registered=dest_name in R.TABLE_MAP[folder])
+
+
+def table_history(rel):
+    """Every row a table of the database has held in any commit (rows that were taken out later included)."""
+    out, seen = [], set()
+    for commit in git("log", "--format=%H", "--", rel, check=False).split():
+        text = git("show", f"{commit}:{rel}", check=False)
+        for r in csv.DictReader(io.StringIO(text.lstrip("\ufeff"), newline="")):
+            t = tuple(r.values())
+            if t not in seen:
+                seen.add(t)
+                out.append(r)
+    return out
+
+
+def taken_load():
+    try:
+        t = json.load(open(TAKEN, encoding="utf-8"))
+    except (OSError, ValueError):
+        t = {}
+    return t if isinstance(t, dict) else {}
+
+
+def taken_save(path, added, left_out):
+    """Note that what this version of the run's table had to give is in the database. A newer
+    version of the table is a new question."""
+    t = taken_load()
+    t[os.path.realpath(path)] = {"print": source_print(path)[1], "added": added, "left_out": left_out,
+                                 "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    json.dump(t, open(TAKEN + ".tmp", "w", encoding="utf-8"), indent=1)
+    os.replace(TAKEN + ".tmp", TAKEN)
 
 
 def screening_all():
@@ -609,6 +680,7 @@ def registry_rename_cause(folder, key, name, concept):
 # database: a finished run appears under "New from archive" and is imported from there.
 RESEARCH_DIR = os.path.join(CONFIG_DIR, "research")
 RESEARCH_STATE = os.path.join(RESEARCH_DIR, "current.json")
+TAKEN = os.path.join(CONFIG_DIR, "taken.json")                 # runs whose new rows were added: {folder: {print, added, left_out, at}}
 RESEARCH_REFETCH = os.path.join(RESEARCH_DIR, "refetch.json")  # runs whose missing full texts are being tried again
 RESEARCH_AUTO = os.path.join(RESEARCH_DIR, "auto.json")       # how often the manager continued the current run by itself
 def fallback_skill():
@@ -1127,6 +1199,20 @@ skills; where a skill says otherwise, these rules win.
                 "PDF that the extraction does not cover yet, add its rows as a new version of the table (next-name, never overwriting), run the "
                 f"pre-check again and bring the report up to date.\n{note}")
     scope = "".join(f"\n{k}: {p[k]}" for k in ("sample_type", "date_range", "platforms") if p.get(k))
+    if p.get("repeat_of"):
+        known = known_articles(p["repeat_of"])
+        listed = "\n".join("- " + "; ".join(x for x in (a["doi"] and "DOI " + a["doi"], a["pmid"] and "PMID " + a["pmid"], (a["label"][:110] if not a["doi"] else "")) if x) for a in known)
+        note = f"""THIS REPEATS AN EARLIER SEARCH ({p['repeat_of']}), to find what it missed. Make a new run with its own
+folder and leave the earlier run as it is. Do the whole literature search again, independently of it:
+- A query that finds more records than the tool returns (PubMed: 100) is cut off. Split it by publication
+  date until every part is returned completely, and read every part to the end. Follow the references of
+  the relevant articles. Say in the report which queries, if any, stayed incomplete.
+""" + (f"""- The database already has these {len(known)} articles for this analyte and interferent. Mark them "already in
+  the database" in the screening; do not put them into the DOI list, do not read them and write no row for
+  them. Everything else that is relevant belongs into this run, also articles the earlier run listed but
+  could not get.
+{listed}
+""" if known else "") + "\n" + note
     return (f"{skill_hint}\nuse this skill and prepare table for :\nanalyte: {p['analyte']}\ninterferent: {p['interferent']}\n"
             f"analytical performance specification: {p['aps']}{scope}\n{note}")
 
@@ -1193,6 +1279,24 @@ def find_archive_run(run_id):
         if run_id and d.get("run_id") == run_id:
             return os.path.dirname(f), d
     return None, None
+
+
+def known_articles(run_id):
+    """The articles the database has for the analyte and cause of this run."""
+    run_dir, d = find_archive_run(run_id)
+    if not run_dir:
+        return []
+    try:
+        p = run_proposal(run_dir)
+        folder, key = p["analyte_folder"], p["interferent_key"]
+    except (IA.Stop, OSError, ValueError, KeyError):         # no usable table in that run: go by the names
+        R = IA.load_registry()
+        hits = IA.find_analyte(R, [d.get("analyte"), os.path.basename(os.path.dirname(run_dir)).split("__")[0]])
+        folder = hits[0] if len(hits) == 1 else None
+        key = IA.slug(d.get("interferent") or "")
+    if not folder or not key:
+        return []
+    return NR.known_articles(ROOT, folder, key, IA.load_registry().TABLE_MAP[folder])
 
 
 def refetch_load():
@@ -1342,6 +1446,28 @@ def session_ready(model):
     rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
     cli_ok = (ready["agy"] and ready["agy_signed_in"]) if rt == "agy" else ((ready["gemini"] and ready["gemini_signed_in"]) if provider == "gemini" else (ready["claude"] and ready["signed_in"]))
     return bool(cli_ok and ready["pubmed"] and ready["crossref"] and ready["archive_tool"])
+
+
+def continue_now():
+    """The user does not want to wait for the manager's own next step: continue the run of the last session at once."""
+    with AUTO_LOCK:
+        st = research_state()
+        if st and st["running"]:
+            raise Problem("A research session is already running.")
+        run = ((research_view().get("session") or {}).get("run") or {})
+        if not run.get("run_id"):
+            raise Problem("There is no run to continue.")
+        if run.get("md_running"):
+            raise Problem("The PDF converter is still working on the new full texts. Try again when it has finished.")
+        if not session_ready(st.get("model") or ""):
+            raise Problem("A session cannot start now: look at the points at the top of this section (sign-in, search servers, archive tool).")
+        new = int(run.get("new_pdfs") or 0)
+        records = refetch_load()
+        if run["run_id"] in records:                     # its repeated download is read by this session
+            records[run["run_id"]].update(state="continued", new=new)
+            refetch_save(records)
+        apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "",
+                        "_auto": f"started by the user; {new} full text{'s' if new != 1 else ''} arrived after the last session"})
 
 
 def refetch_step():
@@ -1522,8 +1648,10 @@ def plan(body):
             warnings[-1] += " " + " ".join(cont)
         lines = [l.strip() for l in lines if "WARNING" not in l and not l.startswith("           ")]
         lines.append("Rows without any evidence (all 11 data fields empty) are removed before the import.")
+        if body.get("add_only"):
+            lines.append("No row that is in the database now is changed or removed.")
         body = dict(body, _source=source_print(body["path"]))
-        return new_plan(op, body, "Import a run of the archive", lines, warnings, LOCAL_ONLY)
+        return new_plan(op, body, "Add the new rows of a run" if body.get("add_only") else "Import a run of the archive", lines, warnings, LOCAL_ONLY)
 
     if op == "change_table":
         analyte, file = body["analyte"], body["file"]
@@ -1731,6 +1859,16 @@ def plan(body):
                             + ("." if concept in known else ", which is a new concept (it gets its own row in the matrix)."))
         return new_plan(op, body, "Rename an interference cause", lines, warnings, LOCAL_ONLY)
 
+    if op == "research" and body.get("repeat_of"):   # the names, the APS and the scope come from the earlier run
+        _, d = find_archive_run(body["repeat_of"])
+        if not d or not d.get("analyte") or not d.get("interferent"):
+            raise Problem("The earlier search was not found in the archive.")
+        scope = d.get("scope") or {}
+        given = (d.get("aps") or {}).get("text") or (f"%{d['aps']['percent']:g}" if isinstance((d.get("aps") or {}).get("percent"), (int, float)) else "")
+        body = {"op": op, "repeat_of": body["repeat_of"], "model": body.get("model"), "effort": body.get("effort"),
+                "analyte": d["analyte"], "interferent": d["interferent"], "aps": given,
+                **{k: scope[k] for k in ("sample_type", "date_range", "platforms") if isinstance(scope.get(k), str) and scope[k]}}
+
     if op == "research":
         ready = research_ready()
         st = research_state()
@@ -1776,6 +1914,12 @@ def plan(body):
                 except Problem:
                     body = {k: v for k, v in body.items() if k != "from_discovery"}
             lines += [f"{k.replace('_', ' ').capitalize()}: {body[k]}" for k in ("sample_type", "date_range", "platforms") if body.get(k)]
+            if body.get("repeat_of"):
+                n = len(known_articles(body["repeat_of"]))
+                lines += ["", f"This repeats the search {body['repeat_of']}, as a new run with its own folder; the earlier one stays as it is.",
+                          (f"The {n} article{'s' if n != 1 else ''} the database already has for this cause are not extracted again."
+                           if n else "The database has no article for this cause yet, so every article is extracted."),
+                          "When it is finished, \"Add new rows\" puts only what is new into the database.", ""]
         if rt == "agy":
             lines += [f"Model: {DV.agy_model_slug(model, effort)} (Antigravity CLI)", f"Effort: {DV.EFFORTS[effort] if effort else 'High (default for Antigravity)'}", "",
                       "Antigravity CLI runs your pipeline skill unattended: it searches PubMed and Crossref, screens the records,",
@@ -2651,6 +2795,11 @@ def apply_import(p):
         journal_clear()
         raise Problem("The import did not complete. Nothing was changed.")
     journal_clear()
+    if p.get("add_only"):
+        _, src, _ = IA.resolve_source(p["path"])
+        total = len(list(csv.DictReader(io.StringIO(IA.read_table(src, header())[0], newline=""))))
+        left, out = len(p.get("leave_out") or []), len(p.get("rejects") or [])
+        taken_save(p["path"], total - left - out, left)
 
 
 def apply_recover(p):
@@ -2815,6 +2964,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, screening(body))
             if self.path == "/api/signin":            # start Claude Code's own sign-in; the user finishes it in the browser
                 return self.send(200, start_signin())
+            if self.path == "/api/research/continue_now":
+                continue_now()
+                return self.send(200, research_view())
+            if self.path == "/api/new_rows":
+                return self.send(200, new_rows(body))
+            if self.path == "/api/taken":            # nothing of this run is new: do not list it as waiting any more
+                r = new_rows(body)
+                taken_save(body["path"], 0, r["summary"]["rows"])
+                return self.send(200, {"ok": True})
             if self.path == "/api/research/auto":    # switch the manager's own continuing off or on for the current run
                 run = ((research_view().get("session") or {}).get("run") or {})
                 if not run.get("run_id"):

@@ -259,10 +259,12 @@ function runItem(r) {
 			<div class="t">${esc(r.analyte || r.topic.split('__')[0])} · ${esc(r.interferent || r.topic.split('__')[1] || '')}</div>
 			<div class="s">${r.rows !== undefined ? `${plural(r.rows, 'row')}${r.status === 'update' ? ` (database has ${int(r.local_rows)})` : ''} · ` : ''}${r.aps !== null && r.aps !== undefined ? `APS ${esc(r.aps)} % · ` : ''}${esc(r.run)}${r.versions > 1 ? ` · ${r.versions} versions, latest used` : ''}${r.left_out && r.status !== 'rejected' ? ` · ${plural(r.left_out, 'row')} left out by the criteria` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</div>
 		</div>${r.unfinished && can ? '<span class="chip warn" title="The run\'s own record says its extraction is not finished. Continue it under Research before importing.">research unfinished</span>' : ''}<span class="chip ${cls}">${label}</span>
-		${can ? `<button class="btn primary" data-import="${esc(r.path)}">${r.status === 'update' ? 'Update…' : 'Import…'}</button>` : ''}</div>`;
+		${can && (r.status === 'update' || r.cause_in_database) ? `<button class="btn" data-import="${esc(r.path)}" title="${r.status === 'update' ? 'Put this table in place of the one in the database' : 'Choose analyte and cause yourself'}">${r.status === 'update' ? 'Replace table…' : 'Import…'}</button><button class="btn primary" data-addnew="${esc(r.path)}" title="Adds only articles the database does not have yet; nothing in it is changed">Add new rows…</button>`
+			: can ? `<button class="btn primary" data-import="${esc(r.path)}">Import…</button>` : ''}</div>`;
 }
 function bindRuns() {
 	for (const b of main.querySelectorAll('[data-import]')) b.onclick = () => importSheet(b.dataset.import);
+	for (const b of main.querySelectorAll('[data-addnew]')) b.onclick = () => importSheet(b.dataset.addnew, true);
 }
 
 function archiveView() {
@@ -573,7 +575,7 @@ async function saveDraft() {
 }
 
 /* ------------------------------------------------------------------ importing a run */
-async function importSheet(path) {
+async function importSheet(path, onlyNew = false) {
 	let p;
 	try {
 		p = await api(`/api/run?path=${encodeURIComponent(path)}`);
@@ -589,7 +591,9 @@ async function importSheet(path) {
 		const cause = causes.some((c) => c.key === chosen) ? chosen : NEW;
 		const others = !isNewAnalyte && cause !== NEW ? (p.tables_by_cause[folder]?.[cause] || []) : [];
 		const keep = (id, fallback) => esc($(`#${id}`)?.value ?? fallback ?? '');
-		openSheet(`<h2>Import from the archive</h2>
+		const known = others.length > 0 || (p.registered && !isNewAnalyte && cause !== NEW);          // the database has evidence for this cause
+		const only = known && ($('#only')?.checked ?? onlyNew);
+		openSheet(`<h2>${onlyNew ? 'Add the new rows of this run' : 'Import from the archive'}</h2>
 			<p class="caption mono" style="margin:0">${esc(p.table)} · ${plural(p.rows, 'row')}</p>
 			<div class="field"><label for="an">Analyte (the run says “${esc(p.analyte_label)}”)</label><select id="an">
 				${p.analytes.map((a) => `<option value="${esc(a.folder)}" ${a.folder === folder ? 'selected' : ''}>${esc(a.component)} · ${esc(a.system)} (APS ${esc(a.aps)} %)</option>`).join('')}
@@ -610,11 +614,13 @@ async function importSheet(path) {
 				<div class="field"><label for="key">Key</label><input id="key" value="${keep('key', p.new_key)}"></div>
 				<div class="field"><label for="concept">Concept (links the cause across analytes)</label><input id="concept" list="concepts" value="${keep('concept', p.concept_guess)}"><datalist id="concepts">${p.concepts.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div></div>
 				<div class="field"><label for="cname">Canonical name, in English</label><input id="cname" value="${keep('cname', p.new_name)}"></div>` : ''}
-			${others.length ? `<div class="note">This cause already has ${plural(others.length, 'other table')}: ${esc(others.join(', '))}. If they hold the same studies, the evidence would be counted twice.</div>
+			${known ? `<label class="check"><input type="checkbox" id="only" ${only ? 'checked' : ''}> Add only what is new: articles the database already has for this cause are left out, and no row in it is changed.</label>` : ''}
+			${others.length && !only ? `<div class="note">This cause already has ${plural(others.length, 'other table')}: ${esc(others.join(', '))}. If they hold the same studies, the evidence would be counted twice.</div>
 				<label class="check"><input type="checkbox" id="dup" ${$('#dup')?.checked ? 'checked' : ''}> They hold different studies. Import this as an additional table.</label>` : ''}
 			<div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Screen and review…</button></div>`);
 		$('#an').onchange = draw;
 		$('#cause').onchange = draw;
+		if ($('#only')) $('#only').onchange = draw;
 		specimenHint('system', 'system-hint');
 		$('#ok').onclick = () => {
 			const v = (id) => $(`#${id}`)?.value.trim();
@@ -626,10 +632,64 @@ async function importSheet(path) {
 			const missing = Object.entries(op).filter(([k, x]) => k !== 'synonyms' && (x === '' || x === undefined)).map(([k]) => k.replace(/_/g, ' '));
 			if (missing.length) return alert(`Please fill in: ${missing.join(', ')}`);
 			const target = { kind: 'run', path, analyte_folder: op.analyte_folder, component: op.component, prefix: op.prefix, synonyms: op.synonyms, aps: op.aps, system: op.system, interferent_key: op.interferent_key, concept: op.concept };
+			if (only) return newRowsSheet(op, target);
 			screenSheet(target, (rejects) => review({ ...op, rejects }, { confirmLabel: 'Import to this Mac' }), { intro: 'Rows that fail a rejection criterion are left out of the import and archived with their reasons. The rows that pass go into the database folder.' });
 		};
 	};
 	draw();
+}
+
+/** Which articles of a run the database does not have yet. The user decides article by article; the
+    rows that are taken are then screened like any other import. */
+const NEW_STATES = {
+	new: ['New articles', 'No row of this analyte comes from them.'],
+	other_cause: ['In the database under another cause only', 'Their rows for this cause are new; a row with the very same numbers is left out.'],
+	maybe: ['Probably in the database already', 'Year and title agree with an article under this cause, but the identifiers do not. Tick one only if it is another article.'],
+	removed: ['Taken out of this table earlier', 'These rows were in the database and were removed. They stay out unless you tick them.'],
+	covered: ['In the database already', 'The database has rows from these articles for this cause.']
+};
+async function newRowsSheet(op, target) {
+	openSheet('<h2><span class="spin"></span>Comparing…</h2><p class="caption">Looking for articles the database does not have yet.</p>', true);
+	let r;
+	try {
+		r = await api('/api/new_rows', { path: op.path, analyte_folder: op.analyte_folder, interferent_key: op.interferent_key });
+	} catch (e) {
+		return alertSheet('The comparison could not run', e.message);
+	}
+	const line = (a, i) => {
+		const more = [a.same ? `${plural(a.same, 'row')} with the same numbers left out` : '', a.left_out_before ? `${plural(a.left_out_before, 'row')} rejected earlier` : '', a.db_rows ? `database: ${plural(a.db_rows, 'row')} in ${a.db_tables.join(', ')}` : ''].filter(Boolean).join(' · ');
+		const text = `<div><div><strong>${esc(a.label || a.doi)}</strong></div><div class="why">${plural(a.free.length, 'row')} to add${more ? ` · ${esc(more)}` : ''}</div>${a.doi ? `<div class="ctx mono">${esc(a.doi)}</div>` : ''}</div>`;
+		return `<label class="srow"><input type="checkbox" data-article="${i}" ${a.add ? 'checked' : ''} ${a.free.length ? '' : 'disabled'}>${text}</label>`;
+	};
+	const parts = Object.entries(NEW_STATES).map(([state, [title, why]]) => {
+		const list = r.articles.map((a, i) => [a, i]).filter(([a]) => a.state === state);
+		if (!list.length) return '';
+		const body = `<p class="caption" style="margin:0 0 8px">${esc(why)}</p><div class="srows">${list.map(([a, i]) => line(a, i)).join('')}</div>`;
+		return state === 'covered' ? `<details class="more"><summary>${esc(title)} (${list.length})</summary>${body}</details>` : `<h3>${esc(title)} <span class="muted" style="font-weight:400">(${list.length})</span></h3>${body}`;
+	}).join('');
+	openSheet(`<p class="caption" style="margin:0">Compared by article · nothing is changed yet</p><h2>${esc(r.label)}</h2>
+		<p><strong>${plural(r.summary.rows, 'row')}</strong> from ${plural(r.summary.articles, 'article')}: <strong id="picked"></strong></p>
+		${r.summary.new_rows ? '' : '<div class="note" id="nothing-new">Nothing in this run is new for the database. “Nothing to add” takes it off the list of waiting runs, until the run gets a newer table.</div>'}
+		${parts}
+		<div class="sheet-actions"><button class="btn" data-close>Cancel</button>${r.summary.new_rows ? '' : '<button class="btn" id="taken">Nothing to add</button>'}<button class="btn primary" id="ok">Screen and review…</button></div>`, true);
+	const picked = () => new Set([...sheetBody.querySelectorAll('[data-article]')].filter((el) => el.checked).flatMap((el) => r.articles[Number(el.dataset.article)].free));
+	const count = () => { const n = picked().size; $('#picked').textContent = `${plural(n, 'row')} will be added`; $('#ok').disabled = !n; };
+	for (const el of sheetBody.querySelectorAll('[data-article]')) el.onchange = count;
+	count();
+	if ($('#taken')) $('#taken').onclick = async () => {
+		try {
+			await api('/api/taken', { path: op.path, analyte_folder: op.analyte_folder, interferent_key: op.interferent_key });
+		} catch (e) {
+			return alertSheet('This could not be noted', e.message);
+		}
+		closeSheet();
+		refresh(true);
+	};
+	$('#ok').onclick = () => {
+		const take = picked();
+		const leave_out = Array.from({ length: r.summary.rows }, (_, i) => i + 1).filter((n) => !take.has(n));
+		screenSheet({ ...target, leave_out }, (rejects) => review({ ...op, add_only: true, leave_out, rejects }, { confirmLabel: 'Add to this Mac' }), { intro: 'Only the rows that would be added are screened. Rows that fail a rejection criterion are left out and archived with their reasons.' });
+	};
 }
 
 /* ------------------------------------------------------------------ plan usage and completion (both search sections) */
@@ -849,7 +909,13 @@ async function researchView(keepForm = false) {
 	// runs with a table whose full texts did not all arrive: they can be tried again at any time
 	const refetch = R.refetch || {};
 	const fetching = (id) => ['fetching', 'waiting'].includes(refetch[id]?.state);
-	const incomplete = (archive || []).filter((r) => r.run_id && r.status !== 'no_table' && (r.fulltexts?.missing || fetching(r.run_id))).sort((a, b) => String(b.created || '').localeCompare(String(a.created || '')));
+	// every earlier search, newest first; of the same analyte and interferent the newest stands for all
+	const pairs = new Map();
+	for (const r of [...(archive || [])].filter((x) => x.run_id && x.analyte && x.interferent && typeof x.aps === 'number').sort((x, y) => String(y.created || '').localeCompare(String(x.created || '')))) {
+		const k = `${plainName(r.analyte)}|${plainName(r.interferent)}`;
+		if (pairs.has(k)) pairs.get(k).push(r); else pairs.set(k, [r]);
+	}
+	const past = [...pairs.values()].flat();
 	const refetchNote = (id) => {
 		const f = refetch[id];
 		if (!f) return '';
@@ -859,6 +925,8 @@ async function researchView(keepForm = false) {
 	};
 	const live = $('#live');
 	const atEnd = live ? live.scrollTop + live.clientHeight >= live.scrollHeight - 30 : true;
+	const find = document.activeElement?.id === 'past-find' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+	const pastTop = $('#past .list')?.scrollTop || 0;
 	const title = running ? '<span class="spin"></span>Session running' : se?.state === 'done' ? 'Last session: finished' : se?.state === 'stopped' ? 'Last session: stopped' : 'Last session: ended without a result';
 	const what = se ? (se.params.continue_run ? `Continuing ${esc(se.params.continue_run)}` : `${esc(se.params.analyte)} · ${esc(se.params.interferent)} · APS ${esc(se.params.aps)}`) : '';
 	const field = (id, key, label, placeholder = '', cls = '') => `<div class="field ${cls}"><label for="${id}">${label}</label><input id="${id}" data-f="${key}" placeholder="${esc(placeholder)}" value="${esc(form?.[key] || '')}"></div>`;
@@ -878,11 +946,13 @@ async function researchView(keepForm = false) {
 			${completionBlock(se.completion)}
 			<pre class="live" id="live">${esc(se.lines.join('\n\n')) || 'Starting…'}</pre>
 			${!running && se.auto && (se.auto.text || se.auto.off) ? `<div class="note" id="auto-note" style="margin-top:12px">${esc(se.auto.text || 'Continuing by itself is switched off for this run.')}${se.auto.count ? ` Continued by the manager ${esc(se.auto.count)} of at most ${esc(se.auto.limit)} times.` : ''}
+				${se.auto.action === 'continue' ? ' The manager starts the session within a minute.' : ''}
+				${se.run?.run_id && ['wait', 'continue', 'needs_user'].includes(se.auto.action) ? ' <button type="button" class="btn" id="continue-now">Continue now</button>' : ''}
 				${se.run?.run_id && ['wait', 'continue'].includes(se.auto.action) ? ' <button type="button" class="linklike" id="auto-off">Do not continue by itself</button>' : ''}${se.auto.off ? ' <button type="button" class="linklike" id="auto-on">Continue by itself again</button>' : ''}</div>` : ''}
 			<div class="row-actions" style="margin-top:12px">
 				${running ? '<button class="btn danger" id="stop">Stop the session…</button>' : '<button class="btn" id="toarchive">Open “New from archive”</button>'}
 				${!running && se.run?.missing && !fetching(se.run.run_id) ? `<button class="btn" data-refetch="${esc(se.run.run_id)}">Try the ${plural(se.run.missing, 'missing full text')} again…</button>` : ''}
-				${!running ? '<button class="btn" id="again">Search again…</button>' : ''}
+				${!running && se.run?.run_id ? `<button class="btn" data-again="${esc(se.run.run_id)}">Search again…</button>` : ''}
 				${refetchNote(se.run?.run_id) ? `<span class="chip ${fetching(se.run.run_id) ? 'new' : ''}" id="refetch-note">${refetchNote(se.run.run_id)}</span>` : ''}
 				${se.result ? `<span class="caption" title="Counted against the limits of your Claude plan (the bars above). Nothing is charged per session.">Uses your Claude plan · no extra charge</span>` : ''}
 			</div></div>` : ''}
@@ -896,15 +966,33 @@ async function researchView(keepForm = false) {
 			${field('r-dr', 'date_range', 'Date range (optional)', '2000-2026')}
 			${field('r-pl', 'platforms', 'Platforms (optional)', '', 'full')}
 			</div><div class="row-actions" style="margin-top:16px"><button class="btn primary" id="start">Review and start…</button><span class="caption">Nothing starts until you confirm.</span></div></div></div>
-		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : r.unfinished ? 'extraction not finished' : 'report not written yet'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}
-		${incomplete.length ? `<details class="section more" id="incomplete" ${view.openIncomplete ? 'open' : ''}><summary>Runs with missing full texts (${incomplete.length})</summary>
-			<p class="caption">Try them again once the cause is solved: a new version of the Full-Text Fetcher, a publisher key, or your university network. Only the missing ones are fetched.</p>
-			<div class="list">${incomplete.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div>${refetchNote(r.run_id) ? `<div class="s">${refetchNote(r.run_id)}</div>` : ''}</div>
-				<span class="chip">${esc(r.fulltexts.downloaded)} of ${esc(r.fulltexts.total)} full texts</span>
-				${r.fulltexts.new && !fetching(r.run_id) ? `<button class="btn" data-continue="${esc(r.run_id)}" title="${plural(r.fulltexts.new, 'full text')} arrived after the last table">Continue…</button>` : ''}
-				${fetching(r.run_id) ? '<span class="chip new">in progress</span>' : `<button class="btn" data-refetch="${esc(r.run_id)}">Try again…</button>`}</div>`).join('')}</div></details>` : ''}`}`;
+		${unfinished.length ? `<div class="section"><h2>Unfinished runs</h2><div class="list">${unfinished.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.analyte || r.topic)} · ${esc(r.interferent || '')}</div><div class="s mono">${esc(r.run_id)}</div></div><span class="chip">${r.status === 'no_table' ? 'no extraction table yet' : r.unfinished ? 'extraction not finished' : 'report not written yet'}</span><button class="btn" data-continue="${esc(r.run_id)}">Continue…</button></div>`).join('')}</div></div>` : ''}`}
+		${past.length ? `<div class="section" id="past"><h2>Past searches (${past.length})</h2>
+			<p class="caption">Search again starts a new run for the same analyte and interferent. Articles the database already has are not extracted again; afterwards “Add new rows” puts only what is new into the database.</p>
+			<div class="row-actions" style="margin-bottom:10px"><input id="past-find" placeholder="Find an analyte or interferent" value="${esc(view.pastFind || '')}" style="flex:0 1 340px;padding:8px 10px"><label class="check"><input type="checkbox" id="past-missing" ${view.pastMissing ? 'checked' : ''}> Only with missing full texts</label></div>
+			<div class="list" style="max-height:560px;overflow:auto">${past.map((r) => {
+				const [cls, label] = RUN_CHIP[r.status] || ['', r.status];
+				const f = r.fulltexts || {};
+				const waits = (r.status === 'update' || (r.status === 'new' && r.cause_in_database));
+				return `<div class="item" data-past="${esc(plainName(`${r.analyte} ${r.interferent}`))}" data-missing="${f.missing ? 1 : ''}"><div class="grow"><div class="t">${esc(r.analyte)} · ${esc(r.interferent)}</div>
+					<div class="s">${esc(String(r.created || '').slice(0, 10))} · APS ${esc(r.aps)} %${f.total ? ` · ${esc(f.downloaded)} of ${esc(f.total)} full texts` : ''}${refetchNote(r.run_id) ? ` · ${refetchNote(r.run_id)}` : ''}</div></div>
+				<span class="chip ${cls}">${label}</span>
+				${fetching(r.run_id) ? '<span class="chip new">fetching</span>' : f.missing ? `<button class="btn" data-refetch="${esc(r.run_id)}" title="Try the ${plural(f.missing, 'missing full text')} again; the literature is not searched again">Fetch missing…</button>` : ''}
+				${f.new && !fetching(r.run_id) && r.status !== 'no_table' ? `<button class="btn" data-continue="${esc(r.run_id)}" ${running ? 'disabled' : ''} title="${plural(f.new, 'full text')} arrived after the last table">Continue…</button>` : ''}
+				${waits ? `<button class="btn" data-addnew="${esc(r.path)}">Add new rows…</button>` : ''}
+				<button class="btn" data-again="${esc(r.run_id)}" ${running ? 'disabled title="A session is running; one at a time"' : ''}>Search again…</button></div>`;
+			}).join('')}</div><p class="caption" id="past-none" hidden>No search matches.</p></div>` : ''}`;
 	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
 	for (const [id, off] of [['#auto-off', true], ['#auto-on', false]]) if ($(id)) $(id).onclick = async () => { await api('/api/research/auto', { off }); researchView(true); };
+	if ($('#continue-now')) $('#continue-now').onclick = async (e) => {
+		e.target.disabled = true;
+		try {
+			await api('/api/research/continue_now', {});
+		} catch (err) {
+			alertSheet('The session could not start', err.message);
+		}
+		researchView(true);
+	};
 	if ($('#stop')) $('#stop').onclick = () => review({ op: 'research_stop' }, { danger: true, confirmLabel: 'Stop', after: () => researchView(true) });
 	if ($('#toarchive')) $('#toarchive').onclick = async () => { archive = null; await refresh(true); go({ name: 'archive' }); };
 	const startOp = (op) => review(op, { confirmLabel: 'Start', after: () => { view.from = null; return view.name === 'research' ? researchView(true) : go({ name: 'research' }); } });
@@ -912,14 +1000,22 @@ async function researchView(keepForm = false) {
 	if ($('#from-back')) $('#from-back').onclick = () => go({ name: 'discovery', id: view.from.id });
 	for (const el of main.querySelectorAll('[data-continue]')) el.onclick = () => startOp({ op: 'research', continue_run: el.dataset.continue, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' });
 	for (const el of main.querySelectorAll('[data-refetch]')) el.onclick = () => review({ op: 'refetch', run_id: el.dataset.refetch, model: $('#r-model')?.value || se?.params?.model || '', effort: $('#r-effort')?.value || se?.params?.effort || '' }, { confirmLabel: 'Try again', after: () => researchView(true) });
-	if ($('#incomplete')) $('#incomplete').ontoggle = (e) => { view.openIncomplete = e.target.open; };
-	// the same search once more: the form is filled in, and nothing starts before "Review and start"
-	if ($('#again')) $('#again').onclick = async () => {
-		const p = se.params;
-		view.prefill = { analyte: p.analyte || se.run?.analyte || '', interferent: p.interferent || se.run?.interferent || '', aps: p.aps || (se.run?.aps != null ? `%${se.run.aps}` : ''), model: p.model || '', effort: p.effort || '', sample_type: p.sample_type || '', date_range: p.date_range || '', platforms: p.platforms || '' };
-		await researchView();
-		$('#start')?.scrollIntoView({ block: 'center' });
+	// the same search once more, as a new run: model and effort as chosen in the form
+	for (const el of main.querySelectorAll('[data-again]')) el.onclick = () => startOp({ op: 'research', repeat_of: el.dataset.again, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' });
+	for (const el of main.querySelectorAll('[data-addnew]')) el.onclick = () => importSheet(el.dataset.addnew, true);
+	const sift = () => {
+		view.pastFind = $('#past-find').value;
+		view.pastMissing = $('#past-missing').checked;
+		const words = plainName(view.pastFind).split(' ').filter(Boolean);
+		let n = 0;
+		for (const el of main.querySelectorAll('[data-past]')) {
+			el.hidden = !(words.every((w) => el.dataset.past.includes(w)) && (!view.pastMissing || el.dataset.missing));
+			n += el.hidden ? 0 : 1;
+		}
+		$('#past-none').hidden = n > 0;
 	};
+	if ($('#past')) { $('#past-find').oninput = sift; $('#past-missing').onchange = sift; sift(); $('#past .list').scrollTop = pastTop; }
+	if (find && $('#past-find')) { $('#past-find').focus({ preventScroll: true }); $('#past-find').setSelectionRange(...find); }
 	if (R.gemini_quota?.windows?.length && !GQUOTA?.windows?.length) GQUOTA = R.gemini_quota;
 	bindModelField();
 	bindUsageCard();

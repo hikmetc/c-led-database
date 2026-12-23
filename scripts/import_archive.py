@@ -311,6 +311,9 @@ def main():
     ap.add_argument("--allow-duplicate-cause", action="store_true")
     ap.add_argument("--screen", action="store_true")
     ap.add_argument("--reject-json")
+    ap.add_argument("--add-only", action="store_true",
+                    help="only add rows: a table that is there keeps every row it has, and the rows of this run are added to it")
+    ap.add_argument("--leave-out-json", help="with --add-only: numbers of rows that are not taken because their article is in the database already")
     args = ap.parse_args()
     interactive = sys.stdin.isatty()
 
@@ -352,10 +355,22 @@ def main():
                 rejected.append({"row": res["row"], "criteria": "; ".join(f"{e['no']} {e['code']}" for e in res["reject"]),
                                  "reason": " | ".join(e["detail"] for e in res["reject"]), "decided": "automatic"})
     rejected_entries = []
-    if rejected:
+    dest = os.path.join(ROOT, folder, "database", dest_name)
+    # rows of articles the database already has: not rejected (nothing is wrong with them), only not taken
+    leave_out = set(json.load(open(args.leave_out_json, encoding="utf-8"))) if args.add_only and args.leave_out_json else set()
+    added = None
+    if args.add_only:
+        all_rows = [row for row in csv.reader(io.StringIO(text, newline="")) if row]
+        if any(not (1 <= int(i) < len(all_rows)) for i in leave_out):
+            raise Stop("the list of rows to leave out does not match the table; compare it again")
+        gone = {int(r["row"]) for r in rejected} | {int(i) for i in leave_out}
+        added = sum(1 for i in range(1, len(all_rows)) if i not in gone and any((v or "").strip() for v in all_rows[i]))
+        if not added:
+            raise Stop("no row of this run is new, so there is nothing to add")
+    if rejected or leave_out:
         # numbered as the screening numbers them (csv.DictReader): a blank line is not a row
         all_rows = [row for row in csv.reader(io.StringIO(text, newline="")) if row]
-        drop = {int(r["row"]) for r in rejected}
+        drop = {int(r["row"]) for r in rejected} | {int(i) for i in leave_out}
         if any(not (1 <= i < len(all_rows)) for i in drop):
             raise Stop("the list of rejected rows does not match the table; screen it again")
         today = datetime.date.today().isoformat()
@@ -371,9 +386,15 @@ def main():
         if n_rows == 0:
             raise Stop(f"every one of the {n_source} rows is rejected by the screening, so there is nothing to import")
 
-    dest = os.path.join(ROOT, folder, "database", dest_name)
     updating = os.path.exists(dest)
     old_rows = None
+    if args.add_only and updating:                       # the rows that are there stay as they are, byte for byte
+        old_raw = open(dest, encoding="utf-8-sig", newline="").read()
+        end = "\r\n" if "\r\n" in old_raw else "\n"
+        buf = io.StringIO(newline="")
+        csv.writer(buf, lineterminator=end).writerows([row for row in csv.reader(io.StringIO(text, newline="")) if row][1:])
+        text = old_raw + ("" if old_raw.endswith(("\n", "\r")) else end) + buf.getvalue()
+        n_rows = sum(1 for r in list(csv.reader(io.StringIO(text, newline="")))[1:] if any((v or "").strip() for v in r))
     if updating:
         old_text = open(dest, encoding="utf-8-sig").read()
         if old_text.replace("\r\n", "\n") == text.replace("\r\n", "\n"):
@@ -389,13 +410,17 @@ def main():
     say("Import plan")
     say("=" * 72)
     say(f"  source table     : {table}")
-    say(f"  rows             : {n_rows}" + (f"   (replaces {old_rows} rows of the current version)" if updating else ""))
+    if args.add_only:
+        say(f"  new rows         : {added}" + (f"   (added to the {old_rows} rows of the table, which stay as they are)" if updating else ""))
+        say(f"  left out         : {len(leave_out)} rows whose article or result is in the database already")
+    else:
+        say(f"  rows             : {n_rows}" + (f"   (replaces {old_rows} rows of the current version)" if updating else ""))
     if rejected_entries:
         by = {}
         for e in rejected_entries:
             for c in e["criteria"].split("; "):
                 by[c] = by.get(c, 0) + 1
-        say(f"  rejected         : {len(rejected_entries)} of {n_rows + len(rejected_entries)} source rows do not pass the screening and are left out"
+        say(f"  rejected         : {len(rejected_entries)} of {(added if args.add_only else n_rows) + len(rejected_entries)} source rows do not pass the screening and are left out"
             " (archived with their reasons in meta/rejected_rows.csv)")
         for c, n in sorted(by.items(), key=lambda x: -x[1]):
             say(f"      {n:4d}  criterion {c}")
@@ -422,7 +447,9 @@ def main():
         if old_rows is not None and n_rows < old_rows:
             say(f"  WARNING: the new version has FEWER rows ({n_rows}) than the table it replaces ({old_rows}). "
                 f"{old_rows - n_rows} rows would disappear. Make sure this version is a complete table and not an addendum.")
-    if same_cause:
+    if same_cause and args.add_only:
+        say(f"  NOTE: this cause also has {len(same_cause)} other table(s): {', '.join(same_cause)}. They are not changed.")
+    elif same_cause:
         say(f"  WARNING: this interferent already has {len(same_cause)} other table(s): {', '.join(same_cause)}\n"
             "           If they hold the same studies, the evidence would be counted twice.")
         if not args.allow_duplicate_cause:
@@ -532,8 +559,9 @@ def main():
         return 1
 
     label = new_cause[0] if new_cause else R.CANON[folder][key][0]
-    verb = "Update" if updating else "Add"
-    msg = f"{verb} evidence: {folder} / {label} ({imported} rows)\n\nSource run: {params.get('run_id') or os.path.splitext(src_name)[0]}\nSource table: {src_name}"
+    verb = "Update" if updating and not args.add_only else "Add"
+    count = f"{imported - (old_rows or 0)} new rows" if args.add_only else f"{imported} rows"
+    msg = f"{verb} evidence: {folder} / {label} ({count})\n\nSource run: {params.get('run_id') or os.path.splitext(src_name)[0]}\nSource table: {src_name}"
     if new_analyte:
         msg += f"\nNew analyte: {folder} (prefix {prefix}, APS {new_analyte['aps_percent']} %)"
     if args.commit_only:
