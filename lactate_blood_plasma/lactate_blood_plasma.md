@@ -22,11 +22,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 10 |
 | Evidence tables | 10 |
-| Evidence rows | 568 |
+| Evidence rows | 570 |
 | Rows with a numeric percent change (plottable) | 422 |
 | Rows exceeding the 12.0% APS | 202 |
 | Rows within the 12.0% APS | 220 |
-| Rows that cannot be judged against it | 146 |
+| Rows that cannot be judged against it | 148 |
 | Rows with a DOI | 522 |
 | Rows with a PubMed ID | 0 |
 
@@ -38,7 +38,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 22 |
-| `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 20 |
+| `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |

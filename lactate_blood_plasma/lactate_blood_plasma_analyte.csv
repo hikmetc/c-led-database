@@ -1,2 +1,2 @@
 analyte_id,analyte_folder,component,system,kind_of_property,unit,aps_percent,aps_type,aps_kind,aps_absolute,aps_absolute_unit,abs_unit,aps_note,synonyms,interferent_count,evidence_tables,evidence_rows
-lac,lactate_blood_plasma,Lactate,"plasma, blood",substance concentration,mmol/L,12.0,"allowable bias (relative), user-selected",percent,,,mmol/L,https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac,,10,10,568
+lac,lactate_blood_plasma,Lactate,"plasma, blood",substance concentration,mmol/L,12.0,"allowable bias (relative), user-selected",percent,,,mmol/L,https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac,,10,10,570
