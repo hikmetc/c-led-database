@@ -247,6 +247,7 @@ CANON = {
  "collection_tube_and_anticoagulant": ("Collection tube and anticoagulant", "collection_tube"),
  "liquid_sodium_heparin_dilution": ("Liquid sodium heparin dilution", "heparin contamination"),
  "perchloric_acid": ("Perchloric acid", "Perchloric acid"),
+ "delayed_sample_processing_and_room_temperature_storage": ("Delayed sample processing and room-temperature storage", "Delayed sample processing and room-temperature storage"),
 },
 }
 
@@ -416,6 +417,7 @@ TABLE_MAP = {
  "lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv": "collection_tube_and_anticoagulant",
  "lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv": "liquid_sodium_heparin_dilution",
  "lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv": "perchloric_acid",
+ "lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv": "delayed_sample_processing_and_room_temperature_storage",
 },
 }
 

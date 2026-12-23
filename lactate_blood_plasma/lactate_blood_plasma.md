@@ -20,20 +20,21 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 6 |
-| Evidence tables | 6 |
-| Evidence rows | 102 |
-| Rows with a numeric percent change (plottable) | 75 |
-| Rows exceeding the 12.0% APS | 24 |
-| Rows within the 12.0% APS | 51 |
-| Rows that cannot be judged against it | 27 |
-| Rows with a DOI | 90 |
+| Interference causes | 7 |
+| Evidence tables | 7 |
+| Evidence rows | 511 |
+| Rows with a numeric percent change (plottable) | 386 |
+| Rows exceeding the 12.0% APS | 186 |
+| Rows within the 12.0% APS | 200 |
+| Rows that cannot be judged against it | 125 |
+| Rows with a DOI | 499 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
+| `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `Delayed sample processing and room-temperature storage` | 409 |
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `low sample volume` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `Venous stasis` | 10 |
@@ -44,6 +45,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 6 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 7 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
