@@ -83,6 +83,14 @@ def slug(s):
     return re.sub(r"_+", "_", re.sub(r"[^a-z0-9]+", "_", (s or "").lower())).strip("_")
 
 
+def concept_id(value, known):
+    """A concept as it is filed: one that is in use stays as it is written there, so that the cause is
+    linked with it; a new one gets the plain form (lower case, words joined by "_"). It becomes part
+    of a web address, where a "/" or a "?" would break the page."""
+    value = (value or "").strip()
+    return value if value in known else {slug(k): k for k in known}.get(slug(value), slug(value))
+
+
 def pystr(s):
     return json.dumps(s, ensure_ascii=False)
 
@@ -278,7 +286,7 @@ def decide_interferent(R, args, params, folder, dest_name, interactive, is_new_a
     concepts = sorted({c for a in R.CANON.values() for _, c in a.values()})
     name = args.interferent_name or ask("Canonical name of the interferent, in English", scope.get("interferent_original") or label.capitalize(), interactive)
     if args.concept:
-        concept = args.concept
+        concept = concept_id(args.concept, concepts)
     else:
         say("\nConcepts in use (reuse one where the cause is the same; that is what links analytes):")
         say("  " + ", ".join(concepts))

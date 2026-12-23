@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import { conceptPath } from '$lib/conceptpath.js';
 	import { getSite } from '$lib/context';
 	import { rowDetail, type RowDetail } from '$lib/data/queries';
 	import { defaultSpec, judgeRow, percentSpec, sameSpec, standardChange, type ApsSpec } from '$lib/aps';
@@ -133,7 +134,7 @@
 		</div>
 		<p class="caption links">
 			{#if analyte}<a href="{base}/analyte/{analyte.analyte_id}/">{analyte.component}</a>{/if}
-			{#if interferent} · <a href="{base}/interferent/{interferent.interferent_id}/">{interferent.interferent_canonical}</a> · <a href="{base}/concept/{interferent.concept}/">{f.humanize(interferent.concept)} across analytes</a>{/if}
+			{#if interferent} · <a href="{base}/interferent/{interferent.interferent_id}/">{interferent.interferent_canonical}</a> · <a href="{base}/concept/{conceptPath(interferent.concept)}/">{f.humanize(interferent.concept)} across analytes</a>{/if}
 			{#if heading === 'h2'} · <a href={permalink}>Open as a page</a>{/if}
 		</p>
 

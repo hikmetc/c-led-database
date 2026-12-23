@@ -493,7 +493,7 @@ def screening(body):
         exclude, label = None if body.get("leave_out") is not None else dest_name, os.path.basename(src)
         # the concept of the cause the run is filed under (it decides how criterion 22 treats the specimen)
         key = body.get("interferent_key")
-        concept = body.get("concept") or (R.CANON.get(folder, {}).get(key, (None, None))[1] if key else None)
+        concept = (IA.concept_id(body["concept"], {c for a in R.CANON.values() for _, c in a.values()}) if body.get("concept") else None) or (R.CANON.get(folder, {}).get(key, (None, None))[1] if key else None)
     else:
         folder, file = body["analyte"], body["file"]
         raw, _ = read_table_file(table_path(folder, file))

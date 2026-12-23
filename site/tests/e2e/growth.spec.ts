@@ -47,3 +47,11 @@ test('its interferent and concept pages exist too', async ({ page }) => {
 	expect((await page.goto('concept/fixture_concept/'))!.status()).toBe(200);
 	await expect(page.getByRole('heading', { level: 1, name: 'Fixture concept' })).toBeVisible();
 });
+
+test('a concept with a slash in its name has a page, and the links lead to it', async ({ page }) => {
+	await page.goto('interferent/zz.fixture_slash/');
+	await page.getByTestId('concept-link').click();
+	await expect(page).toHaveURL(/\/concept\/fixture_slash_concept\/$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Fixture / slash concept?' })).toBeVisible();
+	expect((await page.goto('concept/fixture_slash_concept/'))!.status()).toBe(200);
+});

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import { conceptPath } from '$lib/conceptpath.js';
 	import { page } from '$app/state';
 	import { getSite } from '$lib/context';
 	import type { SlimRow } from '$lib/types';
@@ -15,7 +16,7 @@
 	import NotFound from '$lib/components/NotFound.svelte';
 
 	const site = getSite();
-	const concept = $derived(site.index?.conceptById.get(page.params.concept ?? '') ?? null);
+	const concept = $derived(site.index?.concepts.find((c) => conceptPath(c.concept) === page.params.concept) ?? null);
 	let rows = $state<SlimRow[]>([]);
 	let status = $state<'loading' | 'ready' | 'error'>('loading');
 	let error = $state('');

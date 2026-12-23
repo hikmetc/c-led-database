@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
+	import { conceptPath } from '$lib/conceptpath.js';
 	import { getSite } from '$lib/context';
 	import { matrixCells, type MatrixCell } from '$lib/data/queries';
 	import * as f from '$lib/format';
@@ -35,7 +36,7 @@
 		const q = shares.get(`${concept}|${analyteId}`);
 		const share = q && q.plottable > 0 ? q.exceeds / q.plottable : null;
 		const bin = share === null ? null : Math.min(4, Math.floor(share * 5));
-		const href = list.length === 1 ? `${base}/interferent/${list[0].interferent_id}/` : `${base}/concept/${concept}/#${analyteId}`;
+		const href = list.length === 1 ? `${base}/interferent/${list[0].interferent_id}/` : `${base}/concept/${conceptPath(concept)}/#${analyteId}`;
 		return { n, q, share, bin, href, causes: list.length };
 	}
 	function describe(conceptLabel: string, analyte: string, c: NonNullable<ReturnType<typeof cell>>) {
@@ -104,7 +105,7 @@
 			<tbody>
 				{#each index.concepts as c, r (c.concept)}
 					<tr>
-						<th scope="row"><a href="{base}/concept/{c.concept}/">{c.label}</a></th>
+						<th scope="row"><a href="{base}/concept/{conceptPath(c.concept)}/">{c.label}</a></th>
 						{#each index.analytes as a, ci (a.analyte_id)}
 							{@const x = cell(c.concept, a.analyte_id)}
 							<td>

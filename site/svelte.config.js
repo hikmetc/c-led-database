@@ -1,6 +1,7 @@
 import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import fs from 'node:fs';
+import { conceptPath } from './src/lib/conceptpath.js';
 
 // CLED_VARIANT builds the same code against a different copy of the data (used by the
 // growth test, which adds a fake analyte to the data and changes no code).
@@ -22,7 +23,7 @@ function entries() {
 		out.push(`/interferent/${i.interferent_id}/`);
 		concepts.add(i.concept);
 	}
-	for (const c of concepts) out.push(`/concept/${c}/`);
+	for (const c of concepts) out.push(`/concept/${conceptPath(c)}/`);
 	return out;
 }
 

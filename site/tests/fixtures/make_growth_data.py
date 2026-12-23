@@ -29,15 +29,17 @@ def write(table, rel, row_group):
     pq.write_table(table, path, compression="zstd", row_group_size=row_group)
     return os.path.getsize(path)
 
-# fake rows: one existing concept shared with real analytes, one concept of its own
+# fake rows: one existing concept shared with real analytes, one concept of its own, and one whose
+# name holds a character that means something in a web address
 slim_t = pq.read_table(os.path.join(src, man["files"]["slim"][TEMPLATE]["path"]))
 detail_t = pq.read_table(os.path.join(src, man["files"]["detail"][TEMPLATE]["path"]))
 slim_rows = slim_t.slice(0, N_ROWS).to_pylist()
 detail_by_id = {r["row_id"]: r for r in detail_t.to_pylist()}
-causes = [("hemolysis", "Fixture hemolysis", "hemolysis"), ("fixture_cause", "Fixture-only cause", "fixture_concept")]
+causes = [("hemolysis", "Fixture hemolysis", "hemolysis"), ("fixture_cause", "Fixture-only cause", "fixture_concept"),
+          ("fixture_slash", "Fixture slash cause", "Fixture / slash concept?")]
 new_slim, new_detail = [], []
 for i, r in enumerate(slim_rows):
-    key, name, concept = causes[i % 2]
+    key, name, concept = causes[2 if i in (1, 3) else i % 2]
     d = dict(detail_by_id[r["row_id"]])
     rid = f"{AID}.fixture_table.{i + 1:04d}"
     pct = None if i % 5 == 4 else float((i - 10) * 3)       # some rows carry no numeric value
@@ -67,7 +69,7 @@ analytes = json.load(open(os.path.join(src, "analytes.json"), encoding="utf-8"))
 analytes.append(dict(analyte_id=AID, analyte_folder=FOLDER, component="Zzfixturate", system="Serum",
                      kind_of_property="Substance concentration", unit="mmol/L", aps_percent=10.0,
                      aps_type="allowable bias (relative), user-selected", aps_note="", synonyms="fixture analyte",
-                     interferent_count=2, evidence_tables=1, evidence_rows=N_ROWS))
+                     interferent_count=len(causes), evidence_tables=1, evidence_rows=N_ROWS))
 json.dump(analytes, open(os.path.join(dest, "analytes.json"), "w", encoding="utf-8"), indent=2)
 
 interferents = json.load(open(os.path.join(src, "interferents.json"), encoding="utf-8"))

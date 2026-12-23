@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { defaultSpec } from '$lib/aps';
+	import { conceptPath } from '$lib/conceptpath.js';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import { getSite } from '$lib/context';
@@ -37,7 +38,7 @@
 		</dl>
 		{#if concept}
 			<p class="note">
-				Concept: <a href="{base}/concept/{concept.concept}/" data-testid="concept-link">{concept.label} across {concept.byAnalyte.size} {concept.byAnalyte.size === 1 ? 'analyte' : 'analytes'}</a>
+				Concept: <a href="{base}/concept/{conceptPath(concept.concept)}/" data-testid="concept-link">{concept.label} across {concept.byAnalyte.size} {concept.byAnalyte.size === 1 ? 'analyte' : 'analytes'}</a>
 			</p>
 		{/if}
 	</header>

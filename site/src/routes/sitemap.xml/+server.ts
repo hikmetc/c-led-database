@@ -1,6 +1,7 @@
 import { base } from '$app/paths';
 import { validateManifest, analyteIds } from '$lib/manifest';
 import type { Interferent } from '$lib/types';
+import { conceptPath } from '$lib/conceptpath.js';
 
 export const prerender = true;
 export const trailingSlash = 'never';
@@ -19,7 +20,7 @@ export const GET = async ({ fetch }) => {
 		paths.push(`/interferent/${i.interferent_id}/`);
 		concepts.add(i.concept);
 	}
-	for (const c of concepts) paths.push(`/concept/${c}/`);
+	for (const c of concepts) paths.push(`/concept/${encodeURIComponent(conceptPath(c))}/`);
 	const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 	const body =
 		'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +

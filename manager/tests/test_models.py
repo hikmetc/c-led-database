@@ -34,4 +34,9 @@ ok(not any(m.startswith("claude-opus-4-1") for m in found), "a Bedrock id (...-2
 ok("claude-sonnet-5-6t" not in "".join(found) and all(not m.endswith("-") for m in found), "an id ends where the next word begins")
 ok(server._model_sort("claude-opus-5-6") < server._model_sort("claude-opus-5-5"), "the newest version comes first")
 ok(server._model_label("claude-opus-5-6") == "Opus 5.6", "a model id gets its plain name")
+# the concept of a new cause becomes part of a web address
+known = {"collection_tube", "Venous stasis"}
+ok(server.IA.concept_id("Hematocrit / hemoglobin concentration", known) == "hematocrit_hemoglobin_concentration", "a new concept is filed in the plain form")
+ok(server.IA.concept_id("Venous stasis", known) == "Venous stasis" and server.IA.concept_id("venous stasis", known) == "Venous stasis", "a concept in use keeps the way it is written, so the cause is linked with it")
+ok(server.IA.concept_id("Collection tube", known) == "collection_tube", "another spelling of a concept in use is that concept")
 print(f"model ids: {n} checks passed")

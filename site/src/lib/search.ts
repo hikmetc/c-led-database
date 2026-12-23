@@ -1,5 +1,6 @@
 /** Instant typeahead over analytes, interferents and concepts (a few hundred records). */
 import type { SiteIndex } from './site';
+import { conceptPath } from './conceptpath.js';
 
 export interface Suggestion {
 	id: string;
@@ -20,7 +21,7 @@ export function searchDocuments(index: SiteIndex): (Suggestion & { text: string 
 		docs.push({
 			id: `c:${c.concept}`, kind: 'Concept', title: c.label,
 			subtitle: `${c.byAnalyte.size} ${c.byAnalyte.size === 1 ? 'analyte' : 'analytes'}`,
-			href: `/concept/${c.concept}/`, text: c.concept.replace(/_/g, ' ')
+			href: `/concept/${conceptPath(c.concept)}/`, text: c.concept.replace(/_/g, ' ')
 		});
 	for (const i of index.interferentById.values())
 		docs.push({

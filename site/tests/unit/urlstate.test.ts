@@ -1,3 +1,4 @@
+import { conceptPath } from '../../src/lib/conceptpath.js';
 import { describe, expect, it } from 'vitest';
 import { activeFilterCount, decodeState, defaultState, encodeState, type ViewState } from '../../src/lib/urlstate';
 import { applyFilters, facetCounts, textMatches } from '../../src/lib/data/filter';
@@ -113,5 +114,17 @@ describe('URL state of an absolute APS', () => {
 	it('an absolute APS with no value yet is kept, so the choice survives a reload', () => {
 		const state: ViewState = { ...defaultState(), apsKind: 'absolute', apsUnit: 'mmHg' };
 		expect(decodeState(encodeState(state))).toEqual(state);
+	});
+});
+
+describe('the address of a concept', () => {
+	it('is the concept itself wherever that is possible, so no address changes', () => {
+		for (const c of ['hemolysis', 'vitamin_b12', 'Venous stasis', 'low sample volume', 'Delayed sample processing and room-temperature storage']) expect(conceptPath(c)).toBe(c);
+	});
+	it('is one path segment for any name', () => {
+		expect(conceptPath('Hematocrit / hemoglobin concentration')).toBe('hematocrit_hemoglobin_concentration');
+		expect(conceptPath('50 % dilution?')).toBe('50_dilution');
+		expect(conceptPath('..')).toBe('concept');
+		expect(conceptPath('Ünal effect')).toBe('unal_effect');
 	});
 });
