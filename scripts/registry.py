@@ -250,6 +250,7 @@ CANON = {
  "delayed_sample_processing_and_room_temperature_storage": ("Delayed sample processing and room-temperature storage", "delayed_analysis"),
  "hematocrit_hemoglobin_concentration": ("Hematocrit / hemoglobin concentration", "Hematocrit / hemoglobin concentration"),
  "hemolysis_free_hemoglobin": ("Hemolysis (free hemoglobin)", "hemolysis"),
+ "bilirubin_icterus": ("Bilirubin (icterus)", "bilirubin"),
 },
 }
 
@@ -422,6 +423,7 @@ TABLE_MAP = {
  "lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv": "delayed_sample_processing_and_room_temperature_storage",
  "lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv": "hematocrit_hemoglobin_concentration",
  "lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv": "hemolysis_free_hemoglobin",
+ "lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv": "bilirubin_icterus",
 },
 }
 

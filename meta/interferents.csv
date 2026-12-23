@@ -79,6 +79,7 @@ inr.thromboplastin_isi,inr_plasma,thromboplastin_isi,Thromboplastin reagent sens
 inr.ufh,inr_plasma,ufh,Unfractionated heparin contamination,anticoagulant_contamination,141,12
 inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collection_tube,52,3
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
+lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus),bilirubin,24,3
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
 lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,20,1

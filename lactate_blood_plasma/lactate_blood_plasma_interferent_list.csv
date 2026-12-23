@@ -1,4 +1,5 @@
 interferent_id,interferent,concept,evidence_rows
+lac.bilirubin_icterus,Bilirubin (icterus),bilirubin,24
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
 lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399
 lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,20

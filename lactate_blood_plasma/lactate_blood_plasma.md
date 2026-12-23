@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 9 |
-| Evidence tables | 9 |
-| Evidence rows | 546 |
-| Rows with a numeric percent change (plottable) | 402 |
-| Rows exceeding the 12.0% APS | 195 |
-| Rows within the 12.0% APS | 207 |
-| Rows that cannot be judged against it | 144 |
-| Rows with a DOI | 500 |
+| Interference causes | 10 |
+| Evidence tables | 10 |
+| Evidence rows | 570 |
+| Rows with a numeric percent change (plottable) | 422 |
+| Rows exceeding the 12.0% APS | 202 |
+| Rows within the 12.0% APS | 220 |
+| Rows that cannot be judged against it | 148 |
+| Rows with a DOI | 522 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -37,6 +37,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `delayed_analysis` | 399 |
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
+| `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 24 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 20 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
@@ -47,6 +48,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 9 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 10 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
