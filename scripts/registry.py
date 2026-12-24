@@ -255,6 +255,7 @@ CANON = {
  "exogenous_lipid_emulsion": ("Exogenous lipid emulsion", "exogenous_lipid_emulsion"),
  "beta_hydroxybutyrate": ("Beta-hydroxybutyrate", "beta_hydroxybutyrate"),
  "glucose": ("Glucose", "glucose"),
+ "oxalate": ("Oxalate", "oxalate"),
 },
 }
 
@@ -432,6 +433,7 @@ TABLE_MAP = {
  "lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv": "exogenous_lipid_emulsion",
  "lactate_beta-hydroxybutyrate_20261224-1142_APS12_extraction_table.csv": "beta_hydroxybutyrate",
  "lactate_glucose_20261224-1422_APS12_extraction_table.csv": "glucose",
+ "lactate_oxalate_20261224-1513_APS12_extraction_table.csv": "oxalate",
 },
 }
 

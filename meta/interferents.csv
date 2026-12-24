@@ -89,6 +89,7 @@ lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglob
 lac.hemolysis_free_hemoglobin,lactate_blood_plasma,hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25,2
 lac.lipemia,lactate_blood_plasma,lipemia,Lipemia,lipemia,3,1
 lac.liquid_sodium_heparin_dilution,lactate_blood_plasma,liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3,2
+lac.oxalate,lactate_blood_plasma,oxalate,Oxalate,oxalate,22,9
 lac.perchloric_acid,lactate_blood_plasma,perchloric_acid,Perchloric acid,perchloric_acid,3,2
 lac.squeezed_difficult_cannula_blood_draw,lactate_blood_plasma,squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,collection_technique,3,3
 lac.underfilled_tube_low_sample_volume,lactate_blood_plasma,underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,collection_tube,15,8

@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 14 |
-| Evidence tables | 14 |
-| Evidence rows | 583 |
-| Rows with a numeric percent change (plottable) | 426 |
-| Rows exceeding the 12.0% APS | 204 |
-| Rows within the 12.0% APS | 222 |
-| Rows that cannot be judged against it | 157 |
-| Rows with a DOI | 530 |
+| Interference causes | 15 |
+| Evidence tables | 15 |
+| Evidence rows | 605 |
+| Rows with a numeric percent change (plottable) | 441 |
+| Rows exceeding the 12.0% APS | 214 |
+| Rows within the 12.0% APS | 227 |
+| Rows that cannot be judged against it | 164 |
+| Rows with a DOI | 551 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -39,6 +39,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 22 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 22 |
+| `lac.oxalate` | Oxalate | `oxalate` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
 | `lac.glucose` | Glucose | `glucose` | 5 |
@@ -52,6 +53,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 14 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 15 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
