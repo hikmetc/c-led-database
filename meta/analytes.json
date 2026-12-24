@@ -71,9 +71,9 @@
     "abs_unit": "mmol/L",
     "aps_note": "https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     "synonyms": "",
-    "interferent_count": 13,
-    "evidence_tables": 13,
-    "evidence_rows": 578
+    "interferent_count": 14,
+    "evidence_tables": 14,
+    "evidence_rows": 583
   },
   {
     "analyte_id": "so2",

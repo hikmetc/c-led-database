@@ -254,6 +254,7 @@ CANON = {
  "lipemia": ("Lipemia", "lipemia"),
  "exogenous_lipid_emulsion": ("Exogenous lipid emulsion", "exogenous_lipid_emulsion"),
  "beta_hydroxybutyrate": ("Beta-hydroxybutyrate", "beta_hydroxybutyrate"),
+ "glucose": ("Glucose", "glucose"),
 },
 }
 
@@ -430,6 +431,7 @@ TABLE_MAP = {
  "lactate_lipemia_20261223-2252_APS12_extraction_table.csv": "lipemia",
  "lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv": "exogenous_lipid_emulsion",
  "lactate_beta-hydroxybutyrate_20261224-1142_APS12_extraction_table.csv": "beta_hydroxybutyrate",
+ "lactate_glucose_20261224-1422_APS12_extraction_table.csv": "glucose",
 },
 }
 
