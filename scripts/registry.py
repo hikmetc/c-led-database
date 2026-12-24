@@ -254,7 +254,6 @@ CANON = {
  "lipemia": ("Lipemia", "lipemia"),
  "exogenous_lipid_emulsion": ("Exogenous lipid emulsion", "exogenous_lipid_emulsion"),
  "beta_hydroxybutyrate": ("Beta-hydroxybutyrate", "beta_hydroxybutyrate"),
- "creatinine": ("Creatinine", "creatinine"),
 },
 }
 
@@ -431,7 +430,6 @@ TABLE_MAP = {
  "lactate_lipemia_20261223-2252_APS12_extraction_table.csv": "lipemia",
  "lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv": "exogenous_lipid_emulsion",
  "lactate_beta-hydroxybutyrate_20261224-1142_APS12_extraction_table.csv": "beta_hydroxybutyrate",
- "lactate_creatinine_20261224-1348_APS12_extraction_table.csv": "creatinine",
 },
 }
 
