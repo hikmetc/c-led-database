@@ -253,6 +253,7 @@ CANON = {
  "bilirubin_icterus": ("Bilirubin (icterus)", "bilirubin"),
  "lipemia": ("Lipemia", "lipemia"),
  "exogenous_lipid_emulsion": ("Exogenous lipid emulsion", "exogenous_lipid_emulsion"),
+ "beta_hydroxybutyrate": ("Beta-hydroxybutyrate", "beta_hydroxybutyrate"),
 },
 }
 
@@ -428,6 +429,7 @@ TABLE_MAP = {
  "lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv": "bilirubin_icterus",
  "lactate_lipemia_20261223-2252_APS12_extraction_table.csv": "lipemia",
  "lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv": "exogenous_lipid_emulsion",
+ "lactate_beta-hydroxybutyrate_20261224-1142_APS12_extraction_table.csv": "beta_hydroxybutyrate",
 },
 }
 
