@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 10 |
-| Evidence tables | 10 |
-| Evidence rows | 570 |
-| Rows with a numeric percent change (plottable) | 422 |
+| Interference causes | 11 |
+| Evidence tables | 11 |
+| Evidence rows | 573 |
+| Rows with a numeric percent change (plottable) | 424 |
 | Rows exceeding the 12.0% APS | 202 |
-| Rows within the 12.0% APS | 220 |
-| Rows that cannot be judged against it | 148 |
-| Rows with a DOI | 522 |
+| Rows within the 12.0% APS | 222 |
+| Rows that cannot be judged against it | 149 |
+| Rows with a DOI | 525 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -41,6 +41,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
+| `lac.lipemia` | Lipemia | `lipemia` | 3 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `collection_technique` | 3 |
@@ -48,6 +49,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 10 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 11 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

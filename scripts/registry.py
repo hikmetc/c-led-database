@@ -251,6 +251,7 @@ CANON = {
  "hematocrit_hemoglobin_concentration": ("Hematocrit / hemoglobin concentration", "Hematocrit / hemoglobin concentration"),
  "hemolysis_free_hemoglobin": ("Hemolysis (free hemoglobin)", "hemolysis"),
  "bilirubin_icterus": ("Bilirubin (icterus)", "bilirubin"),
+ "lipemia": ("Lipemia", "lipemia"),
 },
 }
 
@@ -424,6 +425,7 @@ TABLE_MAP = {
  "lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv": "hematocrit_hemoglobin_concentration",
  "lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv": "hemolysis_free_hemoglobin",
  "lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv": "bilirubin_icterus",
+ "lactate_lipemia_20261223-2252_APS12_extraction_table.csv": "lipemia",
 },
 }
 
