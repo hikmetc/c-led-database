@@ -82,7 +82,6 @@ inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet 
 lac.beta_hydroxybutyrate,lactate_blood_plasma,beta_hydroxybutyrate,Beta-hydroxybutyrate,beta_hydroxybutyrate,4,1
 lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus),bilirubin,22,2
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
-lac.creatinine,lactate_blood_plasma,creatinine,Creatinine,creatinine,3,1
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
 lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,exogenous_lipid_emulsion,1,1
 lac.glucose,lactate_blood_plasma,glucose,Glucose,glucose,5,1
