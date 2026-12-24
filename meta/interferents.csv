@@ -84,7 +84,7 @@ lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus)
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
 lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,exogenous_lipid_emulsion,1,1
-lac.glucose,lactate_blood_plasma,glucose,Glucose,glucose,5,1
+lac.glucose,lactate_blood_plasma,glucose,Glucose,glucose,1,1
 lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,22,1
 lac.hemolysis_free_hemoglobin,lactate_blood_plasma,hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25,2
 lac.lipemia,lactate_blood_plasma,lipemia,Lipemia,lipemia,3,1

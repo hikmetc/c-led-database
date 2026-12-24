@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 15 |
 | Evidence tables | 15 |
-| Evidence rows | 605 |
+| Evidence rows | 601 |
 | Rows with a numeric percent change (plottable) | 441 |
 | Rows exceeding the 12.0% APS | 214 |
 | Rows within the 12.0% APS | 227 |
-| Rows that cannot be judged against it | 164 |
-| Rows with a DOI | 551 |
+| Rows that cannot be judged against it | 160 |
+| Rows with a DOI | 550 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -42,13 +42,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.oxalate` | Oxalate | `oxalate` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
-| `lac.glucose` | Glucose | `glucose` | 5 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `collection_technique` | 3 |
 | `lac.exogenous_lipid_emulsion` | Exogenous lipid emulsion | `exogenous_lipid_emulsion` | 1 |
+| `lac.glucose` | Glucose | `glucose` | 1 |
 
 ## Files
 
