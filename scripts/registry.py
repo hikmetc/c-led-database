@@ -252,6 +252,7 @@ CANON = {
  "hemolysis_free_hemoglobin": ("Hemolysis (free hemoglobin)", "hemolysis"),
  "bilirubin_icterus": ("Bilirubin (icterus)", "bilirubin"),
  "lipemia": ("Lipemia", "lipemia"),
+ "exogenous_lipid_emulsion": ("Exogenous lipid emulsion", "exogenous_lipid_emulsion"),
 },
 }
 
@@ -426,6 +427,7 @@ TABLE_MAP = {
  "lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv": "hemolysis_free_hemoglobin",
  "lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv": "bilirubin_icterus",
  "lactate_lipemia_20261223-2252_APS12_extraction_table.csv": "lipemia",
+ "lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv": "exogenous_lipid_emulsion",
 },
 }
 
