@@ -839,6 +839,7 @@ lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS
 lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,"Portex Line Draw Plus (1.0 mL, spray-dried calcium balanced lithium heparin syringe) vs PICO50 (2.0 mL, lyophilized electrolyte-balanced lithium heparin syringe)",lac.collection_tube_and_anticoagulant,1
 lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,Sodium heparin evacuated tube underfilling (high heparin concentration),lac.collection_tube_and_anticoagulant,1
 lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,"Unaliquoted Li-heparin plasma (HP; 4 mL Li-heparin primary tube, Greiner Bio-One, kept on cells after centrifugation) vs NaF/K3EDTA plasma (2 mL tube, Greiner Bio-One, reference)",lac.collection_tube_and_anticoagulant,1
+lactate_blood_plasma,lactate_creatinine_20261224-1348_APS12_extraction_table.csv,Creatinine,lac.creatinine,3
 lactate_blood_plasma,lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv,Delayed sample processing and room-temperature storage,lac.delayed_sample_processing_and_room_temperature_storage,399
 lactate_blood_plasma,lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv,Exogenous lipid emulsion,lac.exogenous_lipid_emulsion,1
 lactate_blood_plasma,lactate_glucose_20261224-1422_APS12_extraction_table.csv,Glucose,lac.glucose,5
