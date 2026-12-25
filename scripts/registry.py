@@ -257,7 +257,6 @@ CANON = {
  "glucose": ("Glucose", "glucose"),
  "oxalate": ("Oxalate", "oxalate"),
  "formate": ("Formate", "formate"),
- "creatinine": ("Creatinine", "creatinine"),
  "leukocytosis": ("Leukocytosis", "leukocytosis"),
 },
 }
@@ -438,7 +437,6 @@ TABLE_MAP = {
  "lactate_glucose_20261224-1422_APS12_extraction_table.csv": "glucose",
  "lactate_oxalate_20261224-1513_APS12_extraction_table.csv": "oxalate",
  "lactate_formate_20261224-1215_APS12_extraction_table.csv": "formate",
- "lactate_creatinine_20261224-1348_APS12_extraction_table.csv": "creatinine",
  "lactate_leukocytosis_20261225-0827_APS12_extraction_table.csv": "leukocytosis",
 },
 }
