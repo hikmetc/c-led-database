@@ -92,10 +92,10 @@ server.require_signin = lambda: None
 p = server.plan({"op": "research", "repeat_of": "lactate_delay_1", "model": "", "effort": "medium"})
 text, params = "\n".join(p["lines"]), server.PLANS[p["token"]]["params"]
 ok("Analyte: Lactate" in text and "Interferent: delay" in text and "%12" in text and "Sample type: blood" in text and "2 articles the database already has" in text, "the plan of a repeated search names it and says what is not extracted again", text)
-prompt = server.research_prompt(params, ARCHIVE)
+prompt = server.research_prompt(params, ARCHIVE, run={"run_id": "new_1", "folder": "lactate__delay/new", "path": os.path.join(ARCHIVE, "lactate__delay", "new")})
 ok("analyte: Lactate" in prompt and "continue the run" not in prompt and "DOI 10.1234/alpha; PMID 77" in prompt and "- Beta 1990.pdf" in prompt and "PubMed: 100" in prompt,
    "the session starts a new run, reads cut-off queries to the end and gets the list of known articles", prompt[:600])
-ok("THIS REPEATS" not in server.research_prompt({k: v for k, v in params.items() if k != "repeat_of"}, ARCHIVE), "a first search is told nothing of this")
+ok("THIS REPEATS" not in server.research_prompt({k: v for k, v in params.items() if k != "repeat_of"}, ARCHIVE, run={"run_id": "new_1", "folder": "f", "path": ARCHIVE + "/f"}), "a first search is told nothing of this")
 try:
     server.plan({"op": "research", "repeat_of": "nope"}); ok(False, "an unknown earlier search is refused")
 except server.Problem as e:
@@ -107,13 +107,13 @@ server.apply_research = started.append
 server.session_ready = lambda model: True
 st = {"id": "s", "running": False, "params": {"continue_run": "lactate_delay_1"}, "model": "m", "effort": "medium", "started": "2026-12-01T10:00:00", "log": os.path.join(WORK, "none.jsonl")}
 open(st["log"], "w").write("")
-server.research_state = lambda: dict(st)
+server.research_sessions = lambda: [dict(st)]
 status = lambda **k: json.dump(dict({"status": "report ready", "queued": False, "downloading": False, "md_running": False, "download": {}}, **k), open(os.path.join(ARCHIVE, "_system", "tools", "status.json"), "w"))
 
 
 def refused(word):
     try:
-        server.continue_now()
+        server.continue_now("s")
     except server.Problem as e:
         return word in str(e)
     return False
@@ -122,8 +122,8 @@ def refused(word):
 status(md_running=True)
 ok(refused("converter") and not started, "nothing starts while the converter works")
 status()
-server.continue_now()
+server.continue_now("s")
 ok(len(started) == 1 and started[0]["continue_run"] == "lactate_delay_1" and started[0]["model"] == "m" and started[0]["effort"] == "medium", "Continue now starts the session at once, with the same model and effort", started)
 st["running"] = True
-ok(refused("already running") and len(started) == 1, "never two sessions")
+ok(refused("still running") and len(started) == 1, "never two sessions")
 print(f"new rows and repeated searches: {n} checks passed")

@@ -100,22 +100,22 @@ servers (and no other MCP server: `--strict-mcp-config`), and a list of shell co
 `sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`, `find`, `mkdir`, `cp`, `date`, `echo`,
 `pdftotext`, `pdftoppm`, `pdfinfo`). The list of tools is not what confines the session: `python3` can run any code. What confines it is
 Claude Code's own sandbox, which the manager switches on for every session it starts
-(`--settings`, on macOS the system's Seatbelt): shell commands can write only into the archive and the temporary folder and have no network
-access. The file-editing tools are allowed for the archive only (`Edit(//<archive>/**)`; a bare
+(`--settings`, on macOS the system's Seatbelt): shell commands can write only into the folder of the session's own run and its own scratch folder and have no network
+access. The file-editing tools are allowed for those two only (`Edit(//<run folder>/**)`; a bare
 "Write" would let them write anywhere). The archive's `_system` folder and the Full-Text
 Fetcher's settings are closed to both, so the session cannot change the one program that runs
 outside the sandbox: the archive tool (`_system/tools/literature_archive.py`), which moves
 downloaded files and starts the PDF converter. The session does not call that tool itself but
 the manager's guard (`manager/archive_guard.py`), and only the guard is exempt, when called
-alone: it fixes the archive, refuses a second `--archive` and the `migrate` command, and passes
+alone: it fixes the archive and the run, refuses a second `--archive`, another run and the `init-run` and `migrate` commands, and passes
 a path argument (`--run-dir`, `--json-file`, `--input`, `--csv`, `--summary-file`) on only when
-it lies inside the archive or the temporary folder, so the tool cannot be used to copy another
+it lies inside that run or the temporary folder, so the tool cannot be used to copy another
 file of this Mac into the archive. The session can read files elsewhere on the Mac, except the
 usual places of keys, tokens and browser sign-ins (`~/.ssh`, `~/.aws`, the browsers' profile
 folders and similar; the list is `SECRET_PLACES` in `manager/discovery.py`, and a secret kept
 elsewhere is not covered) and the search servers' settings; its only way to the network is the
-PubMed and Crossref tools. Inside the archive the session can write to any run folder, not only
-its own: it is told never to overwrite a file, but nothing enforces that. To switch the sandbox off (for example if a step of your pipeline needs
+PubMed and Crossref tools. It can read the other runs of the archive but not write into them; within
+its own run it is told never to overwrite a file, but nothing enforces that. To switch the sandbox off (for example if a step of your pipeline needs
 something it blocks), set `"sandbox": false` in
 `~/Library/Application Support/EFLM-LED-Manager/config.json`; the plan then says so. The session
 never touches the database:
@@ -128,7 +128,7 @@ session approves that by itself; tested with agy 1.6.1. The manager therefore st
 session inside the macOS sandbox itself (`sandbox-exec`, the same Seatbelt that Claude Code uses;
 `seatbelt_profile` in `manager/discovery.py`), with `--no-server` so that its tools run in that
 process and not in a shared server started elsewhere. The CLI, its file tools, every command it
-runs and the search servers it starts can write only into the archive (Research) or the
+runs and the search servers it starts can write only into its own run and the archive's queue and index (Research) or the
 search's own folder (Literature screening), the temporary folder, the Full-Text Fetcher's log
 folder (Research) and the CLI's own state folder (`~/.gemini/antigravity-cli`, without its
 settings and programs). The archive tool's code (`_system/tools`), the server list the manager
@@ -159,11 +159,37 @@ The session uses your Claude account and its usage. It keeps running if you clos
 and is shown again when you come back. Its log is kept under
 `~/Library/Application Support/EFLM-LED-Manager/research/`.
 
+### Several searches at the same time
+
+Up to six research sessions can run side by side; the form stays open while others run. What keeps
+them apart is enforced, not only asked for:
+
+- **One run, one session.** The manager opens the run folder itself before the session starts
+  (`init-run`) and ties the session to it. The sandbox and the guard let a session write into that
+  run only. A second session on the same run, or on the same analyte and interferent, is refused.
+- **Nothing shared.** Each session has its own copy of the skills, server list and scratch folder
+  (`research/work/<session>/`, `/private/tmp/eflm-led-...`), its own record (`research/sessions/`)
+  and log.
+- **One pace for searching.** All sessions reach PubMed and Crossref through
+  `manager/search_gate.py`, which spaces their requests together and asks again after a pause when a
+  database refuses a request because of its limit, so a refusal is not taken for "nothing found".
+- **One download at a time.** Firefox takes the runs one after the other: first the first round of
+  each, then the retry rounds. A session whose request still waits after 30 minutes ends; the
+  manager continues the run when its full texts are there.
+
+Several sessions need version 3.3.0 or newer of the archive tool and of Full-Text Fetcher's helper,
+which lock the files that runs share (index, queue, caches). With an older one the manager runs one
+session at a time and says so. `"max_sessions"` in `config.json` lowers the limit. The sessions share
+your plan: six use it about six times as fast, and a usage limit stops them all; Continue takes each
+up again. While sessions run or full texts are fetched, the manager keeps the Mac from going to sleep by
+itself (`"keep_awake": false` switches that off); closing the lid still stops everything until it is
+opened.
+
 ### A run is continued until it is complete
 
 A session ends when Claude Code ends: after its report, after a lost connection, or while
 Firefox is still fetching full texts that failed at first. The run is then often not over. While
-the manager is open it looks at the last session every 45 seconds and acts by itself
+the manager is open it looks at every ended session in the list every 45 seconds and acts by itself
 (`manager/autocontinue.py`):
 
 - while full texts are still being fetched, or the PDF converter works, it **waits without a
@@ -187,7 +213,7 @@ API is used and nothing is charged per session.
 
 ### Trying missing full texts again
 
-"Try the N missing full texts again…" under the last session, and "Fetch missing…" in the list "Past
+"Try the N missing full texts again…" under a session, and "Fetch missing…" in the list "Past
 searches", put only the articles that did not arrive back into the download queue
 (the archive tool's own `retry` command). The literature is not searched again and nothing is
 overwritten. When the download is over and new full texts are there, the manager starts one session
@@ -369,7 +395,7 @@ in a way that lasts. For the sessions it starts, the manager therefore makes its
 each skill at every start, from the copy that is current on this Mac, and adds the inclusion
 rules of the database at the end where the text does not hold them yet
 (`manager/skill_rules.py`); the copies live under
-`~/Library/Application Support/EFLM-LED-Manager/research/skills/`. Your account's skills are not
+`~/Library/Application Support/EFLM-LED-Manager/research/work/<session>/skills/`. Your account's skills are not
 changed.
 
 Two sets of the three skills are known, and the newest one that is complete on this Mac is used:

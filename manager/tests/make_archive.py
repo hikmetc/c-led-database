@@ -70,9 +70,32 @@ run("potassium__badheader", "2026-11-27_1200__APS-0.4", "potassium_badheader_202
 os.makedirs(os.path.join(out, "potassium__empty", "2026-11-27_1300__APS-0.4", "04_extraction"), exist_ok=True)
 # 5. what the Research section expects to find: the archive tool and a recent sign of Firefox
 import datetime
+# a stand-in for the archive tool; like the real one it opens every run in a folder of its own
+TOOL = '''VERSION = "3.3.0"
+import datetime, json, os, re, sys
+if "init-run" in sys.argv:
+    o = dict(a[2:].split("=", 1) for a in sys.argv if a.startswith("--") and "=" in a)
+    slug = lambda t: re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")
+    now, archive = datetime.datetime.now().astimezone(), sys.argv[sys.argv.index("--archive") + 1]
+    aps, topic = re.sub(r"[^0-9.]", "", o["aps-text"]), slug(o["analyte"]) + "__" + slug(o["interferent"])
+    for k in range(1, 100):
+        end = "" if k == 1 else "_%d" % k
+        rel = "%s/%s__APS-%s%s" % (topic, now.strftime("%Y-%m-%d_%H%M"), aps, end)
+        try:
+            os.makedirs(os.path.join(archive, rel)); break
+        except FileExistsError:
+            continue
+    os.makedirs(os.path.join(archive, rel, "04_extraction"))
+    rid = "%s_%s_%s_APS%s%s" % (slug(o["analyte"]), slug(o["interferent"]), now.strftime("%Y%m%d-%H%M"), aps, end)
+    json.dump({"run_id": rid, "analyte": o["analyte"], "interferent": o["interferent"], "aps": {"text": o["aps-text"], "percent": float(aps)}, "created": now.isoformat(timespec="seconds"),
+               "scope": json.loads(o["scope"]), "note": o["note"], "folder": {"topic": topic}, "stages": {k: {"status": "pending"} for k in ("screening", "extraction")}},
+              open(os.path.join(archive, rel, "00_parameters.json"), "w"))
+    print(json.dumps({"run_id": rid, "run_dir": rel}))
+    sys.exit()
+'''
 os.makedirs(os.path.join(out, "_system", "tools"), exist_ok=True)
 open(os.path.join(out, "_system", "tools", "literature_archive.py"), "w").write(
-    "import json, sys\nif 'retry' in sys.argv:\n    print(json.dumps({'ok': True, 'articles': 2}))\n    sys.exit()\nprint(json.dumps({'status': 'report ready', 'download': {'downloaded': 2, 'total': 3}, 'md_running': False}))\n")
+    TOOL + "if 'retry' in sys.argv:\n    print(json.dumps({'ok': True, 'articles': 2}))\n    sys.exit()\nprint(json.dumps({'status': 'report ready', 'download': {'downloaded': 2, 'total': 3}, 'md_running': False}))\n")
 json.dump({"last_poll": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "converter": {"ready": True}},
           open(os.path.join(out, "_system", "extension_status.json"), "w"))
 print("test archive:", out)

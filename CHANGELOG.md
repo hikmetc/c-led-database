@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Changed
+- Manager: up to six research sessions can run at the same time. Each is tied to one run that the
+  manager opens for it: the sandbox and the archive guard let it write into that run only, and it has
+  its own skills, server list and scratch folder. All sessions share one pace towards PubMed and
+  Crossref (`manager/search_gate.py`), and a request refused because of a database's limit is
+  repeated instead of being reported as a failed search. Several sessions need version 3.3.0 of the
+  archive tool; with an older one the manager runs one at a time.
 - Identifiers corrected from the public record, without changing the tables: the four DOIs
   that did not resolve (118 rows) now carry the registered DOI in the derived data, nine DOIs
   whose rows carried another article's PubMed ID (taken from a source file name) carry their own,

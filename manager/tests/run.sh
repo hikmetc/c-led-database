@@ -23,6 +23,8 @@ trap cleanup EXIT
 "$PY" "$REPO/manager/tests/test_models.py" | tail -1            # the Claude model ids read from Claude Code
 "$PY" "$REPO/manager/tests/test_refetch.py" | tail -1           # trying the missing full texts of a run again
 "$PY" "$REPO/manager/tests/test_newrows.py" | tail -1           # what a repeated search adds, and continuing at once
+"$PY" "$REPO/manager/tests/test_search_gate.py" | tail -1       # one pace towards PubMed and Crossref for all sessions
+"$PY" "$REPO/manager/tests/test_parallel.py" | tail -1          # six research sessions at the same time
 
 git clone -q --bare "$REPO" "$WORK/origin.git"
 git clone -q "$WORK/origin.git" "$WORK/repo"

@@ -200,7 +200,7 @@ def _sb_path(p):
     return '"' + real.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def seatbelt_profile(writable, protected=(), unreadable=()):
+def seatbelt_profile(writable, protected=(), unreadable=(), only_run=None):
     """A macOS sandbox profile: everything is allowed except writing outside `writable` (and the
     temporary folders), writing into `protected`, and reading `unreadable` and the usual places of
     keys, tokens and browser sign-ins (SECRET_PLACES, except the keychain)."""
@@ -208,6 +208,10 @@ def seatbelt_profile(writable, protected=(), unreadable=()):
     rules = ["(version 1)", "(allow default)", f"(deny file-write* (require-not (require-any {allowed})))"]
     if protected:
         rules.append("(deny file-write* " + " ".join(f"(subpath {_sb_path(p)})" for p in protected) + ")")
+    if only_run:                                    # (archive, run folder): the other runs of the archive are closed for writing
+        archive, run = (os.path.realpath(os.path.expanduser(p)) for p in only_run)
+        topics = "^" + re.sub(r"([^A-Za-z0-9/_ -])", r"\\\1", archive) + "/[^/]+__[^/]+(/|$)"
+        rules.append(f'(deny file-write* (require-all (regex #"{topics}") (require-not (subpath {_sb_path(run)}))))')
     # the keychain stays readable: the CLI keeps its Google sign-in there, and its files are
     # encrypted and opened through the system's own service, not read as plain files
     secrets = [p for p in SECRET_PLACES if p != "~/Library/Keychains"]
@@ -215,7 +219,7 @@ def seatbelt_profile(writable, protected=(), unreadable=()):
     return "\n".join(rules)
 
 
-def google_cli_command(cmd, runtime, writable, protected=(), sandbox=True):
+def google_cli_command(cmd, runtime, writable, protected=(), sandbox=True, only_run=None):
     """The command line of a Gemini session: the CLI's own command, started inside the macOS
     sandbox unless the sandbox is switched off in the settings."""
     if not sandbox:
@@ -224,25 +228,27 @@ def google_cli_command(cmd, runtime, writable, protected=(), sandbox=True):
         raise Problem("The macOS sandbox (sandbox-exec) is not available on this Mac, so a Gemini session cannot be confined. "
                       "Use a Claude model, or switch the sandbox off in config.json (\"sandbox\": false) if you accept that.")
     state, closed = GOOGLE_CLI_STATE[runtime]
-    return ["/usr/bin/sandbox-exec", "-p", seatbelt_profile(list(writable) + state, list(protected) + closed)] + cmd
+    return ["/usr/bin/sandbox-exec", "-p", seatbelt_profile(list(writable) + state, list(protected) + closed, only_run=only_run)] + cmd
 
 
-def agy_command(ag, prompt_text, model, effort, writable, protected=(), sandbox=True):
+def agy_command(ag, prompt_text, model, effort, writable, protected=(), sandbox=True, only_run=None):
     """An unattended Antigravity CLI session. --no-server keeps the tools in this process (a
     shared server started elsewhere would run them outside the sandbox). Permissions are
     approved without asking: nobody is there to answer, and the sandbox is what bounds them."""
     cmd = [ag, "--no-server", "-p", prompt_text, "--model", agy_model_slug(model, effort), "--output-format", "stream-json",
            "--dangerously-skip-permissions", "--settings", json.dumps(AGY_SESSION_SETTINGS)]
-    return google_cli_command(cmd, "agy", writable, protected, sandbox)
+    return google_cli_command(cmd, "agy", writable, protected, sandbox, only_run)
 
 
 def write_agy_mcp_config(workspace_dir, servers):
     """Write workspace-scoped MCP servers to <workspace>/.agents/mcp_config.json for Antigravity CLI."""
     path = os.path.join(workspace_dir, ".agents", "mcp_config.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
+    tmp = f"{path}.{os.getpid()}.tmp"                # replaced in one step: another session may be reading it
+    with open(tmp, "w", encoding="utf-8") as fh:
         json.dump({"mcpServers": dict(servers or {})}, fh, indent=2)
-    os.chmod(path, 0o600)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
     return path
 
 

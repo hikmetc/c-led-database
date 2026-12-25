@@ -138,7 +138,7 @@ async function refresh(all = false) {
 	const pending = archive.filter((r) => r.status === 'new' || r.status === 'update').length;
 	$('#n-archive').textContent = pending || '';
 	if (S.sessions) {                                 // a running session shows on its section wherever you are
-		$('#n-research').textContent = S.sessions.research ? '1' : '';
+		$('#n-research').textContent = S.sessions.research || '';
 		$('#n-discovery').textContent = S.sessions.discovery ? '1' : '';
 	}
 	$('#n-changes').textContent = S.unpublished.commits.length || '';
@@ -739,7 +739,7 @@ function activeUsageContext() {
 	const claudeQuota = view.name === 'discovery' ? D?.quota : R?.quota;
 	const agyInstalled = !!(MODELS?.agy_installed || (view.name === 'discovery' ? D?.ready?.agy : R?.ready?.agy));
 	const sel = $('#r-model')?.value;
-	const fallbackModel = view.name === 'discovery' ? D?.run?.model : R?.session?.model;
+	const fallbackModel = view.name === 'discovery' ? D?.run?.model : R?.sessions?.[0]?.model;
 	const provider = isGeminiModel(sel !== undefined ? sel : fallbackModel) ? 'gemini' : 'claude';
 	return { claudeQuota, agyInstalled, provider };
 }
@@ -768,15 +768,15 @@ function bindUsageCard() {
 	if (btn) btn.onclick = () => refreshGeminiQuota(true);
 }
 /** How many of the required steps are finished. A count of steps, not a forecast of time. */
-function completionBlock(c) {
+function completionBlock(c, id = 'completion') {
 	if (!c) return '';
-	return `<div class="completion" id="completion"><div class="top"><strong>${int(c.percent)} % of the steps done</strong></div>
+	return `<div class="completion"${id ? ` id="${id}"` : ''}><div class="top"><strong>${int(c.percent)} % of the steps done</strong></div>
 		<div class="meter" role="img" aria-label="${int(c.percent)} percent of the steps done"><span style="width:${c.percent}%"></span></div>
 		<ul>${c.steps.map((s) => `<li class="${s.total && s.done >= s.total ? 'ok' : ''}">${s.total && s.done >= s.total ? '✓ ' : ''}${esc(s.label)}${s.note ? `: ${esc(s.note)}` : s.total > 1 || s.done < s.total ? `: ${int(s.done)} of ${int(s.total)}` : ''}</li>`).join('')}</ul></div>`;
 }
 
 /* ------------------------------------------------------------------ research (literature pipeline) */
-let R = null; // readiness and the current or last session
+let R = null; // readiness and the sessions, newest first
 const STAGES = [['screening', 'Literature search'], ['download', 'Full texts'], ['conversion', 'PDF to text'], ['extraction', 'Extraction'], ['report', 'Report']];
 
 /* The model list comes from the installed Claude Code itself (see /api/models), so it follows
@@ -868,9 +868,49 @@ async function pollModels() {
 }
 
 let REFETCH_SEEN = null;
-async function researchView(keepForm = false) {
+const SESSION_TITLE = { running: '<span class="spin"></span>Session running', done: 'Session finished', stopped: 'Session stopped' };
+const OPEN_LOGS = new Map();     // session id -> whether its messages are unfolded, once the user chose
+
+/* One session as a card. `only`: it is the only one, so its messages are unfolded. */
+function sessionCard(se, { only, fetching, refetchNote }) {
+	const running = se.state === 'running';
+	const run = se.run;
+	const stageChip = (key, label) => {
+		let st = run?.stages?.[key];
+		const closed = /^completed/.test(st || '');          // "completed (with missing)" is a finished download too
+		if (key === 'download' && run?.total) st = `${run.downloaded ?? 0} of ${run.total}${closed && (run.downloaded ?? 0) < run.total ? ' obtained, download finished' : ''}`;
+		if (key === 'report' && /report ready/.test(run?.status || '')) st = 'completed';
+		return `<span class="chip ${st === 'completed' || closed ? 'ok' : st ? 'new' : ''}">${label}${st ? `: ${esc(st)}` : ''}</span>`;
+	};
+	const auto = se.auto || {};
+	const open = OPEN_LOGS.get(se.id) ?? only;
+	const waits = !running && ['wait', 'continue'].includes(auto.action);
+	return `<div class="card session" data-session="${esc(se.id)}" data-state="${esc(se.state)}">
+		<h3>${esc(se.analyte || '')}${se.interferent ? ` · ${esc(se.interferent)}` : ''} <span class="chip ${running ? 'new' : se.state === 'done' ? 'ok' : 'warn'}">${SESSION_TITLE[se.state] || 'Session ended without a result'}</span></h3>
+		<p class="caption">${se.params.continue_run ? `Continuing ${esc(se.params.continue_run)}` : `APS ${esc(se.params.aps)}`} · model ${esc(se.model)} · effort ${esc(effortName(se.effort))} · started ${esc(se.started.replace('T', ' ').slice(0, 16))}${run ? ` · folder <span class="mono">${esc(run.folder)}</span>` : ''}</p>
+		<div class="steps">${STAGES.map(([k, l]) => stageChip(k, l)).join('')}${run?.md_running ? '<span class="chip new">converting PDFs…</span>' : ''}${run?.queued ? '<span class="chip new">waiting for Firefox</span>' : ''}</div>
+		${completionBlock(se.completion, '')}
+		<details class="messages" ${open ? 'open' : ''}><summary>Steps and messages of the session</summary><pre class="live">${esc(se.lines.join('\n\n')) || 'Starting…'}</pre></details>
+		${!running && (auto.text || auto.off) ? `<div class="note auto-note" style="margin-top:12px">${esc(auto.text || 'Continuing by itself is switched off for this run.')}${auto.count ? ` Continued by the manager ${esc(auto.count)} of at most ${esc(auto.limit)} times.` : ''}
+			${auto.action === 'continue' ? ' The manager starts the session as soon as there is room, usually within a minute.' : ''}
+			${run?.run_id && ['wait', 'continue', 'needs_user'].includes(auto.action) ? ' <button type="button" class="btn" data-now>Continue now</button>' : ''}
+			${run?.run_id && waits ? ' <button type="button" class="linklike" data-auto="off">Do not continue by itself</button>' : ''}${auto.off ? ' <button type="button" class="linklike" data-auto="on">Continue by itself again</button>' : ''}</div>` : ''}
+		<div class="row-actions" style="margin-top:12px">
+			${running ? '<button class="btn danger" data-stop>Stop the session…</button>' : '<button class="btn" data-toarchive>Open “New from archive”</button>'}
+			${!running && run?.missing && !fetching(run.run_id) ? `<button class="btn" data-refetch="${esc(run.run_id)}" data-model="${esc(se.params.model || '')}" data-effort="${esc(se.params.effort || '')}">Try the ${plural(run.missing, 'missing full text')} again…</button>` : ''}
+			${!running && run?.run_id ? `<button class="btn" data-again="${esc(run.run_id)}">Search again…</button>` : ''}
+			${refetchNote(run?.run_id) ? `<span class="chip refetch-note ${fetching(run.run_id) ? 'new' : ''}">${refetchNote(run.run_id)}</span>` : ''}
+			${!running && !waits ? '<button class="btn" data-remove title="Takes the session off this list. The run stays in the archive.">Remove from this list</button>' : ''}
+			${se.result ? '<span class="caption" title="Counted against the limits of your Claude plan (the bars above). Nothing is charged per session.">Uses your Claude plan · no extra charge</span>' : ''}
+		</div></div>`;
+}
+
+async function researchView(started = false) {
 	clearTimeout(researchTimer);
-	const typed = () => (keepForm || !$('#start') ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value])));
+	// a search was started from the form: its fields are emptied now, not when the answers arrive, so
+	// that what is typed for the next search meanwhile is kept (model and effort stay as chosen)
+	if (started) for (const el of main.querySelectorAll('input[data-f]')) el.value = '';
+	const typed = () => (!$('#start') ? null : Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value])));
 	let form = typed();
 	const prefill = view.prefill;
 	if (prefill) {
@@ -884,7 +924,7 @@ async function researchView(keepForm = false) {
 		if ($('#retry')) $('#retry').onclick = () => researchView();
 		return;
 	}
-	$('#n-research').textContent = R.session?.state === 'running' ? '1' : '';
+	$('#n-research').textContent = R.running || '';
 	if (view.name !== 'research') return;
 	const moved = JSON.stringify(R.refetch || {});       // a repeated download went on: the counts of the runs changed too
 	if (archive && REFETCH_SEEN !== null && REFETCH_SEEN !== moved) {
@@ -894,18 +934,12 @@ async function researchView(keepForm = false) {
 	REFETCH_SEEN = moved;
 	if (!prefill && form) form = typed() || form;        // what was typed while the answers were on their way counts
 	const rd = R.ready;
-	const se = R.session;
+	const se = R.sessions[0];                            // the newest session
 	const check = (ok, yes, no) => `<li><span class="dot ${ok ? '' : 'warn'}"></span>${ok ? yes : no}</li>`;
-	const running = se?.state === 'running';
-	const stageChip = (key, label) => {
-		const run = se?.run;
-		let st = run?.stages?.[key];
-		const closed = /^completed/.test(st || '');          // "completed (with missing)" is a finished download too
-		if (key === 'download' && run?.total) st = `${run.downloaded ?? 0} of ${run.total}${closed && (run.downloaded ?? 0) < run.total ? ' obtained, download finished' : ''}`;
-		if (key === 'report' && /report ready/.test(run?.status || '')) st = 'completed';
-		return `<span class="chip ${st === 'completed' || closed ? 'ok' : st ? 'new' : ''}">${label}${st ? `: ${esc(st)}` : ''}</span>`;
-	};
-	const unfinished = (archive || []).filter((r) => r.run_id && (r.status === 'no_table' || ((r.unfinished || r.report_pending) && r.status !== 'imported')));
+	const running = R.running > 0;
+	const full = R.running >= R.limit;                   // no room for another session
+	const busyRuns = new Set(R.sessions.filter((x) => x.state === 'running').map((x) => x.run?.run_id || x.params.continue_run));
+	const unfinished = (archive || []).filter((r) => r.run_id && (r.status === 'no_table' || ((r.unfinished || r.report_pending) && r.status !== 'imported')) && !busyRuns.has(r.run_id));
 	// runs with a table whose full texts did not all arrive: they can be tried again at any time
 	const refetch = R.refetch || {};
 	const fetching = (id) => ['fetching', 'waiting'].includes(refetch[id]?.state);
@@ -923,40 +957,26 @@ async function researchView(keepForm = false) {
 		const news = plural(f.new || 0, 'new full text');
 		return { fetching: `being fetched since ${when}`, waiting: `${news} arrived; a session reads ${f.new === 1 ? 'it' : 'them'} next`, ready: `${news} arrived: use Continue`, continued: `tried again ${when}: ${news}`, nothing: `tried again ${when}: nothing new` }[f.state] || '';
 	};
-	const live = $('#live');
-	const atEnd = live ? live.scrollTop + live.clientHeight >= live.scrollHeight - 30 : true;
-	const find = document.activeElement?.id === 'past-find' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+	// where each session's messages were scrolled to; one that was at its end stays at its end
+	const logs = new Map([...main.querySelectorAll('.session')].map((el) => { const l = $('.live', el); return [el.dataset.session, l.scrollTop + l.clientHeight >= l.scrollHeight - 30 ? null : l.scrollTop]; }));
+	const at = document.activeElement;
+	const find = at?.id && at.tagName === 'INPUT' && $('#rs-rest')?.contains(at) && at.type !== 'checkbox' ? [at.id, at.selectionStart, at.selectionEnd] : null;
 	const pastTop = $('#past .list')?.scrollTop || 0;
-	const title = running ? '<span class="spin"></span>Session running' : se?.state === 'done' ? 'Last session: finished' : se?.state === 'stopped' ? 'Last session: stopped' : 'Last session: ended without a result';
-	const what = se ? (se.params.continue_run ? `Continuing ${esc(se.params.continue_run)}` : `${esc(se.params.analyte)} · ${esc(se.params.interferent)} · APS ${esc(se.params.aps)}`) : '';
 	const field = (id, key, label, placeholder = '', cls = '') => `<div class="field ${cls}"><label for="${id}">${label}</label><input id="${id}" data-f="${key}" placeholder="${esc(placeholder)}" value="${esc(form?.[key] || '')}"></div>`;
-	main.innerHTML = `<div class="head"><div><h1>Research</h1><p class="muted">Search the literature, fetch the full texts and extract the evidence table into the archive, with your Claude pipeline skill.</p></div></div>
-		<div class="card" style="margin-bottom:20px"><ul class="checks">
+	const top = `<div class="card" style="margin-bottom:20px"><ul class="checks">
 			${check(!!rd.claude, 'Claude Code is available', 'Claude Code was not found (open the Claude desktop app once)')}
 			${rd.claude ? signinCheck(rd) : ''}
 			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(rd.archive_tool, 'The archive tool is in place', 'The archive tool was not found in the archive folder')}
 			${check(rd.firefox_polling, 'Firefox is watching the download queue', rd.firefox_minutes_ago === null ? 'Firefox has not been seen: open it and sign in with university access' : `Firefox last answered ${esc(rd.firefox_minutes_ago)} min ago: open it and sign in with university access`)}
+			${rd.firefox_problem ? check(false, '', `Full-Text Fetcher reports: ${esc(rd.firefox_problem)}`) : ''}
 			${check(rd.converter_ready, 'The PDF to Markdown converter is ready', 'The PDF to Markdown converter is not ready')}
 		</ul></div>
 		${usageCard(R.quota, { provider: isGeminiModel(form?.model ?? se?.model) ? 'gemini' : 'claude', gq: GQUOTA || R.gemini_quota, agyInstalled: !!(MODELS?.agy_installed || rd.agy), loading: GQUOTA_LOADING })}
-		${se ? `<div class="section" style="margin-top:0"><h2>${title}</h2>
-			<p class="caption">${what} · model ${esc(se.model)} · effort ${esc(effortName(se.effort))} · started ${esc(se.started.replace('T', ' ').slice(0, 16))}${se.run ? ` · folder <span class="mono">${esc(se.run.folder)}</span>` : ''}</p>
-			<div class="steps">${STAGES.map(([k, l]) => stageChip(k, l)).join('')}${se.run?.md_running ? '<span class="chip new">converting PDFs…</span>' : ''}</div>
-			${completionBlock(se.completion)}
-			<pre class="live" id="live">${esc(se.lines.join('\n\n')) || 'Starting…'}</pre>
-			${!running && se.auto && (se.auto.text || se.auto.off) ? `<div class="note" id="auto-note" style="margin-top:12px">${esc(se.auto.text || 'Continuing by itself is switched off for this run.')}${se.auto.count ? ` Continued by the manager ${esc(se.auto.count)} of at most ${esc(se.auto.limit)} times.` : ''}
-				${se.auto.action === 'continue' ? ' The manager starts the session within a minute.' : ''}
-				${se.run?.run_id && ['wait', 'continue', 'needs_user'].includes(se.auto.action) ? ' <button type="button" class="btn" id="continue-now">Continue now</button>' : ''}
-				${se.run?.run_id && ['wait', 'continue'].includes(se.auto.action) ? ' <button type="button" class="linklike" id="auto-off">Do not continue by itself</button>' : ''}${se.auto.off ? ' <button type="button" class="linklike" id="auto-on">Continue by itself again</button>' : ''}</div>` : ''}
-			<div class="row-actions" style="margin-top:12px">
-				${running ? '<button class="btn danger" id="stop">Stop the session…</button>' : '<button class="btn" id="toarchive">Open “New from archive”</button>'}
-				${!running && se.run?.missing && !fetching(se.run.run_id) ? `<button class="btn" data-refetch="${esc(se.run.run_id)}">Try the ${plural(se.run.missing, 'missing full text')} again…</button>` : ''}
-				${!running && se.run?.run_id ? `<button class="btn" data-again="${esc(se.run.run_id)}">Search again…</button>` : ''}
-				${refetchNote(se.run?.run_id) ? `<span class="chip ${fetching(se.run.run_id) ? 'new' : ''}" id="refetch-note">${refetchNote(se.run.run_id)}</span>` : ''}
-				${se.result ? `<span class="caption" title="Counted against the limits of your Claude plan (the bars above). Nothing is charged per session.">Uses your Claude plan · no extra charge</span>` : ''}
-			</div></div>` : ''}
-		${running ? '' : `<div class="section"><h2>New search</h2>${view.from ? `<div class="note" id="from-note" style="margin-bottom:12px;background:var(--new-bg);color:var(--text)">From the interference list of ${esc(view.from.analyte)}: ${esc(view.from.interferent)}. Check the two names (they also name the archive folder) and give the analytical performance specification. <button type="button" class="linklike" id="from-back">Back to the list</button></div>` : ''}<div class="card"><div class="form-grid">
+		${R.sessions.length ? `<div class="section" style="margin-top:0"><h2>Sessions${running ? ` <span class="caption" id="running-note">${R.running} of at most ${R.limit} running</span>` : ''}</h2>
+			${R.sessions.map((x) => sessionCard(x, { only: R.sessions.length === 1, fetching, refetchNote })).join('')}</div>` : ''}`;
+	const rest = `
+		${full ? `<div class="section"><h2>New search</h2><div class="note" id="full-note">${R.limit === 1 ? `A session is running. ${esc(R.limit_note)}` : `${R.running} sessions are running, which is the most at once. A new search can start when one of them has finished.`}</div></div>` : `<div class="section"><h2>New search</h2>${running ? `<p class="caption" id="more-note">${R.limit - R.running} more can run beside ${R.running === 1 ? 'the running session' : 'the running sessions'}. Each works in a folder of its own; Firefox fetches for one after the other, and all use the same plan.</p>` : ''}${view.from ? `<div class="note" id="from-note" style="margin-bottom:12px;background:var(--new-bg);color:var(--text)">From the interference list of ${esc(view.from.analyte)}: ${esc(view.from.interferent)}. Check the two names (they also name the archive folder) and give the analytical performance specification. <button type="button" class="linklike" id="from-back">Back to the list</button></div>` : ''}<div class="card"><div class="form-grid">
 			${field('r-an', 'analyte', 'Analyte (English; also names the folder)', 'Carboxyhemoglobin')}
 			${field('r-in', 'interferent', 'Interferent (English)', 'methylene blue')}
 			${field('r-aps', 'aps', 'Analytical performance specification', '%1')}
@@ -978,28 +998,43 @@ async function researchView(keepForm = false) {
 					<div class="s">${esc(String(r.created || '').slice(0, 10))} · APS ${esc(r.aps)} %${f.total ? ` · ${esc(f.downloaded)} of ${esc(f.total)} full texts` : ''}${refetchNote(r.run_id) ? ` · ${refetchNote(r.run_id)}` : ''}</div></div>
 				<span class="chip ${cls}">${label}</span>
 				${fetching(r.run_id) ? '<span class="chip new">fetching</span>' : f.missing ? `<button class="btn" data-refetch="${esc(r.run_id)}" title="Try the ${plural(f.missing, 'missing full text')} again; the literature is not searched again">Fetch missing…</button>` : ''}
-				${f.new && !fetching(r.run_id) && r.status !== 'no_table' ? `<button class="btn" data-continue="${esc(r.run_id)}" ${running ? 'disabled' : ''} title="${plural(f.new, 'full text')} arrived after the last table">Continue…</button>` : ''}
+				${f.new && !fetching(r.run_id) && r.status !== 'no_table' ? `<button class="btn" data-continue="${esc(r.run_id)}" ${full || busyRuns.has(r.run_id) ? 'disabled' : ''} title="${plural(f.new, 'full text')} arrived after the last table">Continue…</button>` : ''}
 				${waits ? `<button class="btn" data-addnew="${esc(r.path)}">Add new rows…</button>` : ''}
-				<button class="btn" data-again="${esc(r.run_id)}" ${running ? 'disabled title="A session is running; one at a time"' : ''}>Search again…</button></div>`;
+				<button class="btn" data-again="${esc(r.run_id)}" ${full ? 'disabled title="No room for another session right now"' : ''}>Search again…</button></div>`;
 			}).join('')}</div><p class="caption" id="past-none" hidden>No search matches.</p></div>` : ''}`;
-	if ($('#live') && atEnd) $('#live').scrollTop = $('#live').scrollHeight;
-	for (const [id, off] of [['#auto-off', true], ['#auto-on', false]]) if ($(id)) $(id).onclick = async () => { await api('/api/research/auto', { off }); researchView(true); };
-	if ($('#continue-now')) $('#continue-now').onclick = async (e) => {
-		e.target.disabled = true;
+	// while you type or choose in the form, only the sessions are redrawn; the form is left alone
+	const inForm = $('#rs-rest')?.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+	if (inForm && !prefill && !started && !!$('#start') === !full) {
+		$('#rs-top').innerHTML = top;
+	} else {
+		main.innerHTML = `<div class="head"><div><h1>Research</h1><p class="muted">Search the literature, fetch the full texts and extract the evidence table into the archive, with your Claude pipeline skill.</p></div></div>
+			<div id="rs-top">${top}</div><div id="rs-rest">${rest}</div>`;
+	}
+	for (const el of main.querySelectorAll('.session')) {
+		const id = el.dataset.session;
+		const log = $('.live', el);
+		log.scrollTop = logs.get(id) ?? log.scrollHeight;
+		$('details', el).ontoggle = (e) => { OPEN_LOGS.set(id, e.target.open); if (e.target.open) log.scrollTop = log.scrollHeight; };
+	}
+	const idOf = (el) => el.closest('.session').dataset.session;
+	const act = async (path, body, title) => {
 		try {
-			await api('/api/research/continue_now', {});
+			await api(path, body);
 		} catch (err) {
-			alertSheet('The session could not start', err.message);
+			alertSheet(title, err.message);
 		}
-		researchView(true);
+		researchView();
 	};
-	if ($('#stop')) $('#stop').onclick = () => review({ op: 'research_stop' }, { danger: true, confirmLabel: 'Stop', after: () => researchView(true) });
-	if ($('#toarchive')) $('#toarchive').onclick = async () => { archive = null; await refresh(true); go({ name: 'archive' }); };
-	const startOp = (op) => review(op, { confirmLabel: 'Start', after: () => { view.from = null; return view.name === 'research' ? researchView(true) : go({ name: 'research' }); } });
-	if ($('#start')) $('#start').onclick = () => startOp({ op: 'research', ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])), ...(view.from ? { from_discovery: { id: view.from.id, interferent: view.from.name } } : {}) });
+	for (const el of main.querySelectorAll('[data-auto]')) el.onclick = () => act('/api/research/auto', { id: idOf(el), off: el.dataset.auto === 'off' }, 'This could not be changed');
+	for (const el of main.querySelectorAll('[data-now]')) el.onclick = () => { el.disabled = true; act('/api/research/continue_now', { id: idOf(el) }, 'The session could not start'); };
+	for (const el of main.querySelectorAll('[data-remove]')) el.onclick = () => act('/api/research/remove', { id: idOf(el) }, 'The session could not be removed');
+	for (const el of main.querySelectorAll('[data-stop]')) el.onclick = () => review({ op: 'research_stop', id: idOf(el) }, { danger: true, confirmLabel: 'Stop', after: () => researchView() });
+	for (const el of main.querySelectorAll('[data-toarchive]')) el.onclick = async () => { archive = null; await refresh(true); go({ name: 'archive' }); };
+	const startOp = (op, fromForm = false) => review(op, { confirmLabel: 'Start', after: () => { view.from = null; return view.name === 'research' ? researchView(fromForm) : go({ name: 'research' }); } });
+	if ($('#start')) $('#start').onclick = () => startOp({ op: 'research', ...Object.fromEntries([...main.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])), ...(view.from ? { from_discovery: { id: view.from.id, interferent: view.from.name } } : {}) }, true);
 	if ($('#from-back')) $('#from-back').onclick = () => go({ name: 'discovery', id: view.from.id });
 	for (const el of main.querySelectorAll('[data-continue]')) el.onclick = () => startOp({ op: 'research', continue_run: el.dataset.continue, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' });
-	for (const el of main.querySelectorAll('[data-refetch]')) el.onclick = () => review({ op: 'refetch', run_id: el.dataset.refetch, model: $('#r-model')?.value || se?.params?.model || '', effort: $('#r-effort')?.value || se?.params?.effort || '' }, { confirmLabel: 'Try again', after: () => researchView(true) });
+	for (const el of main.querySelectorAll('[data-refetch]')) el.onclick = () => review({ op: 'refetch', run_id: el.dataset.refetch, model: $('#r-model')?.value || el.dataset.model || '', effort: $('#r-effort')?.value || el.dataset.effort || '' }, { confirmLabel: 'Try again', after: () => researchView() });
 	// the same search once more, as a new run: model and effort as chosen in the form
 	for (const el of main.querySelectorAll('[data-again]')) el.onclick = () => startOp({ op: 'research', repeat_of: el.dataset.again, model: $('#r-model')?.value || '', effort: $('#r-effort')?.value || '' });
 	for (const el of main.querySelectorAll('[data-addnew]')) el.onclick = () => importSheet(el.dataset.addnew, true);
@@ -1015,7 +1050,7 @@ async function researchView(keepForm = false) {
 		$('#past-none').hidden = n > 0;
 	};
 	if ($('#past')) { $('#past-find').oninput = sift; $('#past-missing').onchange = sift; sift(); $('#past .list').scrollTop = pastTop; }
-	if (find && $('#past-find')) { $('#past-find').focus({ preventScroll: true }); $('#past-find').setSelectionRange(...find); }
+	if (find && $(`#${find[0]}`)) { $(`#${find[0]}`).focus({ preventScroll: true }); $(`#${find[0]}`).setSelectionRange(find[1], find[2]); }
 	if (R.gemini_quota?.windows?.length && !GQUOTA?.windows?.length) GQUOTA = R.gemini_quota;
 	bindModelField();
 	bindUsageCard();
@@ -1025,7 +1060,7 @@ async function researchView(keepForm = false) {
 	if (running) researchTimer = setTimeout(function tick() { if (view.name !== 'research') return; if (sheetEl.open) researchTimer = setTimeout(tick, 4000); else researchView(); }, 4000);
 	else if (rd.signin?.running) researchTimer = setTimeout(() => view.name === 'research' && !sheetEl.open && researchView(), 3000);
 	// while the manager waits to continue the run by itself, look again now and then (not while the user is typing)
-	else if ((se && ['wait', 'continue'].includes(se.auto?.action)) || Object.keys(refetch).some(fetching)) researchTimer = setTimeout(function tick() {
+	else if (R.sessions.some((x) => ['wait', 'continue'].includes(x.auto?.action)) || Object.keys(refetch).some(fetching)) researchTimer = setTimeout(function tick() {
 		if (view.name !== 'research') return;
 		const typing = main.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
 		if (sheetEl.open || typing) researchTimer = setTimeout(tick, 15000); else researchView();
@@ -1046,7 +1081,7 @@ const clipText = (t, n) => (String(t).length > n ? `${String(t).slice(0, n - 1)}
     analyte the same or one name contained in the other ("oxygen saturation (blood)" and
     "Oxygen saturation"). A research started from the list is found by the names it was given. */
 const plainName = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-function researchMark(entry, analyte, runs) {
+function researchMark(entry, analyte, runs, active = []) {
 	const h = entry.handoff;
 	const names = new Set([plainName(entry.interferent), h ? plainName(h.interferent) : ''].filter(Boolean));
 	// the same analyte: the names agree once a qualifier in brackets is left out, so "oxygen
@@ -1057,6 +1092,7 @@ function researchMark(entry, analyte, runs) {
 	const rank = { imported: 0, update: 1, new: 2, no_table: 3, rejected: 4, invalid: 5 };
 	found.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
 	const r = found[0];
+	if (r && active.includes(r.run_id)) return { cls: 'new', text: 'research running', title: `${r.analyte || ''} · ${r.interferent} · ${r.run}`, done: r.status === 'imported' };
 	if (r) {
 		const label = { imported: ['ok', '✓ in the database'], update: ['new', 'in the archive, newer than the database'], new: ['new', 'in the archive, not imported'], no_table: ['warn', 'research unfinished'], rejected: ['warn', 'researched, every row rejected'], invalid: ['warn', 'researched, table not importable'] }[r.status] || ['', r.status];
 		return { cls: label[0], text: label[1], title: `${r.analyte || ''} · ${r.interferent} · ${r.run}`, done: r.status === 'imported' };
@@ -1092,7 +1128,7 @@ async function discoveryView(keepForm = false) {
 	let table = '';
 	if (run?.inventory.length) {
 		let cat = null;
-		const marks = run.inventory.map((e) => researchMark(e, run.analyte, archive));
+		const marks = run.inventory.map((e) => researchMark(e, run.analyte, archive, D.researching));
 		const inDb = marks.filter((m) => m?.done).length, begun = marks.filter((m) => m && !m.done).length;
 		table = `<p class="caption" id="d-handover" style="margin:0 0 8px">This list is the starting point, not database evidence: research each interferent on its own, then import that run. ${int(inDb)} of ${int(marks.length)} are in the database${begun ? `, ${int(begun)} more researched or under way` : ''}.</p>
 			<div class="plain-wrap"><table class="plain" id="inventory"><thead><tr><th>Interferent</th><th>Testing phase</th><th>Direction(s) reported</th><th>Methods / platforms affected</th><th class="num">Sources</th><th>Research</th></tr></thead><tbody>${run.inventory
@@ -1165,11 +1201,12 @@ async function discoveryView(keepForm = false) {
 		el.onclick = async () => {
 			let busy = false;
 			try {
-				busy = (await api('/api/research')).session?.state === 'running';
+				const r = await api('/api/research');
+				busy = r.running >= r.limit && (r.limit === 1 ? `A session is running. ${r.limit_note}` : `${r.running} sessions are running, which is the most at once.`);
 			} catch (e) {
 				return alertSheet('Research cannot be opened', e.message);
 			}
-			if (busy) return alertSheet('A research session is running', 'Research works on one interferent at a time. Wait for the running session to finish or stop it in the Research section, then start this one.');
+			if (busy) return alertSheet('No room for another research session', `${busy} Wait for a running session to finish or stop one in the Research section, then start this one.`);
 			const name = el.dataset.research;
 			go({ name: 'research', prefill: { analyte: run.analyte, interferent: name }, from: { id: run.id, analyte: run.analyte, interferent: name, name } });
 		};

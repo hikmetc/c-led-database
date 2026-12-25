@@ -97,32 +97,30 @@ if "laboratory-interference-discovery" in prompt:      # a literature screening:
           "total_cost_usd": 0.0, "duration_ms": 3000})
     sys.exit(0)
 
-say("Parameters received. Opening the run folder.")
-tool("Bash", command="python3 literature_archive.py init-run")
-if "interferent: slow" in prompt:
+# a research session: the manager opened its run; everything goes into that folder, which is the cwd
+import re
+run_id, run_dir = re.search(r"Its run_id is (\S+) and its folder is\n\s+(.*)$", prompt, re.M).groups()
+archive = re.search(r"^- The literature archive is (.*?)\. It is already connected", prompt, re.M).group(1)
+params = os.path.join(run_dir, "00_parameters.json")
+p = json.load(open(params))
+say("Parameters received. Working in the run folder.")
+tool("Bash", command=re.search(r"^\s+(python3 .*) <command>", prompt, re.M).group(1) + " status")
+if "slow" in p["interferent"]:
     say("A long search is starting.")
     time.sleep(600)                      # the test stops this session
     sys.exit(0)
-
-now = datetime.datetime.now().astimezone()
-run_id = f"potassium_research-stub_{now:%Y%m%d-%H%M}_APS0.4"
-run_dir = os.path.join(archive, "potassium__research-stub", f"{now:%Y-%m-%d_%H%M}__APS-0.4")
-os.makedirs(os.path.join(run_dir, "04_extraction"), exist_ok=True)
-json.dump({"run_id": run_id, "analyte": "Potassium", "interferent": "research stub", "aps": {"text": "%0.4", "percent": 0.4},
-           "created": now.isoformat(timespec="seconds"), "scope": {"interferent_original": "Research stub"},
-           "folder": {"topic": "potassium__research-stub"},
-           "stages": {"screening": {"status": "completed", "shortlist": 3}, "extraction": {"status": "completed", "rows": 3}}},
-          open(os.path.join(run_dir, "00_parameters.json"), "w"))
-tool("mcp__pubmed-search__pubmed_search", query="potassium AND research stub")
-time.sleep(1.5)
+p["stages"] = {"screening": {"status": "completed", "shortlist": 3}, "extraction": {"status": "completed", "rows": 3}}
+json.dump(p, open(params, "w"))
+tool("mcp__pubmed-search__pubmed_search", query=f"{p['analyte']} AND {p['interferent']}")
+time.sleep(float((re.search(r"wait (\d+)", p["interferent"]) or [0, 1.5])[1]))
 src = sorted(glob.glob(os.path.join(archive, "potassium__testcause", "*", "04_extraction", "*.csv")))[0]
 rows = list(csv.reader(open(src, encoding="utf-8", newline="")))
 out = [rows[0]]
 for i, r in enumerate(rows[1:4]):
     r = list(r)
-    r[rows[0].index("Baseline analyte concentration")] += f" [research {i}]"
+    r[rows[0].index("Baseline analyte concentration")] += f" [{'research' if p['interferent'] == 'research stub' else p['interferent']} {i}]"
     out.append(r)
-with open(os.path.join(run_dir, "04_extraction", f"{run_id}_extraction_table.csv"), "w", encoding="utf-8", newline="") as fh:
+with open(os.path.join("04_extraction", f"{run_id}_extraction_table.csv"), "w", encoding="utf-8", newline="") as fh:     # relative: the cwd is the run folder
     csv.writer(fh).writerows(out)
 say("Table ready: 3 rows. Report written.")
 emit({"type": "result", "subtype": "success", "is_error": False, "result": "Done: 3 rows.", "num_turns": 4,

@@ -16,8 +16,8 @@ Rules it enforces
 
 Run:  .venv/bin/python manager/server.py            (prints the address to open)
 """
-import argparse, collections, csv, datetime, difflib, glob, http.server, importlib.util, io, json, os, re, secrets, shutil
-import fcntl, hashlib, signal, subprocess, sys, threading, time, urllib.parse, urllib.request
+import argparse, collections, concurrent.futures, csv, datetime, difflib, glob, http.server, importlib.util, io, json, os, re, secrets, shutil
+import fcntl, hashlib, signal, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -247,7 +247,7 @@ def _state():
         "uncommitted": IA.changed_files(),
         "interrupted": interrupted(),
         "busy_elsewhere": busy_elsewhere(),
-        "sessions": {"research": bool((research_state() or {}).get("running")), "discovery": bool(DV.running())},
+        "sessions": {"research": len(running_sessions()), "discovery": bool(DV.running())},
         "busy": JOB["id"] if JOB["status"] == "running" else None,
     }
 
@@ -679,10 +679,14 @@ def registry_rename_cause(folder, key, name, concept):
 # starts that session unattended, shows its progress, and can stop it. It never touches the
 # database: a finished run appears under "New from archive" and is imported from there.
 RESEARCH_DIR = os.path.join(CONFIG_DIR, "research")
-RESEARCH_STATE = os.path.join(RESEARCH_DIR, "current.json")
+RESEARCH_SESSIONS = os.path.join(RESEARCH_DIR, "sessions")    # one record per session that is shown: <id>.json
+RESEARCH_WORK = os.path.join(RESEARCH_DIR, "work")            # what one session is given for itself: skills, server list
+RESEARCH_LEGACY = os.path.join(RESEARCH_DIR, "current.json")  # the one session of earlier versions; taken over when found
+MAX_SESSIONS = 6                                              # research sessions at the same time, at most ("max_sessions" in config.json)
+PARALLEL_HELPER = (3, 3, 0)                                   # the first archive tool that several runs can use at once
 TAKEN = os.path.join(CONFIG_DIR, "taken.json")                 # runs whose new rows were added: {folder: {print, added, left_out, at}}
 RESEARCH_REFETCH = os.path.join(RESEARCH_DIR, "refetch.json")  # runs whose missing full texts are being tried again
-RESEARCH_AUTO = os.path.join(RESEARCH_DIR, "auto.json")       # how often the manager continued the current run by itself
+RESEARCH_AUTO = os.path.join(RESEARCH_DIR, "auto.json")       # how often the manager continued each run by itself
 def fallback_skill():
     """The pipeline skill as a session finds it when it did not get the manager's copy: the
     newest set that is on this Mac, under the name Claude Code lists it."""
@@ -760,7 +764,10 @@ def search_servers():
         servers = json.load(open(path, encoding="utf-8")).get("mcpServers", {})
     except (OSError, ValueError):
         servers = {}
-    return {k: servers[k] for k in ("pubmed-search", "crossref-search") if k in servers}
+    # sessions running side by side share one pace towards each database (search_gate.py)
+    gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "search_gate.py")
+    return {k: (dict(servers[k], command=sys.executable, args=[gate, k, servers[k]["command"], *servers[k].get("args", [])])
+                if servers[k].get("command") else servers[k]) for k in ("pubmed-search", "crossref-search") if k in servers}
 
 
 MODELS_CACHE = os.path.join(CONFIG_DIR, "models.json")
@@ -920,25 +927,32 @@ def sandbox_on():
 ARCHIVE_GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "archive_guard.py")
 
 
-def research_sandbox(archive, mcp=None):
-    """How a research session is confined. The archive tool is a trusted local program that moves
-    downloads out of ~/Downloads and starts the PDF converter, so it runs outside the sandbox -
-    but only through the manager's guard (archive_guard.py), which fixes the archive and lets a
-    path argument through only when it lies inside the archive: called freely, the tool could be
-    made to copy any file of this Mac into the archive. Everything else runs inside: python3
-    with any code, find, cp. The tool's own folder (_system) is closed to the session, and the
-    guard lies outside every folder the session can write to."""
+def research_sandbox(archive, mcp, run_dir, scratch):
+    """How a research session is confined. It can write into its own run folder and its own
+    scratch folder, nowhere else: sessions running side by side cannot touch each other's runs.
+    The archive tool is a trusted local program that moves downloads out of ~/Downloads and starts
+    the PDF converter, so it runs outside the sandbox - but only through the manager's guard
+    (archive_guard.py), which fixes the archive and the run and lets a path argument through only
+    when it lies inside that run: called freely, the tool could be made to copy any file of this
+    Mac into the archive. Everything else runs inside: python3 with any code, find, cp. The guard
+    lies outside every folder the session can write to."""
     return DV.sandbox_settings(
-        writable=[archive, "~/Library/Logs/FullTextFetcher"],
-        unsandboxed=[f'python3 "{ARCHIVE_GUARD}" "{archive}" *'],
+        writable=[run_dir, scratch, "~/Library/Logs/FullTextFetcher"],
+        unsandboxed=[guard_command(archive, run_dir) + " *"],
         protected=[os.path.join(archive, "_system"), "~/Library/Application Support/FullTextFetcher"],
-        unreadable=[mcp] if mcp else [])
+        unreadable=[mcp])
+
+
+def guard_command(archive, run_dir):
+    """How a session calls the archive tool: for its own run only."""
+    return f'python3 "{ARCHIVE_GUARD}" "{archive}" --run "{os.path.relpath(run_dir, archive)}"'
 
 
 def research_writable(archive):
     """Where a Gemini research session may write. The archive tool runs inside the same sandbox
-    there (a Gemini session cannot let one command out of it), so the tool's own log folder is
-    writable as well; the tool writes nothing else outside the archive when a session calls it."""
+    there (a Gemini session cannot let one command out of it), so the archive's queue and index
+    and the tool's own log folder are writable as well; the folders of the other runs are closed
+    (`only_run` in discovery.py)."""
     return [archive, "~/Library/Logs/FullTextFetcher"]
 
 
@@ -951,14 +965,14 @@ def research_closed(archive):
 def session_confinement(kind, provider="claude"):
     """The sentence of a plan that says what an unattended session can and cannot do. It states
     what is enforced, no more."""
-    where = "the literature archive" if kind == "research" else "its own folder"
+    where = "the folder of its own run in the literature archive" if kind == "research" else "its own folder"
     if provider == "gemini":
         if not sandbox_on():
             return ("The Gemini session works on its own and approves its own actions. The sandbox is switched off in the settings "
                     "(\"sandbox\": false), so nothing confines it: it can read, write and run anything with your user's rights, and "
                     "it reads text that comes from publishers.")
         return ("The Gemini session works on its own and approves its own actions, but it runs inside the macOS sandbox: with its "
-                "file tools and its shell commands alike it can write only into " + where + ", the temporary folder and its own "
+                "file tools and its shell commands alike it can write only into " + where + (" (and the archive's queue and index)" if kind == "research" else "") + ", the temporary folder and its own "
                 "state folder (~/.gemini/antigravity-cli), and it cannot read the usual places of keys, tokens and browser sign-ins. "
                 + ("The archive tool's own code is closed to it. " if kind == "research" else "")
                 + "Unlike a Claude session, its commands are not cut off from the network: Antigravity CLI offers no way to do that on "
@@ -966,7 +980,7 @@ def session_confinement(kind, provider="claude"):
                 "Crossref. The session reads text that comes from publishers; these limits are what bound what such text could make it do.")
     if not sandbox_on():
         return ("The session works on its own with a list of allowed tools: reading files, writing files in "
-                + ("the literature archive" if kind == "research" else "its own folder") + ", the PubMed and Crossref tools, "
+                + where + ", the PubMed and Crossref tools, "
                 "and a list of shell commands (python3, ls, cat, find, cp and similar). The sandbox is switched off in the settings "
                 "(\"sandbox\": false), so nothing confines those shell commands: python3 can run any code with your user's rights, "
                 "and the session reads text that comes from publishers.")
@@ -1016,6 +1030,7 @@ def research_ready():
             "archive_tool": os.path.exists(tool), "firefox_minutes_ago": minutes,
             "firefox_polling": minutes is not None and minutes <= 3,
             "converter_ready": bool(ext.get("converter", {}).get("ready")),
+            "firefox_problem": str((ext.get("problem") or {}).get("text") or "") if isinstance(ext.get("problem"), dict) else str(ext.get("problem") or ""),
             "ok": ((bool(claude) and auth["signed_in"] is not False) or (bool(gem) and gauth["signed_in"]) or (bool(ag) and aauth["signed_in"])) and len(servers) == 2 and os.path.exists(tool)}
 
 
@@ -1110,7 +1125,8 @@ def research_rules(p):
     return specimen, extra, folder
 
 
-def research_prompt(p, archive, skill=None, provider="claude", skills_dir=None):
+def research_prompt(p, archive, skill=None, provider="claude", skills_dir=None, run=None, scratch="/tmp"):
+    """`run`: the run this session works on, {"run_id", "folder" (relative to the archive), "path"}."""
     skill = skill or fallback_skill()
     specimen, precheck_extra, known_folder = research_rules(p)
     precheck = os.path.join(SCRIPTS, "screen_table.py")
@@ -1119,14 +1135,14 @@ def research_prompt(p, archive, skill=None, provider="claude", skills_dir=None):
     cli_name = "Antigravity CLI" if provider == "agy" else ("Gemini CLI" if provider == "gemini" else "Claude Code")
     if provider in ("gemini", "agy"):
         sandbox_note = """- The whole session runs in a sandbox: your file tools and your shell commands alike can write
-  only inside the archive, the temporary folder and your own working folder. The archive tool,
+  only inside your run folder and the scratch folder. The archive tool,
   called through the guard as shown above, runs in the same sandbox and works there. Do not open
   web pages or use web tools; the literature is reached only through the PubMed and Crossref
   tools. If something fails with "Operation not permitted", do not look for a way around it (no
   BypassSandbox, no other path): write what failed into the report and go on.
 """
     else:
-        sandbox_note = """- Shell commands run in a sandbox: they can write only inside the archive and the temporary
+        sandbox_note = """- Shell commands run in a sandbox: they can write only inside your run folder and the scratch
   folder and have no network. The archive tool, called through the guard, is the one exception, and only when it is called
   alone, exactly in the form shown above (no pipe, no redirect, no cd, no second command on the
   line): then it runs outside the sandbox, which its download and conversion steps need. If a
@@ -1137,15 +1153,22 @@ def research_prompt(p, archive, skill=None, provider="claude", skills_dir=None):
     note = f"""
 Environment note from the program that started this session (the EFLM Database Manager): you are
 running unattended, directly on the user's Mac in {cli_name}, not in a cloud container.
-- The literature archive is {archive} and it is your working directory. It is already connected:
-  skip Phase 0 step 1.
+- The literature archive is {archive}. It is already connected: skip Phase 0 step 1.
+- Your run is open already; do not call init-run. Its run_id is {run['run_id']} and its folder is
+      {run['path']}
+  This is the R of every --run-dir. {"It is your working directory." if provider == "claude" else "Your working directory is the archive."}
+- Other sessions may be working on other runs of this archive at this very moment. Work on your
+  own run only: do not open, read, copy or change the folders of other runs, and take nothing from
+  them into your tables. Write into your run folder and nowhere else in the archive.
+- Put every helper script and temporary file into your own scratch folder, {scratch}
+  (not into /tmp itself, the topic folder or the archive's top folder: other sessions use those names too).
 - Where the skill says device_bash, use the Bash tool. Run the archive tool as one plain command,
   without shell variables, through the manager's guard and never directly:
-      python3 "{ARCHIVE_GUARD}" "{archive}" <command> ...
+      {guard_command(archive, run['path'])} <command> ...
   This stands for every "literature_archive.py --archive ... <command> ..." of the skills: same
-  commands, same options, but no --archive (the guard sets it). Paths you pass (--run-dir,
-  --json-file, --input, --csv, --summary-file) must lie inside the archive; the guard refuses
-  others, and the migrate command.
+  commands, same options, but no --archive (the guard sets it). --run-dir takes your run only, and
+  the paths you pass (--json-file, --input, --csv, --summary-file) must lie inside your run folder
+  or the scratch folder; the guard refuses others, and the init-run and migrate commands.
 - Where the skill says to create a file under /mnt/user-data/outputs and commit it with
   device_commit_files, write it directly to the path that next-name returns inside the run folder.
   Where it says device_stage_files, read the files where they are.
@@ -1156,12 +1179,13 @@ running unattended, directly on the user's Mac in {cli_name}, not in a cloud con
   round is over, work with what has arrived: convert, extract, write the report, and end. The
   manager watches the download after you and continues this run by itself when more full texts
   arrive, so nothing is lost by ending; waiting in a session only spends the user's usage.
+- Firefox fetches for one run at a time, and other runs may be ahead of yours in the queue. If your
+  request still waits in the queue after 30 minutes, end the session with a short message that says
+  so, and leave the later phases pending: the manager continues this run when the full texts are there.
 - Nobody is watching. Ask no questions. If something required is missing or a step cannot be
   done, write what happened into the run's 05_report summary, say it in your final message, and
   stop. Wait for downloads with sleep-based polling as the skill describes; do not use send_later.
 - The current time is {now}.
-- Pass the analyte and the interferent to init-run exactly as given below (they are the English
-  names the user chose for the folder).
 
 Inclusion rules of the database this run feeds. They apply to this run in addition to the
 skills; where a skill says otherwise, these rules win.
@@ -1202,8 +1226,8 @@ skills; where a skill says otherwise, these rules win.
     if p.get("repeat_of"):
         known = known_articles(p["repeat_of"])
         listed = "\n".join("- " + "; ".join(x for x in (a["doi"] and "DOI " + a["doi"], a["pmid"] and "PMID " + a["pmid"], (a["label"][:110] if not a["doi"] else "")) if x) for a in known)
-        note = f"""THIS REPEATS AN EARLIER SEARCH ({p['repeat_of']}), to find what it missed. Make a new run with its own
-folder and leave the earlier run as it is. Do the whole literature search again, independently of it:
+        note = f"""THIS REPEATS AN EARLIER SEARCH ({p['repeat_of']}), to find what it missed. Your run is a new one with its
+own folder; leave the earlier run as it is. Do the whole literature search again, independently of it:
 - A query that finds more records than the tool returns (PubMed: 100) is cut off. Split it by publication
   date until every part is returned completely, and read every part to the end. Follow the references of
   the relevant articles. Say in the report which queries, if any, stayed incomplete.
@@ -1217,14 +1241,130 @@ folder and leave the earlier run as it is. Do the whole literature search again,
             f"analytical performance specification: {p['aps']}{scope}\n{note}")
 
 
-def research_state():
-    try:
-        st = json.load(open(RESEARCH_STATE, encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    alive = DV.proc_alive(st.get("pid"), st.get("pstart", ""))
-    st["running"] = alive and not st.get("stopped")
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=1)
+    os.replace(tmp, path)
+
+
+SESSIONS_LOCK = threading.RLock()                    # held while sessions are counted and one is started
+
+
+def session_file(sid):
+    if not re.fullmatch(r"[\w-]+", str(sid or "")):
+        raise Problem("This session is not known.")
+    return os.path.join(RESEARCH_SESSIONS, f"{sid}.json")
+
+
+def save_session(st):
+    write_json(session_file(st["id"]), {k: v for k, v in st.items() if k != "running"})
+
+
+def research_sessions():
+    """Every research session that is shown, newest first; "running" says whether its process lives."""
+    with SESSIONS_LOCK:
+        if os.path.exists(RESEARCH_LEGACY):          # the session of an earlier version of the manager, running or not
+            try:
+                save_session(json.load(open(RESEARCH_LEGACY, encoding="utf-8")))
+                os.remove(RESEARCH_LEGACY)
+            except (OSError, ValueError, KeyError, Problem):
+                pass
+        out = []
+        for f in glob.glob(os.path.join(RESEARCH_SESSIONS, "*.json")):
+            try:
+                st = json.load(open(f, encoding="utf-8"))
+                st["running"] = bool(not st.get("stopped") and DV.proc_alive(st.get("pid"), st.get("pstart", "")))
+                out.append(st)
+            except (OSError, ValueError, AttributeError):
+                continue
+    return sorted(out, key=lambda st: (st.get("started") or "", st.get("id") or ""), reverse=True)
+
+
+def running_sessions():
+    return [st for st in research_sessions() if st["running"]]
+
+
+def research_session(sid):
+    st = next((x for x in research_sessions() if x["id"] == sid), None)
+    if not st:
+        raise Problem("This session is no longer in the list.")
     return st
+
+
+def forget_session(st):
+    """Take an ended session off the list. Its log and everything in the archive stay."""
+    if st.get("running"):
+        raise Problem("This session is still running. Stop it first.")
+    for folder in (os.path.join(RESEARCH_WORK, st["id"]), st.get("scratch")):
+        if folder and os.path.isdir(folder) and (os.path.dirname(folder) == RESEARCH_WORK or os.path.basename(folder).startswith("eflm-led-")):
+            shutil.rmtree(folder, ignore_errors=True)
+    try:
+        os.remove(session_file(st["id"]))
+    except OSError:
+        pass
+
+
+def version_tuple(text):
+    m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", str(text or ""))
+    return tuple(int(x or 0) for x in m.groups()) if m else None
+
+
+def parallel_limit():
+    """(how many research sessions may run at once, why it is only one - or ""). Several runs may
+    use the archive at once only with an archive tool and a Firefox helper that lock their files."""
+    cfg = load_config()
+    try:
+        want = max(1, min(MAX_SESSIONS, int(cfg.get("max_sessions", MAX_SESSIONS))))
+    except (TypeError, ValueError):
+        want = MAX_SESSIONS
+    versions = []
+    try:
+        head = open(os.path.join(cfg["archive"], "_system", "tools", "literature_archive.py"), encoding="utf-8").read(20000)
+        versions.append(version_tuple((re.search(r'^VERSION\s*=\s*"([^"]+)"', head, re.M) or [None, ""])[1]))
+    except OSError:
+        versions.append(None)
+    try:
+        ext = json.load(open(os.path.join(cfg["archive"], "_system", "extension_status.json"), encoding="utf-8"))
+        if ext.get("helper_version"):
+            versions.append(version_tuple(ext["helper_version"]))
+    except (OSError, ValueError, AttributeError):
+        pass
+    if want > 1 and any(v is None or v < PARALLEL_HELPER for v in versions):
+        return 1, ("Only one session at a time: several at once need Full-Text Fetcher's helper " + ".".join(map(str, PARALLEL_HELPER))
+                   + " or newer (run the install.sh of its newest version).")
+    return want, ""
+
+
+def same_name(a, b):
+    plain = lambda x: re.sub(r"[^a-z0-9]+", " ", str(x or "").lower()).strip()
+    return plain(a) == plain(b)
+
+
+def may_start(p):
+    """Refuse a session there is no room for, or whose run or search another session works on."""
+    running = running_sessions()
+    for st in running:
+        q = st.get("params") or {}
+        if p.get("continue_run"):
+            if p["continue_run"] in (st.get("run_id") or (session_run(st)[1] or {}).get("run_id"), q.get("continue_run")):
+                raise Problem("A session is working on this run right now. Wait for it to finish or stop it first.")
+        elif same_name(p.get("analyte"), st.get("analyte") or q.get("analyte")) and same_name(p.get("interferent"), st.get("interferent") or q.get("interferent")):
+            raise Problem(f"A session is already searching for {p.get('analyte')} \u00b7 {p.get('interferent')}. Wait for it to finish or stop it first.")
+    limit, why = parallel_limit()
+    if len(running) >= limit:
+        raise Problem(("A research session is already running. Wait for it to finish or stop it first. " + why).strip() if limit == 1 else
+                      f"{len(running)} research sessions are running, which is the most at once. Wait for one to finish or stop one first.")
+    return running
+
+
+def has_room(run_id):
+    try:
+        may_start({"continue_run": run_id})
+        return True
+    except Problem:
+        return False
 
 
 def archive_tool(archive, *args, timeout=20):
@@ -1319,37 +1459,45 @@ def is_fetching(run):
     return bool(run.get("queued") or run.get("downloading") or str(run.get("status") or "").lower().startswith(("retrying", "downloading", "queued")))
 
 
-def research_view():
-    """What the Research section shows: readiness, the current or last session, its progress."""
-    out = {"ready": research_ready(), "session": None, "refetch": refetch_load(), "quota": DV.quota(), "gemini_quota": DV.agy_quota(refresh=False)}
-    st = research_state()
-    if not st:
-        return out
-    lines, result = DV.read_stream(st["log"])          # also notes the plan usage the session reports
-    # the run folder this session created, and what the archive tool says about it
-    run = None
-    cfg = load_config()
-    started = st.get("started", "")
-    newest = None
-    for f in glob.glob(os.path.join(cfg["archive"], "*__*", "*", "00_parameters.json")):
+def session_run(st):
+    """(folder, its own record) of the run a session works on, or (None, None)."""
+    archive = load_config()["archive"]
+    if st.get("run_id"):
+        run_dir = os.path.join(archive, st.get("run_dir") or "")
+        try:
+            d = json.load(open(os.path.join(run_dir, "00_parameters.json"), encoding="utf-8"))
+            if d.get("run_id") == st["run_id"]:
+                return run_dir, d
+        except (OSError, ValueError, AttributeError):
+            pass
+        return find_archive_run(st["run_id"])
+    # a session of an earlier version: it made its run folder itself, so the run is found by its names and time
+    p, started, newest = st.get("params") or {}, st.get("started", ""), None
+    if p.get("continue_run"):
+        return find_archive_run(p["continue_run"])
+    for f in glob.glob(os.path.join(archive, "*__*", "*", "00_parameters.json")):
         try:
             d = json.load(open(f, encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if st["params"].get("continue_run"):
-            if d.get("run_id") == st["params"]["continue_run"]:
-                newest = (d.get("created", ""), f, d)
-        elif d.get("created", "") >= started[:16] and (newest is None or d.get("created", "") > newest[0]) and all(
-                not d.get(k) or not st["params"].get(k) or re.sub(r"[^a-z0-9]+", " ", str(d[k]).lower()).strip()
-                == re.sub(r"[^a-z0-9]+", " ", str(st["params"][k]).lower()).strip() for k in ("analyte", "interferent")):
-            newest = (d.get("created", ""), f, d)
-    if newest:
-        run = run_facts(cfg["archive"], os.path.dirname(newest[1]), newest[2])
+        if d.get("created", "") >= started[:16] and (newest is None or d.get("created", "") > newest[0]) and all(
+                not d.get(k) or not p.get(k) or same_name(d[k], p[k]) for k in ("analyte", "interferent")):
+            newest = (d.get("created", ""), os.path.dirname(f), d)
+    if newest and not any(x.get("run_id") == newest[2].get("run_id") for x in research_sessions()):
+        return newest[1], newest[2]
+    return None, None
+
+
+def session_view(st):
+    """One session as the Research section shows it."""
+    lines, result = DV.read_stream(st["log"])        # also notes the plan usage the session reports
+    run_dir, d = session_run(st)
+    run = run_facts(load_config()["archive"], run_dir, d) if run_dir else None
     state = "running" if st["running"] else ("stopped" if st.get("stopped") else ("done" if result and result["ok"] else "failed" if result else "ended"))
-    completion = DV.pipeline_completion(run, state)
-    out["quota"] = DV.quota()
-    out["session"] = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "effort": st.get("effort") or "default", "started": started,
-                      "state": state, "lines": lines[-400:], "result": result, "run": run, "completion": completion}
+    out = {"id": st["id"], "params": st["params"], "model": st.get("model") or "default", "effort": st.get("effort") or "default", "started": st.get("started", ""),
+           "analyte": st.get("analyte") or st["params"].get("analyte") or (run or {}).get("analyte"),
+           "interferent": st.get("interferent") or st["params"].get("interferent") or (run or {}).get("interferent"),
+           "state": state, "lines": lines[-400:], "result": result, "run": run, "completion": DV.pipeline_completion(run, state)}
     record = auto_record(auto_key(st, run))
     if load_config().get("auto_continue", True) is False:
         record = dict(record, off=True)
@@ -1363,8 +1511,26 @@ def research_view():
     action, text = AC.decide({"state": state, "text": (result or {}).get("text") or "\n".join(lines[-3:])},
                              {"run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(provider),
                               "signed_in": signed, "provider": provider, "minutes_since_end": ended}, record)
-    out["session"]["auto"] = {"action": action, "text": text, "count": int(record.get("count") or 0), "off": bool(record.get("off")), "limit": AC.LIMIT}
+    out["auto"] = {"action": action, "text": text, "count": int(record.get("count") or 0), "off": bool(record.get("off")), "limit": AC.LIMIT}
+    out["ended_minutes"] = 0 if state == "running" else round(ended, 1)
     return out
+
+
+def session_views():
+    """All sessions as they are shown, looked at side by side (each asks the archive tool)."""
+    sessions = research_sessions()[:30]
+    if not sessions:
+        return []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_SESSIONS) as pool:
+        return list(pool.map(session_view, sessions))
+
+
+def research_view():
+    """What the Research section shows: readiness, the sessions and their progress."""
+    views = session_views()
+    limit, why = parallel_limit()
+    return {"ready": research_ready(), "sessions": views, "running": sum(v["state"] == "running" for v in views), "limit": limit, "limit_note": why,
+            "refetch": refetch_load(), "quota": DV.quota(), "gemini_quota": DV.agy_quota(refresh=False)}
 
 
 def minutes_since(iso):
@@ -1422,18 +1588,34 @@ def auto_key(st, run):
     return "new:" + "|".join(re.sub(r"\s+", " ", str(p.get(k) or "")).strip().lower() for k in ("analyte", "interferent", "aps"))
 
 
-def auto_record(key):
-    """{"run_id", "count", "off"} for this run; a record of another run does not count."""
+def auto_records():
     try:
         r = json.load(open(RESEARCH_AUTO, encoding="utf-8"))
     except (OSError, ValueError):
-        r = {}
-    return r if key and r.get("run_id") == key else {"run_id": key, "count": 0, "off": False}
+        return {}
+    if not isinstance(r, dict):
+        return {}
+    return {r["run_id"]: r} if isinstance(r.get("run_id"), str) else r      # earlier versions kept one record only
+
+
+def auto_record(key):
+    """{"run_id", "count", "off"} for this run."""
+    r = auto_records().get(key) if key else None
+    return r if isinstance(r, dict) else {"run_id": key, "count": 0, "off": False}
 
 
 def auto_save(record):
-    os.makedirs(RESEARCH_DIR, exist_ok=True)
-    json.dump(record, open(RESEARCH_AUTO, "w", encoding="utf-8"))
+    with SESSIONS_LOCK:
+        records = dict(auto_records(), **{record["run_id"]: record})
+        write_json(RESEARCH_AUTO, dict(list(records.items())[-200:]))
+
+
+def auto_reset(key):
+    """The user took this run up again: the manager's own count for it starts again."""
+    with SESSIONS_LOCK:
+        records = auto_records()
+        if records.pop(key, None) is not None:
+            write_json(RESEARCH_AUTO, records)
 
 
 AUTO_LOCK = threading.Lock()
@@ -1448,17 +1630,18 @@ def session_ready(model):
     return bool(cli_ok and ready["pubmed"] and ready["crossref"] and ready["archive_tool"])
 
 
-def continue_now():
-    """The user does not want to wait for the manager's own next step: continue the run of the last session at once."""
+def continue_now(sid):
+    """The user does not want to wait for the manager's own next step: continue the run of this session at once."""
     with AUTO_LOCK:
-        st = research_state()
-        if st and st["running"]:
-            raise Problem("A research session is already running.")
-        run = ((research_view().get("session") or {}).get("run") or {})
+        st = research_session(sid)
+        if st["running"]:
+            raise Problem("This session is still running.")
+        run = session_view(st).get("run") or {}
         if not run.get("run_id"):
             raise Problem("There is no run to continue.")
         if run.get("md_running"):
             raise Problem("The PDF converter is still working on the new full texts. Try again when it has finished.")
+        may_start({"continue_run": run["run_id"]})
         if not session_ready(st.get("model") or ""):
             raise Problem("A session cannot start now: look at the points at the top of this section (sign-in, search servers, archive tool).")
         new = int(run.get("new_pdfs") or 0)
@@ -1472,8 +1655,8 @@ def continue_now():
 
 def refetch_step():
     """Runs whose missing full texts are being tried again: when the download is over, note what came
-    of it, and continue the run if there is something new to read. One session at a time."""
-    records, started = refetch_load(), None
+    of it, and continue the run if there is something new to read and room for a session."""
+    records, started = refetch_load(), []
     for run_id, rec in records.items():
         if rec.get("state") not in ("fetching", "waiting"):
             continue
@@ -1493,14 +1676,12 @@ def refetch_step():
         if load_config().get("auto_continue", True) is False:
             rec["state"] = "ready"                   # the user starts it with Continue
             continue
-        st = research_state()
-        if started or (st and st["running"]) or not session_ready(rec.get("model") or "") or not online(DV.provider_of(rec.get("model") or "")):
+        if started or not has_room(run_id) or not session_ready(rec.get("model") or "") or not online(DV.provider_of(rec.get("model") or "")):
             continue
         rec["state"] = "continued"
-        started = (run_id, rec, new)
+        started.append((run_id, rec, new))           # one at each look; the next one 45 seconds later
     refetch_save(records)
-    if started:
-        run_id, rec, new = started
+    for run_id, rec, new in started:
         apply_research({"continue_run": run_id, "model": rec.get("model") or "", "effort": rec.get("effort") or "",
                         "_auto": f"{new} full text{'s' if new != 1 else ''} arrived after the missing ones were tried again"})
         return "continued"
@@ -1508,33 +1689,53 @@ def refetch_step():
 
 
 def auto_step():
-    """One look at the last research session: continue its run if there is something to do. The
-    manager starts at most AC.LIMIT sessions by itself for one run; a session the user stopped,
-    or a run the user switched this off for, is left alone."""
+    """One look at the research sessions that ended: continue each run that has something to do
+    and room for a session. The manager starts at most AC.LIMIT sessions by itself for one run; a
+    session the user stopped, or a run the user switched this off for, is left alone."""
     with AUTO_LOCK:
-        if refetch_load() and refetch_step() == "continued":
-            return "continued"
-        st = research_state()
-        if not st or st["running"] or st.get("stopped"):
-            return None
-        view = research_view().get("session") or {}
-        auto, run = view.get("auto") or {}, view.get("run") or {}
-        if auto.get("action") != "continue":
-            return auto.get("action")
-        if (refetch_load().get(run.get("run_id")) or {}).get("state") in ("fetching", "waiting"):
-            return "wait"                            # refetch_step() continues this run
-        if not session_ready(st.get("model")):
-            return "wait"
-        key = auto_key(st, run)
-        record = auto_record(key)
-        record.update(run_id=key, count=int(record.get("count") or 0) + 1, last=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), why=auto.get("text"))
-        auto_save(record)
-        if run.get("run_id"):
-            apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "", "_auto": auto.get("text") or ""})
-        else:                                        # it ended before it made its run folder: the same search again
-            p = {k: v for k, v in (st.get("params") or {}).items() if k not in ("_auto", "from_discovery")}
-            apply_research(dict(p, _auto=auto.get("text") or ""))
-        return "continued"
+        answer = "continued" if refetch_load() and refetch_step() == "continued" else None
+        ended = [st for st in research_sessions() if not st["running"]]
+        fetching = False
+        for st in ended:
+            view = session_view(st)
+            auto, run = view.get("auto") or {}, view.get("run") or {}
+            fetching = fetching or (is_fetching(run) and run.get("poll_minutes") is not None and run["poll_minutes"] < 3)
+            if auto.get("action") in ("none", "done") and view["ended_minutes"] > 2 * 24 * 60:
+                forget_session(st)                   # finished two days ago: the run is in the lists below
+                continue
+            if st.get("stopped") or auto.get("action") != "continue":
+                answer = answer or auto.get("action")
+                continue
+            if (refetch_load().get(run.get("run_id")) or {}).get("state") in ("fetching", "waiting"):
+                answer = answer or "wait"            # refetch_step() continues this run
+                continue
+            key = auto_key(st, run)
+            if not has_room(run.get("run_id")) or not session_ready(st.get("model")):
+                answer = answer or "wait"
+                continue
+            record = auto_record(key)
+            record.update(run_id=key, count=int(record.get("count") or 0) + 1, last=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), why=auto.get("text"))
+            auto_save(record)
+            if run.get("run_id"):
+                apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "", "_auto": auto.get("text") or ""})
+            else:                                    # it ended before it had a run folder: the same search again
+                forget_session(st)
+                apply_research(dict({k: v for k, v in (st.get("params") or {}).items() if k not in ("_auto", "from_discovery")}, _auto=auto.get("text") or ""))
+            answer = "continued"
+        if fetching:
+            keep_awake(["-t", "90"])                 # Firefox is still fetching for a run without a session
+        return answer
+
+
+def keep_awake(how):
+    """Keep this Mac from going to sleep by itself while there is work (a closed lid still sends it to sleep)."""
+    if load_config().get("keep_awake", True) is False or os.environ.get("MANAGER_CLAUDE") or not os.path.exists("/usr/bin/caffeinate"):
+        return
+    try:
+        p = subprocess.Popen(["/usr/bin/caffeinate", "-i", *how], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        threading.Thread(target=p.wait, daemon=True).start()
+    except OSError:
+        pass
 
 
 def auto_watch():
@@ -1871,9 +2072,7 @@ def plan(body):
 
     if op == "research":
         ready = research_ready()
-        st = research_state()
-        if st and st["running"]:
-            raise Problem("A research session is already running. Wait for it to finish or stop it first.")
+        others = may_start(body)
         model = chosen_model(body)
         provider = DV.provider_of(model)
         rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
@@ -1946,8 +2145,13 @@ def plan(body):
                             "phase starts; without it the full texts cannot be fetched and the run stops at the download.")
         if not ready["converter_ready"]:
             warnings.append("The PDF to Markdown converter is not ready; the extraction would read the PDFs directly.")
+        if others:
+            n = len(others)
+            warnings.append(f"{n} other research session{'s are' if n > 1 else ' is'} running. Each session works in a folder of its own and cannot write into another run. "
+                            "Firefox fetches for one run after the other, so the full texts can take longer, and together the sessions use your plan's usage that much faster.")
         warnings.append(session_confinement("research", provider))
-        where = ["The literature archive: the session writes into the run's folder. It is told never to overwrite a file, and the archive's own tools (_system) are closed to it; other run folders of the archive are not technically closed.",
+        where = ["The literature archive: the session writes into the folder of its own run. It is told never to overwrite a file; the folders of other runs and the archive's own tools (_system) are "
+                 + ("closed to it." if sandbox_on() else "not technically closed, because the sandbox is switched off."),
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
         return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
 
@@ -1959,8 +2163,7 @@ def plan(body):
         ready = research_ready()
         if not ready["archive_tool"]:
             raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
-        st = research_state()
-        if st and st["running"] and ((research_view().get("session") or {}).get("run") or {}).get("run_id") == d["run_id"]:
+        if any((session_run(st)[1] or {}).get("run_id") == d["run_id"] for st in running_sessions()):
             raise Problem("A session is working on this run right now. Wait for it to finish first.")
         run = run_facts(archive, run_dir, d)
         if is_fetching(run):
@@ -2062,9 +2265,8 @@ def plan(body):
                             "If it stops at the plan's limit, nothing is lost: continue it later from where it stopped.")
         else:
             warnings.append("A fast search usually takes about 15 to 30 minutes.")
-        rs = research_state()
-        if rs and rs["running"]:
-            warnings.append("A research session (Research section) is running at the same time; both draw on the same usage.")
+        if running_sessions():
+            warnings.append("Research sessions (Research section) are running at the same time; all of them draw on the same usage.")
         warnings.append(session_confinement("discovery", provider))
         where = ["The manager's own folder: the working files and the result of this search (" + DV.DIR + ").",
                  "This Mac's database, the literature archive, GitHub and the website: not touched.",
@@ -2095,12 +2297,13 @@ def plan(body):
                          "Database, archive, GitHub and website: not touched."])
 
     if op == "research_stop":
-        st = research_state()
-        if not st or not st["running"]:
-            raise Problem("No research session is running.")
+        st = research_session(body.get("id"))
+        if not st["running"]:
+            raise Problem("This session is no longer running.")
         cli_label = "Gemini CLI" if DV.provider_of(st.get("model")) == "gemini" else "Claude Code"
-        return new_plan(op, body, "Stop the running research session",
-                        [f"The {cli_label} session is stopped now.", "Files it has already written stay in the archive; the run can be continued later."],
+        names = " \u00b7 ".join(str(x) for x in (st.get("analyte") or st["params"].get("analyte"), st.get("interferent") or st["params"].get("interferent")) if x) or st["params"].get("continue_run")
+        return new_plan(op, {"id": st["id"]}, "Stop a research session",
+                        [f"{names}", f"This {cli_label} session is stopped now; other sessions go on.", "Files it has already written stay in the archive; the run can be continued later."],
                         [], ["The literature archive: nothing is deleted.", "Downloads already queued for Firefox go on."])
 
     if op == "publish":
@@ -2531,17 +2734,45 @@ def apply_rename_cause(p):
     transaction(mutate, f"Rename interference cause {folder}/{key}: {name} [{concept}]\n\n(through the manager app)")
 
 
+def open_run(p, archive):
+    """The run a session works on: the one to continue, or a new one that the archive tool opens
+    now. Every session thus has a folder of its own before it starts."""
+    if p.get("continue_run"):
+        run_dir, d = find_archive_run(p["continue_run"])
+        if not run_dir:
+            raise Problem("This run is no longer in the archive.")
+        return {"run_id": d["run_id"], "path": run_dir, "folder": os.path.relpath(run_dir, archive), "analyte": d.get("analyte"), "interferent": d.get("interferent")}
+    scope = {k: str(p[k]) for k in ("sample_type", "date_range", "platforms") if p.get(k)}
+    note = f"Repeats {p['repeat_of']}" if p.get("repeat_of") else ""
+    try:
+        answer = archive_tool(archive, "init-run", f"--analyte={p['analyte']}", f"--interferent={p['interferent']}", f"--aps-text={p['aps']}",
+                              f"--scope={json.dumps(scope, ensure_ascii=False)}", f"--note={note}", timeout=60)
+        run_dir = os.path.join(archive, answer["run_dir"])
+        if not os.path.isfile(os.path.join(run_dir, "00_parameters.json")):
+            raise ValueError("no run folder")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+        raise Problem(f"The archive tool did not open a run folder ({type(e).__name__}). No session was started.")
+    return {"run_id": answer["run_id"], "path": run_dir, "folder": os.path.relpath(run_dir, archive), "analyte": p["analyte"], "interferent": p["interferent"]}
+
+
 def apply_research(p):
-    if "_auto" not in p:                             # started by the user: the manager's own count starts again
-        try:
-            os.remove(RESEARCH_AUTO)
-        except OSError:
-            pass
+    with SESSIONS_LOCK:                              # counted and started in one step: never one session too many
+        return start_research(p)
+
+
+def start_research(p):
+    may_start(p)
+    if "_auto" not in p and p.get("continue_run"):   # started by the user: the manager's own count starts again
+        auto_reset(p["continue_run"])
     cfg = load_config()
     archive = cfg["archive"]
-    os.makedirs(RESEARCH_DIR, exist_ok=True)
-    sid = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    mcp = os.path.join(RESEARCH_DIR, "mcp.json")
+    run = open_run(p, archive)
+    sid = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
+    # what this session is given for itself; nothing here is shared with another session
+    work = os.path.join(RESEARCH_WORK, sid)
+    os.makedirs(work, mode=0o700)
+    scratch = tempfile.mkdtemp(prefix="eflm-led-", dir="/private/tmp" if os.path.isdir("/private/tmp") else None)
+    mcp = os.path.join(work, "mcp.json")
     json.dump({"mcpServers": search_servers()}, open(mcp, "w", encoding="utf-8"))
     os.chmod(mcp, 0o600)                               # the server definitions may hold keys
     log_path = os.path.join(RESEARCH_DIR, f"{sid}.jsonl")
@@ -2549,7 +2780,7 @@ def apply_research(p):
     # The three skills belong to your Claude account and cannot be changed from here. The session
     # gets the manager's own copy of each, taken now from the copy on this Mac, with the
     # database's inclusion rules added; the account's skills stay as they are.
-    skills_dir, skill = os.path.join(RESEARCH_DIR, "skills"), None
+    skills_dir, skill = os.path.join(work, "skills"), None
     try:
         prepared = [] if os.environ.get("MANAGER_CLAUDE") else SKR.prepare(skills_dir)     # the test stand-in reads no skill
     except OSError as e:
@@ -2566,6 +2797,8 @@ def apply_research(p):
     provider = DV.provider_of(model)
     env = dict(os.environ)
     env["PATH"] = ":".join([os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
+    env["TMPDIR"] = env["CLAUDE_CODE_TMPDIR"] = scratch
+    only = (archive, run["path"])
     if provider == "gemini":
         rt = DV.gemini_runtime(model)
         if rt == "agy":
@@ -2574,38 +2807,43 @@ def apply_research(p):
                 raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
             DV.write_agy_mcp_config(archive, search_servers())
             env = DV.subscription_only_env(env)
-            cmd = DV.agy_command(ag, research_prompt(p, archive, skill, provider="agy", skills_dir=skills_dir if skill else None), model, effort,
-                                 research_writable(archive), protected=research_closed(archive), sandbox=sandbox_on())
+            cmd = DV.agy_command(ag, research_prompt(p, archive, skill, provider="agy", skills_dir=skills_dir if skill else None, run=run, scratch=scratch), model, effort,
+                                 research_writable(archive), protected=research_closed(archive), sandbox=sandbox_on(), only_run=only)
         else:
             gem = gemini_binary()
             if not gem:
                 raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
-            gem_cfg = DV.write_gemini_settings(os.path.join(RESEARCH_DIR, "gemini_settings.json"), search_servers(), model=model, effort=effort)
+            gem_cfg = DV.write_gemini_settings(os.path.join(work, "gemini_settings.json"), search_servers(), model=model, effort=effort)
             env = DV.subscription_only_env(env)
             env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
             env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = gem_cfg
-            cmd = [gem, "-p", research_prompt(p, archive, skill, provider="gemini", skills_dir=skills_dir if skill else None),
+            cmd = [gem, "-p", research_prompt(p, archive, skill, provider="gemini", skills_dir=skills_dir if skill else None, run=run, scratch=scratch),
                    "--model", model, "--output-format", "stream-json", "--approval-mode", "yolo"]
             servers = search_servers()
             if servers:
                 cmd += ["--allowed-mcp-server-names", ",".join(sorted(servers.keys()))]
-            cmd = DV.google_cli_command(cmd, "gemini", research_writable(archive), protected=research_closed(archive), sandbox=sandbox_on())
+            cmd = DV.google_cli_command(cmd, "gemini", research_writable(archive), protected=research_closed(archive), sandbox=sandbox_on(), only_run=only)
     else:
-        cmd = [claude_binary(), "-p", research_prompt(p, archive, skill, provider="claude"), "--output-format", "stream-json", "--verbose",
-               "--mcp-config", mcp, "--strict-mcp-config", "--add-dir", archive, *(["--add-dir", skills_dir] if skill else []),
-               "--allowed-tools", *RESEARCH_TOOLS, DV.edit_rule(archive)]
+        cmd = [claude_binary(), "-p", research_prompt(p, archive, skill, provider="claude", run=run, scratch=scratch), "--output-format", "stream-json", "--verbose",
+               "--mcp-config", mcp, "--strict-mcp-config", *(["--add-dir", skills_dir] if skill else []),
+               "--allowed-tools", *RESEARCH_TOOLS, DV.edit_rule(run["path"]), DV.edit_rule(scratch)]
         if model:
             cmd += ["--model", model]
         if effort in DV.EFFORTS:
             cmd += ["--effort", effort]
         if sandbox_on():
-            cmd += ["--settings", json.dumps(research_sandbox(archive, mcp))]
-    proc = subprocess.Popen(cmd, cwd=archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
+            cmd += ["--settings", json.dumps(research_sandbox(archive, mcp, run["path"], scratch))]
+    # a Claude session works in its run folder: the sandbox lets it write into its working folder
+    proc = subprocess.Popen(cmd, cwd=run["path"] if provider == "claude" else archive, stdin=subprocess.DEVNULL, stdout=open(log_path, "w", encoding="utf-8"),
                             stderr=subprocess.STDOUT, env=env, start_new_session=True)     # outlives the manager
     DV.SPAWNED.add(proc.pid)
-    json.dump({"id": sid, "pid": proc.pid, "pstart": DV.proc_started(proc.pid), "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model, "effort": effort,
-               "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "log": log_path},
-              open(RESEARCH_STATE, "w", encoding="utf-8"))
+    save_session({"id": sid, "run_id": run["run_id"], "run_dir": run["folder"], "analyte": run["analyte"], "interferent": run["interferent"], "scratch": scratch,
+                  "pid": proc.pid, "pstart": DV.proc_started(proc.pid), "params": {k: v for k, v in p.items() if k not in ("op",)}, "model": model, "effort": effort,
+               "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "log": log_path})
+    keep_awake(["-w", str(proc.pid)])
+    for st in research_sessions():                   # the earlier sessions of this run: the new one takes their place
+        if st["id"] != sid and not st["running"] and run["run_id"] in (st.get("run_id"), (st.get("params") or {}).get("continue_run")):
+            forget_session(st)
     src = p.get("from_discovery")
     if isinstance(src, dict) and src.get("id") and not p.get("continue_run"):
         DV.note_handoff(src["id"], src.get("interferent", ""), p.get("analyte", ""), p.get("interferent", ""))
@@ -2625,8 +2863,7 @@ def apply_refetch(p):
     if not answer.get("ok"):
         raise Problem("The archive tool found no article of this run that could be tried again. Nothing was queued.")
     try:                                             # a request of the user: the manager's own count for this run starts again
-        if json.load(open(RESEARCH_AUTO, encoding="utf-8")).get("run_id") == p["run_id"]:
-            os.remove(RESEARCH_AUTO)
+        auto_reset(p["run_id"])
     except (OSError, ValueError):
         pass
     with AUTO_LOCK:
@@ -2638,13 +2875,13 @@ def apply_refetch(p):
     log("When the download is over, the manager lets a session read what is new. You can follow it in the Research section.")
 
 
-def apply_research_stop(_):
-    st = research_state()
-    if st and st["running"]:
+def apply_research_stop(p):
+    st = research_session(p.get("id"))
+    if st["running"]:
         if not DV.end_process(st["pid"], st.get("pstart", "")):
             raise Problem("The session did not stop. Try again in a moment.")
         st["stopped"] = True
-        json.dump({k: v for k, v in st.items() if k != "running"}, open(RESEARCH_STATE, "w", encoding="utf-8"))
+        save_session(st)
     log("The session was stopped. What it wrote so far is in the archive.")
 
 
@@ -2926,6 +3163,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                     gemini=bool(gemini_binary()), gemini_signed_in=gemini_auth()["signed_in"],
                                     agy=bool(agy_binary()), agy_signed_in=agy_auth()["signed_in"])
                 out["gemini_quota"] = DV.agy_quota(refresh=False)
+                out["researching"] = [st["run_id"] for st in running_sessions() if st.get("run_id")]
                 return self.send(200, out)
             if url.path == "/api/quota/gemini":
                 return self.send(200, DV.agy_quota(refresh=q.get("fresh") == "1") or {"windows": []})
@@ -2965,7 +3203,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path == "/api/signin":            # start Claude Code's own sign-in; the user finishes it in the browser
                 return self.send(200, start_signin())
             if self.path == "/api/research/continue_now":
-                continue_now()
+                continue_now(body.get("id"))
                 return self.send(200, research_view())
             if self.path == "/api/new_rows":
                 return self.send(200, new_rows(body))
@@ -2974,10 +3212,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 taken_save(body["path"], 0, r["summary"]["rows"])
                 return self.send(200, {"ok": True})
             if self.path == "/api/research/auto":    # switch the manager's own continuing off or on for the current run
-                run = ((research_view().get("session") or {}).get("run") or {})
+                run = session_view(research_session(body.get("id"))).get("run") or {}
                 if not run.get("run_id"):
                     raise Problem("There is no run to continue.")
                 auto_save(dict(auto_record(run["run_id"]), run_id=run["run_id"], off=bool(body.get("off"))))
+                return self.send(200, research_view())
+            if self.path == "/api/research/remove":  # take an ended session off the list; the archive is not touched
+                with AUTO_LOCK:
+                    forget_session(research_session(body.get("id")))
                 return self.send(200, research_view())
             if self.path == "/api/apply":
                 return self.send(200, start(body.get("token", "")))

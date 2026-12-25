@@ -362,14 +362,14 @@ ok((await page.inputValue('#r-an')) === 'Potassium', 'cancelling keeps what was 
 await page.click('#start');
 p = await plan();
 ok(p.title === 'Done', 'confirming starts the session');
-await page.waitForFunction(() => /Last session: finished/.test(document.querySelector('#main').textContent), null, { timeout: 60000 });
-const live = await page.textContent('#live');
+await page.waitForFunction(() => document.querySelector('.session')?.dataset.state === 'done', null, { timeout: 60000 });
+const live = await page.textContent('.session .live');
 ok(/Started with effort xhigh/.test(live) && /model claude-test-9-1 · effort extra high/.test(await page.textContent('#main')), 'the research session is started with the chosen effort, and the session line shows model and effort');
 ok(/pubmed_search/.test(live) && /Table ready/.test(live), 'the steps and messages of the session are shown');
 ok(/Literature search: completed/.test(await page.textContent('.steps')) && /2 of 3/.test(await page.textContent('.steps')), 'the stages of the run are shown from the archive');
 ok(/5-hour window/.test(await page.textContent('#usage')) && /30 % used · resets/.test(await page.textContent('#usage')) && /87 % used/.test(await page.textContent('#usage')) && (await page.$$('#usage .meter.high')).length === 1, 'the plan usage that the session reported is shown for both windows, a nearly full one marked');
-ok(/% of the steps done/.test(await page.textContent('#completion')) && /Full texts: 2 of 3/.test(await page.textContent('#completion')) && /✓ Literature search/.test(await page.textContent('#completion')), 'the completion of the run is counted in the stages of the pipeline');
-await page.click('#toarchive');
+ok(/% of the steps done/.test(await page.textContent('.session .completion')) && /Full texts: 2 of 3/.test(await page.textContent('.session .completion')) && /✓ Literature search/.test(await page.textContent('.session .completion')), 'the completion of the run is counted in the stages of the pipeline');
+await page.click('.session [data-toarchive]');
 await page.waitForFunction(() => document.querySelector('#main h1')?.textContent === 'New from archive', null, { timeout: 60000 });
 ok((await page.$$('[data-import*="potassium__research-stub"]')).length === 1, 'the finished run appears under "New from archive", ready to import');
 ok(clean() && head() === origin('rev-parse', 'main'), 'the research changed nothing in the database');
@@ -384,11 +384,11 @@ ok(clean() && head() === origin('rev-parse', 'main'), 'the research changed noth
 await page.reload(); await nav('research');
 await page.waitForSelector('#past', { timeout: 30000 });
 ok(/Try the 2 missing full texts again/.test(await page.textContent('#main')) && /1 of 3 full texts/.test(await page.textContent('#past')), 'a run with missing full texts offers to try them again, in the session and in the list of past searches');
-await page.click('.row-actions [data-refetch]');
+await page.click('.session [data-refetch]');
 p = await plan();
 ok(/Robot check article/.test(p.text) && !/Here/.test(p.text) && p.title === 'Done', 'the plan lists the missing articles, and confirming queues them');
-await page.waitForSelector('#refetch-note', { timeout: 30000 });
-ok(/being fetched since|tried again/.test(await page.textContent('#refetch-note')), 'the section shows that they are being fetched');
+await page.waitForSelector('[data-session] .refetch-note', { timeout: 30000 });
+ok(/being fetched since|tried again/.test(await page.textContent('[data-session] .refetch-note')), 'the section shows that they are being fetched');
 await page.fill('#past-find', 'research stub');
 ok((await page.$$eval('[data-past]', (els) => els.filter((e) => !e.hidden).length)) === 1 && (await page.$$('[data-past]')).length > 1, 'the past searches can be sifted by name');
 await page.click('[data-past]:not([hidden]) [data-again]');
@@ -402,25 +402,44 @@ ok(/Analyte: Potassium/.test(p.text) && /Interferent: research stub/.test(p.text
 	const list = JSON.parse(fs.readFileSync(`${dir}/download_summary.json`)); Object.assign(list[1], { status: 'downloaded', source: 'opened by you', filename: 'late.pdf' });
 	fs.writeFileSync(`${dir}/download_summary.json`, JSON.stringify(list));
 }
-await page.reload(); await nav('research'); await page.waitForSelector('#continue-now', { timeout: 30000 });
-ok(/1 full text you opened yourself arrived.*in about \d min/.test(await page.textContent('#auto-note')), 'the section says when the manager will continue the run by itself');
-await page.click('#continue-now');
-await page.waitForFunction(() => /Continuing potassium_research-stub/.test(document.querySelector('#main').textContent), null, { timeout: 30000 });
-await page.waitForFunction(() => /Last session: finished/.test(document.querySelector('#main').textContent), null, { timeout: 60000 });
+await page.reload(); await nav('research'); await page.waitForSelector('[data-now]', { timeout: 30000 });
+ok(/1 full text you opened yourself arrived.*in about \d min/.test(await page.textContent('.auto-note')), 'the section says when the manager will continue the run by itself');
+await page.click('[data-now]');
+await page.waitForFunction(() => /Continuing potassium_research-stub/.test(document.querySelector('.session')?.textContent), null, { timeout: 30000 });
+await page.waitForFunction(() => document.querySelector('.session')?.dataset.state === 'done', null, { timeout: 60000 });
 ok(true, 'Continue now starts the session at once');
 ok(clean(), 'neither changed the database');
 
 await nav('research');
 await page.fill('#r-an', 'Potassium'); await page.fill('#r-in', 'slow'); await page.fill('#r-aps', '%0.4');
+await page.route('**/api/research', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
 await page.click('#start'); await plan();
-await page.waitForSelector('#stop', { timeout: 30000 });
-ok((await page.textContent('#n-research')) === '1' && !(await page.$('#start')), 'while a session runs, the section shows it and offers no second start');
-await page.click('#past-find'); await page.keyboard.type('pota'); await page.waitForTimeout(5000); await page.keyboard.type('ssium');
-ok((await page.inputValue('#past-find')) === 'potassium' && (await page.$$eval('[data-again]', (b) => b.length > 0 && b.every((x) => x.disabled))), 'the past searches stay in view meanwhile; a refresh does not disturb typing there, and none can be started twice');
-await page.fill('#past-find', '');
-await page.click('#stop');
+await page.fill('#r-in', 'typed at once');
+await page.waitForSelector('[data-stop]', { timeout: 30000 });
+await page.unroute('**/api/research');
+ok((await page.inputValue('#r-in')) === 'typed at once' && (await page.inputValue('#r-an')) === '', 'after a start the form is empty, and what is typed for the next search while the page refreshes is kept');
+ok((await page.textContent('#n-research')) === '1' && !!(await page.$('#start')) && /5 more can run beside the running session/.test(await page.textContent('#more-note')), 'while a session runs, the section shows it and offers another search beside it');
+await page.fill('#r-an', 'Potassium'); await page.fill('#r-in', 'Slow'); await page.fill('#r-aps', '%0.4'); await page.click('#start');
+await page.waitForFunction(() => /cannot be done/.test(document.querySelector('#sheet-body')?.textContent || ''), null, { timeout: 30000 });
+ok(/already searching for Potassium · Slow/.test(await page.textContent('#sheet-body')), 'the same search cannot run twice at the same time');
+await page.click('#sheet-body [data-close]');
+await page.fill('#r-in', 'slow second'); await page.click('#start');
 p = await plan();
-await page.waitForFunction(() => /Last session: stopped/.test(document.querySelector('#main').textContent), null, { timeout: 30000 });
+ok(/1 other research session is running/.test(p.text) && /cannot write into another run/.test(p.text) && p.title === 'Done', 'the plan of a second search says what the sessions share and what they do not');
+await page.waitForFunction(() => document.querySelectorAll('.session[data-state=running]').length === 2, null, { timeout: 30000 });
+ok((await page.textContent('#n-research')) === '2' && /2 of at most 6 running/.test(await page.textContent('#running-note')), 'both are shown, each with its own steps');
+await page.click('#past-find'); await page.keyboard.type('pota'); await page.waitForTimeout(5000); await page.keyboard.type('ssium');
+ok((await page.inputValue('#past-find')) === 'potassium' && (await page.$$('[data-again]')).length > 0, 'the past searches stay in view meanwhile; a refresh does not disturb typing there');
+await page.fill('#past-find', '');
+await page.click('.session:has-text("slow second") [data-stop]');
+p = await plan();
+await page.waitForFunction(() => document.querySelectorAll('.session[data-state=stopped]').length === 1, null, { timeout: 30000 });
+ok(/slow second/.test(p.text) && (await page.$$('.session[data-state=running]')).length === 1, 'stopping one session leaves the other one running');
+await page.click('.session[data-state=stopped] [data-remove]');
+await page.waitForFunction(() => !document.querySelector('.session[data-state=stopped]'), null, { timeout: 30000 });
+await page.click('[data-stop]');
+p = await plan();
+await page.waitForFunction(() => document.querySelector('.session')?.dataset.state === 'stopped', null, { timeout: 30000 });
 ok(p.title === 'Done' && !!(await page.$('#start')), 'the session can be stopped, after which a new search can be started');
 
 // ---------------------------------------------------------------- literature screening: start, follow, download, continue, stop, delete
@@ -487,13 +506,15 @@ const marks = await page.evaluate(() => {
 		{ analyte: 'Potassium', interferent: 'Hemolysis', status: 'imported', run: 'r3', topic: 'potassium__hemolysis' },
 		{ analyte: 'sO2', interferent: 'fetal haemoglobin', status: 'no_table', run: 'r4', topic: 'so2__fetal-haemoglobin' }
 	];
-	const m = (entry, analyte = 'oxygen saturation (blood)') => researchMark(entry, analyte, runs);
+	runs[3].run_id = 'so2_fetal';
+	const m = (entry, analyte = 'oxygen saturation (blood)', active = []) => researchMark(entry, analyte, runs, active);
 	return [m({ interferent: 'methylene blue' }), m({ interferent: 'Hemolysis' }), m({ interferent: 'methylene' }),
 		m({ interferent: 'fetal hemoglobin (HbF)', handoff: { analyte: 'sO2', interferent: 'Fetal haemoglobin', at: '2026-12-08T10:00+03:00' } }),
-		m({ interferent: 'bilirubin', handoff: { analyte: 'Oxygen saturation', interferent: 'Bilirubin', at: '2026-12-08T10:00+03:00' } })];
+		m({ interferent: 'bilirubin', handoff: { analyte: 'Oxygen saturation', interferent: 'Bilirubin', at: '2026-12-08T10:00+03:00' } }),
+		m({ interferent: 'fetal haemoglobin' }, 'sO2', ['so2_fetal'])];
 });
 ok(marks[0].text === '✓ in the database' && marks[0].done && marks[1] === null && marks[2] === null, 'a run in the archive is matched on the same interferent and the same analyte, the imported one first; another analyte or a similar name is not matched');
-ok(marks[3].text === 'research unfinished' && /^research started 12-08 10:00/.test(marks[4].text), 'a research started from the list is found by the names it was given; before its run exists the list says when it was started');
+ok(marks[5].text === 'research running' && marks[3].text === 'research unfinished' && /^research started 12-08 10:00/.test(marks[4].text), 'a research started from the list is found by the names it was given; while its session runs the list says so; before its run exists the list says when it was started');
 await page.click('[data-research="Biotin"]');
 await page.waitForFunction(() => document.querySelector('#main h1')?.textContent === 'Research' && !!document.querySelector('#from-note'));
 ok((await page.inputValue('#r-an')) === 'Testosterone' && (await page.inputValue('#r-in')) === 'Biotin' && (await page.inputValue('#r-aps')) === '' && /From the interference list of Testosterone: Biotin/.test(await page.textContent('#from-note')), 'Research… opens the Research form with the analyte and the interferent filled in; the APS is left to the user');
@@ -504,11 +525,11 @@ await page.fill('#r-aps', '%5');
 await page.click('#start');
 p = await plan();
 ok(/Taken from the literature screening of Testosterone: "Biotin"/.test(p.text) && p.title === 'Done', 'the plan says which list the interferent was taken from');
-await page.waitForFunction(() => /Last session: finished/.test(document.querySelector('#main').textContent) && !document.querySelector('#from-note'), null, { timeout: 60000 });
+await page.waitForFunction(() => document.querySelector('.session')?.dataset.state === 'done' && !document.querySelector('#from-note'), null, { timeout: 60000 });
 await nav('discovery');
 await page.waitForSelector('#inventory');
 const biotin = await page.$eval('[data-research="Biotin"]', (b) => b.closest('td').textContent);
-ok(/research started \d\d-\d\d \d\d:\d\d/.test(biotin) && /1 more researched or under way/.test(await page.textContent('#d-handover')) && !/research started/.test(await page.$eval('[data-research="Hemolysis"]', (b) => b.closest('td').textContent)), 'back in the list, that interferent is marked as started; the others are not');
+ok(/research unfinished/.test(biotin) && /1 more researched or under way/.test(await page.textContent('#d-handover')) && !/research (unfinished|running|started)/.test(await page.$eval('[data-research="Hemolysis"]', (b) => b.closest('td').textContent)), 'back in the list, that interferent is marked with the state of its run; the others are not');
 ok(clean() && head() === origin('rev-parse', 'main'), 'handing an interferent over changed nothing in the database');
 
 // a fast search is continued as a deep search, in the same folder
