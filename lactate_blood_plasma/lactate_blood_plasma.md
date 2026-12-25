@@ -22,11 +22,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 15 |
 | Evidence tables | 15 |
-| Evidence rows | 601 |
-| Rows with a numeric percent change (plottable) | 441 |
-| Rows exceeding the 12.0% APS | 214 |
-| Rows within the 12.0% APS | 227 |
-| Rows that cannot be judged against it | 160 |
+| Evidence rows | 606 |
+| Rows with a numeric percent change (plottable) | 443 |
+| Rows exceeding the 12.0% APS | 215 |
+| Rows within the 12.0% APS | 228 |
+| Rows that cannot be judged against it | 163 |
 | Rows with a DOI | 550 |
 | Rows with a PubMed ID | 0 |
 
@@ -36,8 +36,8 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `delayed_analysis` | 399 |
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
+| `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
-| `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 22 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 22 |
 | `lac.oxalate` | Oxalate | `oxalate` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
