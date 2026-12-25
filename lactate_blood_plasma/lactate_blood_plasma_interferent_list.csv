@@ -9,6 +9,7 @@ lac.formate,Formate,formate,13
 lac.glucose,Glucose,glucose,1
 lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,22
 lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25
+lac.leukocytosis,Leukocytosis,leukocytosis,8
 lac.lipemia,Lipemia,lipemia,3
 lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3
 lac.oxalate,Oxalate,oxalate,22
