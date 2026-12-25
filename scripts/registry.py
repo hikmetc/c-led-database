@@ -258,6 +258,7 @@ CANON = {
  "oxalate": ("Oxalate", "oxalate"),
  "formate": ("Formate", "formate"),
  "leukocytosis": ("Leukocytosis", "leukocytosis"),
+ "acetaminophen": ("Acetaminophen", "acetaminophen"),
 },
 }
 
@@ -438,6 +439,7 @@ TABLE_MAP = {
  "lactate_oxalate_20261224-1513_APS12_extraction_table.csv": "oxalate",
  "lactate_formate_20261224-1215_APS12_extraction_table.csv": "formate",
  "lactate_leukocytosis_20261225-0827_APS12_extraction_table.csv": "leukocytosis",
+ "lactate_acetaminophen_20261225-1052_APS12_extraction_table.csv": "acetaminophen",
 },
 }
 
