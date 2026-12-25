@@ -256,6 +256,7 @@ CANON = {
  "beta_hydroxybutyrate": ("Beta-hydroxybutyrate", "beta_hydroxybutyrate"),
  "glucose": ("Glucose", "glucose"),
  "oxalate": ("Oxalate", "oxalate"),
+ "formate": ("Formate", "formate"),
 },
 }
 
@@ -434,6 +435,7 @@ TABLE_MAP = {
  "lactate_beta-hydroxybutyrate_20261224-1142_APS12_extraction_table.csv": "beta_hydroxybutyrate",
  "lactate_glucose_20261224-1422_APS12_extraction_table.csv": "glucose",
  "lactate_oxalate_20261224-1513_APS12_extraction_table.csv": "oxalate",
+ "lactate_formate_20261224-1215_APS12_extraction_table.csv": "formate",
 },
 }
 

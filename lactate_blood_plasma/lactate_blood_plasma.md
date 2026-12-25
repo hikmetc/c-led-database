@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 15 |
-| Evidence tables | 15 |
-| Evidence rows | 606 |
-| Rows with a numeric percent change (plottable) | 443 |
-| Rows exceeding the 12.0% APS | 215 |
-| Rows within the 12.0% APS | 228 |
-| Rows that cannot be judged against it | 163 |
-| Rows with a DOI | 550 |
+| Interference causes | 16 |
+| Evidence tables | 16 |
+| Evidence rows | 619 |
+| Rows with a numeric percent change (plottable) | 451 |
+| Rows exceeding the 12.0% APS | 221 |
+| Rows within the 12.0% APS | 230 |
+| Rows that cannot be judged against it | 168 |
+| Rows with a DOI | 563 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -41,6 +41,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 22 |
 | `lac.oxalate` | Oxalate | `oxalate` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
+| `lac.formate` | Formate | `formate` | 13 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
@@ -53,6 +54,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 15 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 16 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
