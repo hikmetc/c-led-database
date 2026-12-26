@@ -53,8 +53,8 @@ def refused(call, word):
 server.online = lambda provider="claude": True
 search = lambda name: {"op": "research", "analyte": "Potassium", "interferent": name, "aps": "%0.4", "model": "", "effort": ""}
 
-# six searches confirmed at the same moment, and three more that find no room
-names = [f"cause {c} wait 6" for c in "abcdef"]
+# ten searches confirmed at the same moment, and three more that find no room
+names = [f"cause {c} wait 6" for c in "abcdefghij"]
 errors = []
 
 
@@ -66,30 +66,30 @@ def begin(name):
 
 
 threads = [threading.Thread(target=begin, args=(x,)) for x in names + ["late one", "late two", "late three"]]
-for t in threads[:6]:
+for t in threads[:10]:
     t.start()
 time.sleep(0.02)
-for t in threads[6:]:
+for t in threads[10:]:
     t.start()
 [t.join() for t in threads]
 running = server.running_sessions()
-ok(len(running) == 6 and len(errors) == 3 and all("the most at once" in e for e in errors), "never more than six sessions run, however many are started at once", (len(running), errors))
+ok(len(running) == 10 and len(errors) == 3 and all("the most at once" in e for e in errors), "never more than ten sessions run, however many are started at once", (len(running), errors))
 view = server.research_view()
-ok(view["running"] == 6 and view["limit"] == 6 and len(view["sessions"]) == 6, "all six are shown")
-ok(refused(lambda: server.plan(search("one more")), "the most at once"), "a seventh search is refused before it is planned")
+ok(view["running"] == 10 and view["limit"] == 10 and len(view["sessions"]) == 10, "all ten are shown")
+ok(refused(lambda: server.plan(search("one more")), "the most at once"), "an eleventh search is refused before it is planned")
 st = running[0]
 ok(refused(lambda: server.apply_research({"continue_run": st["run_id"]}), "working on this run"), "no second session on the run of a running one")
 for key in ("id", "run_id", "run_dir", "scratch", "log", "pid"):
-    ok(len({s[key] for s in running}) == 6, f"every session has its own {key}")
-json.dump({"archive": ARCHIVE, "max_sessions": 7}, open(os.path.join(CONFIG, "config.json"), "w"))
-ok(server.parallel_limit()[0] == 6, "the settings cannot raise the limit above six")
+    ok(len({s[key] for s in running}) == 10, f"every session has its own {key}")
+json.dump({"archive": ARCHIVE, "max_sessions": 11}, open(os.path.join(CONFIG, "config.json"), "w"))
+ok(server.parallel_limit()[0] == 10, "the settings cannot raise the limit above ten")
 json.dump({"archive": ARCHIVE}, open(os.path.join(CONFIG, "config.json"), "w"))
 
 until = time.time() + 60
 while server.running_sessions() and time.time() < until:
     time.sleep(0.3)
 views = server.session_views()
-ok(all(v["state"] == "done" for v in views), "all six finish", [(v["state"], v["lines"][-2:]) for v in views])
+ok(all(v["state"] == "done" for v in views), "all ten finish", [(v["state"], v["lines"][-2:]) for v in views])
 for v in views:
     folder = os.path.join(ARCHIVE, v["run"]["folder"])
     d = json.load(open(os.path.join(folder, "00_parameters.json"), encoding="utf-8"))
@@ -98,7 +98,7 @@ for v in views:
     ok(d["interferent"] == v["interferent"] and v["run"]["run_id"] == d["run_id"] and len(tables) == 1, "a session's card, its run and its record belong together")
     ok(f"[{v['interferent']} 0]" in text and not any(f"[{x} " in text for x in names if x != v["interferent"]), "its table holds its own rows and no other session's")
     ok(v["interferent"] in "".join(v["lines"]) and not any(x in "".join(v["lines"]) for x in names if x != v["interferent"]), "its messages are its own")
-ok({r["run_id"] for r in server.archive_runs() if "wait 6" in str(r.get("interferent"))} == {v["run"]["run_id"] for v in views}, "six runs wait under New from archive")
+ok({r["run_id"] for r in server.archive_runs() if "wait 6" in str(r.get("interferent"))} == {v["run"]["run_id"] for v in views}, "ten runs wait under New from archive")
 
 # the count of the manager's own continuations is kept for each run
 a, b = views[0]["run"]["run_id"], views[1]["run"]["run_id"]
@@ -110,11 +110,11 @@ ok(server.auto_record("old")["count"] == 2, "the record of an earlier version is
 # continuing a run replaces its ended session and leaves the others
 server.apply_research({"continue_run": a, "model": "", "effort": ""})
 now = server.research_sessions()
-ok(len(now) == 6 and sum(s["run_id"] == a for s in now) == 1 and next(s for s in now if s["run_id"] == a)["running"], "a continued run stays one card", [s["run_id"] for s in now])
+ok(len(now) == 10 and sum(s["run_id"] == a for s in now) == 1 and next(s for s in now if s["run_id"] == a)["running"], "a continued run stays one card", [s["run_id"] for s in now])
 while server.running_sessions():
     time.sleep(0.3)
 
-# six runs whose connection broke are all continued, not only the last one
+# ten runs whose connection broke are all continued, not only the last one
 started = []
 real = server.apply_research
 server.apply_research = lambda p: started.append(p.get("continue_run"))
@@ -123,7 +123,7 @@ for s in server.research_sessions():
     open(s["log"], "w").write(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": "API Error: Can't reach the API server (ENOTFOUND)"}) + "\n")
     os.utime(s["log"], (time.time() - 3600,) * 2)
 server.auto_step()
-ok(sorted(started) == sorted(s["run_id"] for s in server.research_sessions()) and len(started) == 6, "after a broken connection the manager continues every run", started)
+ok(sorted(started) == sorted(s["run_id"] for s in server.research_sessions()) and len(started) == 10, "after a broken connection the manager continues every run", started)
 server.apply_research = real
 
 # the one session of an earlier version is taken over with its state
@@ -180,4 +180,4 @@ if os.path.exists("/usr/bin/sandbox-exec"):
                                 "gemini", [HOME_ARCHIVE], only_run=(HOME_ARCHIVE, os.path.join(HOME_ARCHIVE, "a__b/r1")))
     wrote = [os.path.relpath(x, HOME_ARCHIVE) for x in subprocess.run(cmd, capture_output=True, text=True).stdout.split("\n") if x]
     ok(wrote == ["a__b/r1/ok", "INDEX.csv", "_system/queue/t"], "a Gemini session can write into its own run, the queue and the index, into no other run", wrote)
-print(f"six sessions at once: {n} checks passed")
+print(f"ten sessions at once: {n} checks passed")

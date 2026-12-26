@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Manager: up to six research sessions can run at the same time. Each is tied to one run that the
+- Manager: up to ten research sessions can run at the same time. Each is tied to one run that the
   manager opens for it: the sandbox and the archive guard let it write into that run only, and it has
   its own skills, server list and scratch folder. All sessions share one pace towards PubMed and
   Crossref (`manager/search_gate.py`), and a request refused because of a database's limit is

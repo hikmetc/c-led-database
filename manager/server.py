@@ -682,7 +682,12 @@ RESEARCH_DIR = os.path.join(CONFIG_DIR, "research")
 RESEARCH_SESSIONS = os.path.join(RESEARCH_DIR, "sessions")    # one record per session that is shown: <id>.json
 RESEARCH_WORK = os.path.join(RESEARCH_DIR, "work")            # what one session is given for itself: skills, server list
 RESEARCH_LEGACY = os.path.join(RESEARCH_DIR, "current.json")  # the one session of earlier versions; taken over when found
-MAX_SESSIONS = 6                                              # research sessions at the same time, at most ("max_sessions" in config.json)
+# Research sessions at the same time, at most ("max_sessions" in config.json lowers it). Neither this Mac nor
+# the databases set this number, but Firefox, which fetches for one run after the other (a little over two
+# minutes on average for the first round of a run, seven at most, on 2026-12-25: with ten, the last one waits
+# about 20 of the 30 minutes after which a session gives up), and the 5-hour window of the plan (16 searches
+# with their continuations filled 94 % of one that evening).
+MAX_SESSIONS = 10
 PARALLEL_HELPER = (3, 3, 0)                                   # the first archive tool that several runs can use at once
 TAKEN = os.path.join(CONFIG_DIR, "taken.json")                 # runs whose new rows were added: {folder: {print, added, left_out, at}}
 RESEARCH_REFETCH = os.path.join(RESEARCH_DIR, "refetch.json")  # runs whose missing full texts are being tried again

@@ -2,7 +2,7 @@
 """One pace for all sessions that search PubMed or Crossref at the same time.
 
 Every unattended session starts its own copy of the two search servers, and none of the copies
-knows of the others: six sessions together ask the databases six times as fast, and the databases
+knows of the others: ten sessions together ask the databases ten times as fast, and the databases
 then refuse requests ("429"). This program stands between a session and its search server. It
 passes every message on unchanged; only a search or a lookup waits for its turn, and the turns are
 shared by all sessions of this Mac through a small file. A request the database refused because of

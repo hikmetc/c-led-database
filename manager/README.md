@@ -161,7 +161,7 @@ and is shown again when you come back. Its log is kept under
 
 ### Several searches at the same time
 
-Up to six research sessions can run side by side; the form stays open while others run. What keeps
+Up to ten research sessions can run side by side; the form stays open while others run. What keeps
 them apart is enforced, not only asked for:
 
 - **One run, one session.** The manager opens the run folder itself before the session starts
@@ -180,8 +180,9 @@ them apart is enforced, not only asked for:
 Several sessions need version 3.3.0 or newer of the archive tool and of Full-Text Fetcher's helper,
 which lock the files that runs share (index, queue, caches). With an older one the manager runs one
 session at a time and says so. `"max_sessions"` in `config.json` lowers the limit. The sessions share
-your plan: six use it about six times as fast, and a usage limit stops them all; Continue takes each
-up again. While sessions run or full texts are fetched, the manager keeps the Mac from going to sleep by
+your plan: ten use it about ten times as fast, and a usage limit stops them all; Continue takes each
+up again. More than ten would not finish more searches: Firefox fetches for one run after the other, and
+one 5-hour window of the plan held about 16 searches (Opus 5.6, medium effort, 25 December 2026). While sessions run or full texts are fetched, the manager keeps the Mac from going to sleep by
 itself (`"keep_awake": false` switches that off); closing the lid still stops everything until it is
 opened.
 
