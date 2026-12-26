@@ -3,7 +3,7 @@
 	import { base } from '$app/paths';
 	import { replaceState } from '$app/navigation';
 	import { getSite } from '$lib/context';
-	import type { AnalyteView } from '$lib/site';
+	import { currentConcept, type AnalyteView } from '$lib/site';
 	import type { Interferent, SlimRow } from '$lib/types';
 	import { analyteFacets, analyteRows, exportRows, warmAnalyte, type FacetOption } from '$lib/data/queries';
 	import { decodeState, defaultState, encodeState, activeFilterCount, emptyFilters, APPRAISAL_KEYS, FILTER_KEYS, type FilterKey, type ViewState } from '$lib/urlstate';
@@ -74,6 +74,8 @@
 		if (site.data.manifest) warmAnalyte(site.data.manifest, analyte.analyte_id);
 		void import('@observablehq/plot');
 		view = decodeState(new URL(location.href).searchParams);
+		// a link made before concepts were merged names a concept that no longer exists
+		view.filters.concept = [...new Set(view.filters.concept.map((c) => currentConcept(c, site.data.stats?.renamed_concepts) ?? c))];
 		// this page is one interferent: a filter on interferent or concept has no menu and no chip here,
 		// so one carried in by a link is not applied unseen
 		if (interferent) {

@@ -259,3 +259,20 @@ test('no filter panel runs off the screen', async ({ page }) => {
 		}
 	}
 });
+
+test('the address of a merged concept, and a filter that names it, lead to the concept that took it over', async ({ page }) => {
+	const interferents = readJson('interferents.json');
+	const renamed = Object.entries(stats.renamed_concepts ?? {}) as [string, string][];
+	test.skip(!renamed.length, 'no concept was merged');
+	for (const [old, now] of renamed) {
+		const address = /^[\w-][\w -]*$/.test(old) ? encodeURIComponent(old) : old.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+		expect((await page.goto(`concept/${address}/`))!.status()).toBe(200);
+		await expect(page).toHaveURL(new RegExp(`/concept/${now}/$`));
+		await expect(page.getByRole('heading', { level: 1 })).not.toContainText('Now part of');
+	}
+	const [old, now] = renamed[0];
+	const folder = interferents.find((i: any) => i.concept === now && i.evidence_rows > 0).analyte_folder;
+	await page.goto(`analyte/${analytes.find((a: any) => a.analyte_folder === folder).analyte_id}/?concept=${encodeURIComponent(old)}`);
+	await explorerReady(page);
+	await expect(page).toHaveURL(new RegExp(`concept=${now}`));
+});

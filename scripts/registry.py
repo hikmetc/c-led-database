@@ -89,7 +89,7 @@ CANON = {
  "postmortem_co_diffusion": ("Postmortem carbon monoxide diffusion into the body", "postmortem_change"),
  "postmortem_storage": ("Postmortem storage of the specimen", "storage_temperature"),
  "sulfhemoglobin": ("Sulfhemoglobin", "hemoglobin_derivative"),
- "low_total_hemoglobin": ("Low total hemoglobin concentration", "specimen_matrix"),
+ "low_total_hemoglobin": ("Low total hemoglobin concentration", "hematocrit"),
  "uncapped_storage": ("Uncapped storage / air headspace above the sample", "air_contamination"),
 },
 "digoxin_serum": {
@@ -128,7 +128,7 @@ CANON = {
  "citrate_concentration": ("Sodium citrate concentration of the collection tube (3.2% vs 3.8%)", "collection_tube"),
  "clotted_specimen": ("Clotted specimen / micro-clots", "specimen_quality"),
  "hemolysis": ("Hemolysis", "hemolysis"),
- "high_hematocrit": ("Elevated hematocrit / polycythemia", "specimen_matrix"),
+ "high_hematocrit": ("Elevated hematocrit / polycythemia", "hematocrit"),
  "lipemia": ("Lipemia (intravenous lipid emulsion, triglycerides)", "lipemia"),
  "lupus_anticoagulant": ("Lupus anticoagulant", "autoantibody"),
  "poor_mixing": ("Poor mixing of the collection tube", "collection_technique"),
@@ -231,14 +231,14 @@ CANON = {
  "lipemia": ("Lipemia", "lipemia"),
  "gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane": ("Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)", "anesthetic"),
  "perfluorocarbon_emulsion_perflubron": ("perfluorocarbon emulsion (perflubron)", "oxygen_carrier"),
- "carboxyhemoglobin": ("carboxyhemoglobin", "carboxyhemoglobin"),
+ "carboxyhemoglobin": ("carboxyhemoglobin", "hemoglobin_derivative"),
  "fetal_hemoglobin": ("Fetal hemoglobin", "hemoglobin_derivative"),
  "hemoglobin_based_oxygen_carriers": ("hemoglobin-based oxygen carriers", "oxygen_carrier"),
  "local_anesthetics_benzocaine_prilocaine": ("Local anesthetics (benzocaine, prilocaine)", "local_anesthetics"),
  "rasburicase": ("rasburicase", "rasburicase"),
  "methylene_blue": ("Methylene blue", "dye"),
  "hydroxocobalamin": ("Hydroxocobalamin", "vitamin_b12"),
- "hemoglobin_variants_low_affinity_or_abnormal_absorption": ("Hemoglobin variants (low-affinity or abnormal absorption)", "Hemoglobin variants"),
+ "hemoglobin_variants_low_affinity_or_abnormal_absorption": ("Hemoglobin variants (low-affinity or abnormal absorption)", "hemoglobin_derivative"),
 },
 "lactate_blood_plasma": {
  "underfilled_tube_low_sample_volume": ("Underfilled tube / low sample volume", "collection_tube"),
@@ -248,11 +248,11 @@ CANON = {
  "liquid_sodium_heparin_dilution": ("Liquid sodium heparin dilution", "anticoagulant_contamination"),
  "perchloric_acid": ("Perchloric acid", "perchloric_acid"),
  "delayed_sample_processing_and_room_temperature_storage": ("Delayed sample processing and room-temperature storage", "delayed_analysis"),
- "hematocrit_hemoglobin_concentration": ("Hematocrit / hemoglobin concentration", "Hematocrit / hemoglobin concentration"),
+ "hematocrit_hemoglobin_concentration": ("Hematocrit / hemoglobin concentration", "hematocrit"),
  "hemolysis_free_hemoglobin": ("Hemolysis (free hemoglobin)", "hemolysis"),
  "bilirubin_icterus": ("Bilirubin (icterus)", "bilirubin"),
  "lipemia": ("Lipemia", "lipemia"),
- "exogenous_lipid_emulsion": ("Exogenous lipid emulsion", "exogenous_lipid_emulsion"),
+ "exogenous_lipid_emulsion": ("Exogenous lipid emulsion", "lipemia"),
  "beta_hydroxybutyrate": ("Beta-hydroxybutyrate", "beta_hydroxybutyrate"),
  "glucose": ("Glucose", "glucose"),
  "oxalate": ("Oxalate", "oxalate"),
@@ -261,6 +261,16 @@ CANON = {
  "acetaminophen": ("Acetaminophen", "acetaminophen"),
  "eltrombopag": ("Eltrombopag", "eltrombopag"),
 },
+}
+
+# Concepts that were merged into another one: old name -> the concept that holds their causes now.
+# The website keeps their addresses working. An entry is ignored while a cause still uses the old
+# name, or when no cause uses the new one.
+RENAMED_CONCEPTS = {
+ "Hemoglobin variants": "hemoglobin_derivative",
+ "carboxyhemoglobin": "hemoglobin_derivative",
+ "exogenous_lipid_emulsion": "lipemia",
+ "Hematocrit / hemoglobin concentration": "hematocrit",
 }
 
 # evidence table -> default canonical interferent id

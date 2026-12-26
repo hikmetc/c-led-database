@@ -38,7 +38,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
-| `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `Hematocrit / hemoglobin concentration` | 22 |
+| `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
 | `lac.oxalate` | Oxalate | `oxalate` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
@@ -51,7 +51,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `collection_technique` | 3 |
 | `lac.eltrombopag` | Eltrombopag | `eltrombopag` | 1 |
-| `lac.exogenous_lipid_emulsion` | Exogenous lipid emulsion | `exogenous_lipid_emulsion` | 1 |
+| `lac.exogenous_lipid_emulsion` | Exogenous lipid emulsion | `lipemia` | 1 |
 | `lac.glucose` | Glucose | `glucose` | 1 |
 
 ## Files

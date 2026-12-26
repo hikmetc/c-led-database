@@ -78,6 +78,8 @@ export interface Stats {
 	sign_conflicts?: number;
 	change_in_words?: number;
 	corrected_identifiers?: number;
+	/** concepts merged into another one: old name -> the concept that holds their causes now */
+	renamed_concepts?: Record<string, string>;
 	measurand_variants?: Record<string, Record<string, number>>;
 	pct_change_summary?: Record<string, { n: number; min: number; max: number; median: number }>;
 }

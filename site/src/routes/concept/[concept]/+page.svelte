@@ -2,7 +2,9 @@
 	import { base } from '$app/paths';
 	import { conceptPath } from '$lib/conceptpath.js';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { getSite } from '$lib/context';
+	import { currentConcept } from '$lib/site';
 	import type { SlimRow } from '$lib/types';
 	import { conceptRows } from '$lib/data/queries';
 	import { defaultSpec, measuredValue, summarizeValues } from '$lib/aps';
@@ -15,10 +17,20 @@
 	import EffectStrip, { type StripPoint } from '$lib/components/EffectStrip.svelte';
 	import Sources from '$lib/components/Sources.svelte';
 	import StateBlock from '$lib/components/StateBlock.svelte';
+	import Moved from '$lib/components/Moved.svelte';
 	import NotFound from '$lib/components/NotFound.svelte';
 
 	const site = getSite();
 	const concept = $derived(site.index?.concepts.find((c) => conceptPath(c.concept) === page.params.concept) ?? null);
+	/** This address belongs to a concept that was merged into another one: that one, or null. */
+	const movedTo = $derived.by(() => {
+		const name = concept ? null : currentConcept(page.params.concept ?? '', site.data.stats?.renamed_concepts);
+		return (name && site.index?.conceptById.get(name)) || null;
+	});
+	const newAddress = $derived(movedTo ? `${base}/concept/${conceptPath(movedTo.concept)}/` : '');
+	$effect(() => {
+		if (newAddress) void goto(newAddress, { replaceState: true });
+	});
 	let rows = $state<SlimRow[]>([]);
 	let status = $state<'loading' | 'ready' | 'error'>('loading');
 	let error = $state('');
@@ -152,6 +164,8 @@
 		{#if perAnalyte.some((p) => p.thin)}<p class="caption thin">Thin evidence: {THIN_TEXT}.</p>{/if}
 		{#if status === 'ready'}<Sources {rows} name="concept_{conceptPath(concept.concept)}" label="{concept.label} across analytes" />{/if}
 	</div>
+{:else if movedTo}
+	<Moved to={newAddress} label={movedTo.label} />
 {:else}
 	<NotFound what="concept" />
 {/if}

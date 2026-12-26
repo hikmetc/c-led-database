@@ -6,7 +6,7 @@ inr.clotted_specimen,Clotted specimen / micro-clots,specimen_quality,15
 inr.dabigatran,Dabigatran (direct thrombin inhibitor),anticoagulant_drug,69
 inr.daptomycin,Daptomycin,drug_interference,950
 inr.edoxaban,Edoxaban (direct factor Xa inhibitor),anticoagulant_drug,12
-inr.high_hematocrit,Elevated hematocrit / polycythemia,specimen_matrix,19
+inr.high_hematocrit,Elevated hematocrit / polycythemia,hematocrit,19
 inr.elevated_temperature,Elevated temperature / hyperthermia,temperature,51
 inr.hemolysis,Hemolysis,hemolysis,41
 inr.heparin_contamination,Heparin contamination of the specimen or line draw,anticoagulant_contamination,21

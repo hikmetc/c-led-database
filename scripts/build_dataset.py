@@ -341,6 +341,9 @@ st = dict(
  corrected_identifiers=sum(1 for r in _all if r["reference_origin"] == "corrected"),
  measurand_variants={a: dict(collections.Counter(r["measurand_variant"] for r in rows_out[a]).most_common())
                      for a in sorted(VARIANT) if a in rows_out},
+ # concepts merged into another one, so that the website keeps their old addresses working
+ renamed_concepts={old: new for old, new in sorted(R.RENAMED_CONCEPTS.items())
+                   if not stats[("concept", old)] and stats[("concept", new)]},
 )
 json.dump(st, open(os.path.join(BUILD, "stats.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 

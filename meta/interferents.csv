@@ -13,7 +13,7 @@ cohb.hboc,carboxyhemoglobin_blood,hboc,"Hemoglobin-based oxygen carriers (DCLHb,
 cohb.heat_exposure,carboxyhemoglobin_blood,heat_exposure,Heat exposure / thermal coagulation of blood,temperature,252,31
 cohb.hemolysis,carboxyhemoglobin_blood,hemolysis,Hemolysis / cell-free hemoglobin,hemolysis,7,4
 cohb.hydroxocobalamin,carboxyhemoglobin_blood,hydroxocobalamin,Hydroxocobalamin (Cyanokit),vitamin_b12,99,10
-cohb.low_total_hemoglobin,carboxyhemoglobin_blood,low_total_hemoglobin,Low total hemoglobin concentration,specimen_matrix,495,29
+cohb.low_total_hemoglobin,carboxyhemoglobin_blood,low_total_hemoglobin,Low total hemoglobin concentration,hematocrit,495,29
 cohb.methemoglobin,carboxyhemoglobin_blood,methemoglobin,Methemoglobin,hemoglobin_derivative,271,42
 cohb.methylene_blue,carboxyhemoglobin_blood,methylene_blue,Methylene blue,dye,72,1
 cohb.patent_blue_v,carboxyhemoglobin_blood,patent_blue_v,Patent blue V / isosulfan blue,dye,21,5
@@ -66,7 +66,7 @@ inr.elevated_temperature,inr_plasma,elevated_temperature,Elevated temperature / 
 inr.fxa_inhibitors,inr_plasma,fxa_inhibitors,Direct factor Xa inhibitors (mixed),anticoagulant_drug,0,0
 inr.hemolysis,inr_plasma,hemolysis,Hemolysis,hemolysis,41,5
 inr.heparin_contamination,inr_plasma,heparin_contamination,Heparin contamination of the specimen or line draw,anticoagulant_contamination,21,12
-inr.high_hematocrit,inr_plasma,high_hematocrit,Elevated hematocrit / polycythemia,specimen_matrix,19,13
+inr.high_hematocrit,inr_plasma,high_hematocrit,Elevated hematocrit / polycythemia,hematocrit,19,13
 inr.lipemia,inr_plasma,lipemia,"Lipemia (intravenous lipid emulsion, triglycerides)",lipemia,97,24
 inr.lmwh,inr_plasma,lmwh,Low-molecular-weight heparin (dalteparin) contamination,anticoagulant_contamination,113,3
 inr.lupus_anticoagulant,inr_plasma,lupus_anticoagulant,Lupus anticoagulant,autoantibody,122,1
@@ -85,10 +85,10 @@ lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus)
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
 lac.eltrombopag,lactate_blood_plasma,eltrombopag,Eltrombopag,eltrombopag,1,1
-lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,exogenous_lipid_emulsion,1,1
+lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1,1
 lac.formate,lactate_blood_plasma,formate,Formate,formate,8,1
 lac.glucose,lactate_blood_plasma,glucose,Glucose,glucose,1,1
-lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,22,1
+lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,hematocrit,22,1
 lac.hemolysis_free_hemoglobin,lactate_blood_plasma,hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25,2
 lac.leukocytosis,lactate_blood_plasma,leukocytosis,Leukocytosis,leukocytosis,8,1
 lac.lipemia,lactate_blood_plasma,lipemia,Lipemia,lipemia,3,1
@@ -100,11 +100,11 @@ lac.underfilled_tube_low_sample_volume,lactate_blood_plasma,underfilled_tube_low
 lac.venous_stasis_tourniquet,lactate_blood_plasma,venous_stasis_tourniquet,Venous stasis (tourniquet),tourniquet_stasis,10,2
 so2.air_bubbles_in_sample,oxygen_saturation_blood,air_bubbles_in_sample,Air bubbles in sample,air_contamination,10,3
 so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
-so2.carboxyhemoglobin,oxygen_saturation_blood,carboxyhemoglobin,carboxyhemoglobin,carboxyhemoglobin,1,1
+so2.carboxyhemoglobin,oxygen_saturation_blood,carboxyhemoglobin,carboxyhemoglobin,hemoglobin_derivative,1,1
 so2.fetal_hemoglobin,oxygen_saturation_blood,fetal_hemoglobin,Fetal hemoglobin,hemoglobin_derivative,2,1
 so2.gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,oxygen_saturation_blood,gaseous_anesthetic_tracer_gases_cyclopropane_sf6_ethane,"Gaseous anesthetic/tracer gases (cyclopropane, sf6, ethane)",anesthetic,10,2
 so2.hemoglobin_based_oxygen_carriers,oxygen_saturation_blood,hemoglobin_based_oxygen_carriers,hemoglobin-based oxygen carriers,oxygen_carrier,6,2
-so2.hemoglobin_variants_low_affinity_or_abnormal_absorption,oxygen_saturation_blood,hemoglobin_variants_low_affinity_or_abnormal_absorption,Hemoglobin variants (low-affinity or abnormal absorption),Hemoglobin variants,26,9
+so2.hemoglobin_variants_low_affinity_or_abnormal_absorption,oxygen_saturation_blood,hemoglobin_variants_low_affinity_or_abnormal_absorption,Hemoglobin variants (low-affinity or abnormal absorption),hemoglobin_derivative,26,9
 so2.hemolysis,oxygen_saturation_blood,hemolysis,Hemolysis,hemolysis,4,2
 so2.hydroxocobalamin,oxygen_saturation_blood,hydroxocobalamin,Hydroxocobalamin,vitamin_b12,12,2
 so2.leukocytosis,oxygen_saturation_blood,leukocytosis,leukocytosis,leukocytosis,19,11

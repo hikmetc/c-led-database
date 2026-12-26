@@ -1,6 +1,7 @@
 /** Lookups derived from the small registry files. Nothing here names a specific analyte. */
 import type { Analyte, Interferent, Manifest, SiteData } from './types';
 import { analyteIds } from './manifest';
+import { conceptPath } from './conceptpath.js';
 import { humanize } from './format';
 
 export interface AnalyteView extends Analyte {
@@ -85,6 +86,12 @@ export function buildIndex(data: SiteData): SiteIndex | null {
 		(a, b) => b.byAnalyte.size - a.byAnalyte.size || b.rows - a.rows || a.concept.localeCompare(b.concept)
 	);
 	return { manifest, analytes, analyteById, interferentById, concepts, conceptById };
+}
+
+/** The concept that took over one that no longer exists, given its old name or its old address. */
+export function currentConcept(old: string, renamed: Record<string, string> | undefined): string | null {
+	const hit = Object.entries(renamed ?? {}).find(([name]) => name === old || conceptPath(name) === old);
+	return hit ? hit[1] : null;
 }
 
 export function analyteTitle(a: { component: string; system: string }): string {

@@ -6,6 +6,7 @@ import { reportUrl } from '../../src/lib/report';
 import { datasetJsonLd } from '../../src/lib/jsonld';
 import { isToolEntry, publicChangelog } from '../../src/lib/server/changelog';
 import { date } from '../../src/lib/format';
+import { currentConcept } from '../../src/lib/site';
 
 describe('strength of the evidence behind a share', () => {
 	it('counts a source once, and says so when the data carry no source key', () => {
@@ -131,5 +132,15 @@ describe('dates', () => {
 	it('are written out without a time zone, and a missing one is not invented', () => {
 		expect(date('2026-12-26')).toBe('26 December 2026');
 		expect(date(null)).toBe('Not reported');
+	});
+});
+
+describe('a concept that was merged into another one', () => {
+	const renamed = { 'Old / name': 'new_name', older: 'new_name' };
+	it('is found by its old name and by its old address', () => {
+		expect(currentConcept('Old / name', renamed)).toBe('new_name');
+		expect(currentConcept('old_name', renamed)).toBe('new_name');
+		expect(currentConcept('new_name', renamed)).toBeNull();
+		expect(currentConcept('older', undefined)).toBeNull();
 	});
 });

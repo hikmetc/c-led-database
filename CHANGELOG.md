@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Changed
+- Six interference causes now belong to a concept that other analytes share: the hemoglobin variants
+  and carboxyhemoglobin of oxygen saturation to `hemoglobin_derivative`, the exogenous lipid emulsion
+  of lactate to `lipemia`, and hematocrit or total hemoglobin of lactate, carboxyhemoglobin and INR
+  to the new concept `hematocrit`. Cause names, cause ids, row ids and evidence are unchanged; the
+  addresses of the four concepts that no longer exist lead to the new ones.
 - Website: this page shows entries about the data and the website only. An entry about a tool of the
   maintainers opens with its name and a colon (Manager, Sessions, Importer, Tools) and is read in
   the repository's `CHANGELOG.md`.

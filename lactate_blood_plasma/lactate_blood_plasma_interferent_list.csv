@@ -5,10 +5,10 @@ lac.bilirubin_icterus,Bilirubin (icterus),bilirubin,27
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
 lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399
 lac.eltrombopag,Eltrombopag,eltrombopag,1
-lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,exogenous_lipid_emulsion,1
+lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1
 lac.formate,Formate,formate,8
 lac.glucose,Glucose,glucose,1
-lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,Hematocrit / hemoglobin concentration,22
+lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,hematocrit,22
 lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25
 lac.leukocytosis,Leukocytosis,leukocytosis,8
 lac.lipemia,Lipemia,lipemia,3

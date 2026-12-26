@@ -51,7 +51,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `inr.apixaban` | Apixaban (direct factor Xa inhibitor) | `anticoagulant_drug` | 30 |
 | `inr.citrate_concentration` | Sodium citrate concentration of the collection tube (3.2% vs 3.8%) | `collection_tube` | 24 |
 | `inr.heparin_contamination` | Heparin contamination of the specimen or line draw | `anticoagulant_contamination` | 21 |
-| `inr.high_hematocrit` | Elevated hematocrit / polycythemia | `specimen_matrix` | 19 |
+| `inr.high_hematocrit` | Elevated hematocrit / polycythemia | `hematocrit` | 19 |
 | `inr.venous_stasis` | Venous stasis / prolonged tourniquet application | `tourniquet_stasis` | 16 |
 | `inr.clotted_specimen` | Clotted specimen / micro-clots | `specimen_quality` | 15 |
 | `inr.edoxaban` | Edoxaban (direct factor Xa inhibitor) | `anticoagulant_drug` | 12 |

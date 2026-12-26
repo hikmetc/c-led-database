@@ -34,7 +34,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
-| `cohb.low_total_hemoglobin` | Low total hemoglobin concentration | `specimen_matrix` | 495 |
+| `cohb.low_total_hemoglobin` | Low total hemoglobin concentration | `hematocrit` | 495 |
 | `cohb.methemoglobin` | Methemoglobin | `hemoglobin_derivative` | 271 |
 | `cohb.heat_exposure` | Heat exposure / thermal coagulation of blood | `temperature` | 252 |
 | `cohb.putrefaction` | Putrefaction / postmortem decomposition | `postmortem_change` | 195 |

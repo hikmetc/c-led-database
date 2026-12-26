@@ -23,6 +23,8 @@ function entries() {
 		out.push(`/interferent/${i.interferent_id}/`);
 		concepts.add(i.concept);
 	}
+	// a concept that was merged into another keeps its address, which leads on to the new one
+	for (const c of Object.keys(read('stats.json').renamed_concepts ?? {})) concepts.add(c);
 	for (const c of concepts) out.push(`/concept/${conceptPath(c)}/`);
 	return out;
 }

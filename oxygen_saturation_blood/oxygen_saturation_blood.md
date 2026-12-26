@@ -34,7 +34,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
 | `so2.storage_time` | Storage time | `delayed_analysis` | 70 |
-| `so2.hemoglobin_variants_low_affinity_or_abnormal_absorption` | Hemoglobin variants (low-affinity or abnormal absorption) | `Hemoglobin variants` | 26 |
+| `so2.hemoglobin_variants_low_affinity_or_abnormal_absorption` | Hemoglobin variants (low-affinity or abnormal absorption) | `hemoglobin_derivative` | 26 |
 | `so2.syringe_type_material` | syringe type / material | `syringe_material` | 20 |
 | `so2.leukocytosis` | leukocytosis | `leukocytosis` | 19 |
 | `so2.liquid_heparin_contamination` | liquid heparin contamination | `anticoagulant_contamination` | 15 |
@@ -54,7 +54,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `so2.methylene_blue` | Methylene blue | `dye` | 3 |
 | `so2.thrombocytosis` | thrombocytosis | `thrombocytosis` | 3 |
 | `so2.fetal_hemoglobin` | Fetal hemoglobin | `hemoglobin_derivative` | 2 |
-| `so2.carboxyhemoglobin` | carboxyhemoglobin | `carboxyhemoglobin` | 1 |
+| `so2.carboxyhemoglobin` | carboxyhemoglobin | `hemoglobin_derivative` | 1 |
 | `so2.local_anesthetics_benzocaine_prilocaine` | Local anesthetics (benzocaine, prilocaine) | `local_anesthetics` | 1 |
 
 ## Files

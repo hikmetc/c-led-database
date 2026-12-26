@@ -152,9 +152,9 @@ The same cause is worded differently by nearly every paper. Across the database 
 | `delayed_analysis` | 6 | 809 |
 | `herbal_supplement` | 1 | 787 |
 | `drug_cross_reactivity` | 1 | 692 |
-| `specimen_matrix` | 3 | 676 |
+| `hematocrit` | 3 | 536 |
+| `hemoglobin_derivative` | 2 | 446 |
 | `hemolysis` | 8 | 438 |
-| `hemoglobin_derivative` | 2 | 419 |
 | `anticoagulant_contamination` | 7 | 388 |
 | `storage_temperature` | 5 | 344 |
 | `temperature` | 3 | 312 |
@@ -162,9 +162,10 @@ The same cause is worded differently by nearly every paper. Across the database 
 | `postmortem_change` | 1 | 221 |
 | `antidote` | 1 | 197 |
 | `autoantibody` | 2 | 184 |
+| `specimen_matrix` | 2 | 162 |
 | `collection_tube` | 2 | 159 |
+| `lipemia` | 7 | 146 |
 | `anticoagulant_drug` | 1 | 146 |
-| `lipemia` | 7 | 145 |
 | `leukocytosis` | 6 | 130 |
 | `air_contamination` | 5 | 129 |
 | `vitamin_b12` | 2 | 127 |
@@ -183,10 +184,8 @@ The same cause is worded differently by nearly every paper. Across the database 
 | `thrombocytosis` | 3 | 31 |
 | `preservative` | 1 | 29 |
 | `analyzer_method` | 1 | 27 |
-| `Hemoglobin variants` | 1 | 26 |
 | `paraprotein` | 1 | 23 |
 | `oxalate` | 1 | 22 |
-| `Hematocrit / hemoglobin concentration` | 1 | 22 |
 | `steroid` | 1 | 18 |
 | `centrifugation` | 1 | 13 |
 | `iv_fluid_contamination` | 2 | 12 |
@@ -202,9 +201,7 @@ The same cause is worded differently by nearly every paper. Across the database 
 | `toxin` | 1 | 2 |
 | `local_anesthetics` | 1 | 1 |
 | `glucose` | 1 | 1 |
-| `exogenous_lipid_emulsion` | 1 | 1 |
 | `eltrombopag` | 1 | 1 |
-| `carboxyhemoglobin` | 1 | 1 |
 
 ## 7. The build
 
