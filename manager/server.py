@@ -16,7 +16,7 @@ Rules it enforces
 
 Run:  .venv/bin/python manager/server.py            (prints the address to open)
 """
-import argparse, collections, concurrent.futures, csv, datetime, difflib, glob, http.server, importlib.util, io, json, os, re, secrets, shutil
+import argparse, gzip, collections, concurrent.futures, csv, datetime, difflib, glob, http.server, importlib.util, io, json, os, re, secrets, shutil
 import fcntl, hashlib, signal, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +28,7 @@ CONFIG_DIR = os.environ.get("MANAGER_CONFIG_DIR") or os.path.expanduser("~/Libra
 CONFIG = os.path.join(CONFIG_DIR, "config.json")
 BUILD_ENV = dict(os.environ, CLED_ROOT=ROOT, CLED_REQUIRE_PARQUET="1", CLED_DISTRIBUTION="1")
 csv.field_size_limit(10 ** 7)
+NOT_REPORTED = "not reported in the information source"
 
 spec = importlib.util.spec_from_file_location("cled_import_archive", os.path.join(SCRIPTS, "import_archive.py"))
 IA = importlib.util.module_from_spec(spec)
@@ -41,6 +42,7 @@ spec.loader.exec_module(RIDS)                     # permanent row ids, from the 
 spec = importlib.util.spec_from_file_location("cled_screening", os.path.join(SCRIPTS, "screening.py"))
 SC = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(SC)
+import textrules as TR  # noqa: E402  (loaded with the importer: which cells the build can read)
 sys.path.insert(0, HERE)
 import newrows as NR  # noqa: E402  (what a run has that the database does not)
 import discovery as DV  # noqa: E402  (literature screening: which things interfere with an analyte)
@@ -61,6 +63,30 @@ def sh(cmd, check=True, env=None, timeout=None):
     if check and r.returncode != 0:
         raise Problem(f"{' '.join(cmd[:3])} failed: {(r.stderr or r.stdout).strip()[-600:]}")
     return r
+
+
+MANAGER_LOG = os.path.join(CONFIG_DIR, "manager.log")
+BACKGROUND = {}                                     # what went wrong in the background and has not worked since: {where: {"text", "at"}}
+
+
+def note(text):
+    """One line in the manager's own log (kept small: two files of at most 256 KB)."""
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        if os.path.exists(MANAGER_LOG) and os.path.getsize(MANAGER_LOG) > 256 * 1024:
+            os.replace(MANAGER_LOG, MANAGER_LOG + ".1")
+        with open(MANAGER_LOG, "a", encoding="utf-8") as fh:
+            fh.write(f"{datetime.datetime.now().astimezone().isoformat(timespec='seconds')}  {text}\n")
+    except OSError:
+        pass
+
+
+def note_error(where, e):
+    """An error nobody is waiting for: it is shown in the Research section and kept in the log."""
+    text = str(e) if isinstance(e, (Problem, IA.Stop)) else f"{type(e).__name__}: {e}"
+    if BACKGROUND.get(where, {}).get("text") != text:
+        note(f"{where}: {text}")
+    BACKGROUND[where] = {"text": text, "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
 
 
 def git(*args, check=True):
@@ -182,9 +208,46 @@ def summarize_index(idx):
     return {"rows": sum(idx.values()), "tables": len(idx), "analytes": len({a for a, _ in idx})}
 
 
+def program_print():
+    """A fingerprint of the manager's own program files, as they are on disk now."""
+    h = hashlib.sha256()
+    files = glob.glob(os.path.join(HERE, "*.py")) + glob.glob(os.path.join(UI, "*")) + [
+        os.path.join(SCRIPTS, f) for f in ("import_archive.py", "screening.py", "rowids.py", "parquet_export.py", "textrules.py")]
+    for f in sorted(files):
+        try:
+            h.update(os.path.basename(f).encode() + open(f, "rb").read())
+        except OSError:
+            pass
+    return h.hexdigest()
+
+
+IN_APP = os.environ.get("__CFBundleIdentifier") == "local.laboratory-error-database.manager"      # the app starts this back end again when it ends
+PROGRAM = program_print()                           # what this back end was started from
+
+
 def website_state(owner, repo):
+    """What the website shows now, and its last build. The two questions are asked side by side."""
     if not owner:
         return {"reachable": False}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        run = pool.submit(last_website_run)
+        out = website_data(owner, repo)
+        if run.result():
+            out["last_run"] = run.result()
+    return out
+
+
+def last_website_run():
+    if not shutil.which("gh"):
+        return None
+    try:
+        r = sh(["gh", "run", "list", "--workflow", "pages.yml", "--limit", "1", "--json", "status,conclusion,headSha,url,createdAt"], check=False, timeout=12)
+        return (json.loads(r.stdout or "[]") or [None])[0]
+    except (ValueError, subprocess.TimeoutExpired, OSError):
+        return None
+
+
+def website_data(owner, repo):
     url = f"https://{owner}.github.io/{repo}/"
     out = {"url": url, "reachable": False}
     try:
@@ -194,23 +257,19 @@ def website_state(owner, repo):
                    by_analyte={k: v.get("rows") for k, v in man.get("files", {}).get("slim", {}).items()})
     except Exception:
         pass
-    if shutil.which("gh"):
-        try:
-            r = sh(["gh", "run", "list", "--workflow", "pages.yml", "--limit", "1", "--json", "status,conclusion,headSha,url,createdAt"], check=False, timeout=12)
-            runs = json.loads(r.stdout or "[]")
-            if runs:
-                out["last_run"] = runs[0]
-        except (ValueError, subprocess.TimeoutExpired, OSError):
-            pass
     return out
 
 
 _last_state = {}
 
 
-def state(fresh=False):
+def state(fresh=False, quick=False):
+    """The three places. quick: only what this Mac knows by itself, at once (GitHub and the
+    website as they were last seen); the interface asks for the rest right after."""
     if JOB["status"] == "running" and _last_state:
-        return dict(_last_state, busy=JOB["id"])
+        return dict(_last_state, busy=JOB["id"], sessions=session_counts())
+    if quick:
+        return dict(_state(quick=True), checking=True)
     if fresh:
         _fetch["at"] = 0                # an explicit refresh asks GitHub again
     s = _state()
@@ -219,9 +278,19 @@ def state(fresh=False):
     return s
 
 
-def _state():
+def session_counts():
+    return {"research": len(running_sessions()), "discovery": bool(DV.running()), "waiting": len(queue_load()), "needs_you": len(NEEDS_YOU)}
+
+
+def _state(quick=False):
     owner, repo = remote()
-    online = fetch_origin()
+    if quick:
+        online, website = _fetch["ok"], _last_state.get("website") or {"reachable": None, "url": f"https://{owner}.github.io/{repo}/"}
+    else:                                            # GitHub, the website and its last build: asked at the same time
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            site = pool.submit(website_state, owner, repo)
+            online = fetch_origin()
+            website = site.result()
     local_idx = index_rows(open(os.path.join(ROOT, "meta", "file_index.csv"), encoding="utf-8").read())
     gh_text = git("show", "origin/main:meta/file_index.csv", check=False)
     gh_idx = index_rows(gh_text) if gh_text else {}
@@ -241,13 +310,15 @@ def _state():
         "online": online,
         "local": dict(summarize_index(local_idx), head=head_info("HEAD")),
         "github": dict(summarize_index(gh_idx), head=head_info("origin/main")),
-        "website": website_state(owner, repo),
+        "website": website, "website_build": dict(WEBSITE) if WEBSITE else None,
+        "outdated": program_print() != PROGRAM,
+        "backups": backups(), "drafts": draft_list(), "can_restart": IN_APP,
         "unpublished": {"commits": commits, "tables": changed},
         "behind": behind,
         "uncommitted": IA.changed_files(),
         "interrupted": interrupted(),
         "busy_elsewhere": busy_elsewhere(),
-        "sessions": {"research": len(running_sessions()), "discovery": bool(DV.running())},
+        "sessions": session_counts(),
         "busy": JOB["id"] if JOB["status"] == "running" else None,
     }
 
@@ -292,8 +363,50 @@ def table(analyte, file):
     stem = os.path.splitext(file)[0]
     dictionary = json.load(open(os.path.join(ROOT, "meta", "data_dictionary.json"), encoding="utf-8"))
     return {"analyte": analyte, "file": file, "columns": rows[0], "rows": rows[1:],
-            "row_ids": table_row_ids(prefix, file, rows),
+            "row_ids": table_row_ids(prefix, file, rows), "draft": draft_load(analyte, file),
             "definitions": {d["column"]: d["definition"] for d in dictionary}, "byte_stable": stable}
+
+
+# Changes made in a table that are not saved yet. They are kept here, so that leaving the table,
+# quitting the app or a restart of the back end does not lose them.
+DRAFTS = os.path.join(CONFIG_DIR, "drafts.json")
+DRAFT_LOCK = threading.Lock()
+
+
+def drafts():
+    try:
+        d = json.load(open(DRAFTS, encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def file_print(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def draft_load(analyte, file):
+    """The unsaved changes of this table; "stale" when the table changed since they were made
+    (their row numbers no longer mean the same rows)."""
+    d = drafts().get(f"{analyte}/{file}")
+    return dict(d, stale=d.get("print") != file_print(table_path(analyte, file))) if isinstance(d, dict) else None
+
+
+def draft_save(body):
+    """Keep, or with nothing in it forget, the unsaved changes of a table."""
+    path = table_path(body["analyte"], body["file"])
+    new = {k: body.get(k) or [] for k in ("edits", "deletes", "adds")}
+    with DRAFT_LOCK:
+        d = drafts()
+        d.pop(f"{body['analyte']}/{body['file']}", None)
+        if any(new.values()):
+            d[f"{body['analyte']}/{body['file']}"] = dict(new, print=file_print(path), at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
+        write_json(DRAFTS, d)
+
+
+def draft_list():
+    return [{"analyte": k.split("/")[0], "file": k.split("/", 1)[1], "n": sum(len(v.get(x) or []) for x in ("edits", "deletes", "adds")), "at": v.get("at")}
+            for k, v in drafts().items() if "/" in k and os.path.exists(os.path.join(ROOT, k.split("/")[0], "database", k.split("/", 1)[1]))]
 
 
 # ----------------------------------------------------------------------------- the archive
@@ -328,25 +441,33 @@ def fulltext_counts(run_dir):
 
 
 def archive_runs():
-    cfg = load_config()
-    base = cfg["archive"]
+    base = load_config()["archive"]
     if not os.path.isdir(base):
         return []
     hdr = header()
-    R = IA.load_registry()
-    left_out, taken = left_out_rows(hdr), taken_load()
+    known = (hdr, IA.load_registry(), left_out_rows(hdr), taken_load())
     runs = []
     for run_dir in sorted(glob.glob(os.path.join(base, "*__*", "*"))):
-        ext = os.path.join(run_dir, "04_extraction")
-        if not os.path.isdir(ext):
+        if not os.path.isdir(os.path.join(run_dir, "04_extraction")):
             continue
+        try:
+            runs.append(archive_run(run_dir, *known))
+        except Exception as e:                       # one damaged run folder must not hide all the others
+            runs.append({"path": run_dir, "topic": os.path.basename(os.path.dirname(run_dir)), "run": os.path.basename(run_dir), "analyte": None,
+                         "interferent": None, "aps": None, "created": None, "versions": 0, "run_id": None, "stages": {}, "fulltexts": {},
+                         "status": "unreadable", "note": f"This run folder cannot be read ({type(e).__name__}: {clip(e, 120)})."})
+    order = {"new": 0, "update": 1, "invalid": 2, "unreadable": 2, "no_table": 3, "no_evidence": 4, "rejected": 5, "imported": 6}
+    runs.sort(key=lambda r: (order.get(r["status"], 9), r.get("created") or ""), reverse=False)
+    return runs
+
+
+def archive_run(run_dir, hdr, R, left_out, taken):
+    """One run folder as "New from archive" lists it."""
+    if True:
+        ext = os.path.join(run_dir, "04_extraction")
         tables = sorted((f for f in glob.glob(os.path.join(ext, "*.csv")) if IA.version_of(os.path.basename(f))),
                         key=lambda f: IA.version_of(os.path.basename(f)))
-        params = {}
-        try:
-            params = json.load(open(os.path.join(run_dir, "00_parameters.json"), encoding="utf-8"))
-        except (OSError, ValueError):
-            pass
+        params = IA.read_params(run_dir)
         item = {"path": run_dir, "topic": os.path.basename(os.path.dirname(run_dir)), "run": os.path.basename(run_dir),
                 "analyte": params.get("analyte"), "interferent": params.get("interferent"),
                 "aps": params.get("aps", {}).get("percent"), "created": params.get("created"),
@@ -354,8 +475,7 @@ def archive_runs():
                 "stages": {k: (v.get("status") if isinstance(v, dict) else None) for k, v in (params.get("stages") or {}).items()}}
         item["fulltexts"] = fulltext_counts(run_dir)
         if not tables:
-            runs.append(dict(item, status="no_table", note="No extraction table in this run yet."))
-            continue
+            return dict(item, status="no_table", note="No extraction table in this run yet.")
         # a table can be in the folder before the extraction is over (the session writes it while
         # it still waits for full texts): the run's own record says whether that phase is finished
         if str(item["stages"].get("extraction") or "").lower().startswith(("pending", "in progress", "running")):
@@ -368,9 +488,12 @@ def archive_runs():
         item["table"] = os.path.basename(src)
         try:
             text, n = IA.read_table(src, hdr)
+        except IA.NoRows:                            # the header only: the search was done and there is nothing to extract
+            if item.get("unfinished"):
+                return dict(item, status="no_table", note="The extraction table has no rows yet.")
+            return dict(item, status="no_evidence", rows=0, note="The literature was searched; no article gave a row for the table.")
         except IA.Stop as e:
-            runs.append(dict(item, status="invalid", note=str(e).splitlines()[0]))
-            continue
+            return dict(item, status="invalid", note=str(e).splitlines()[0])
         item["rows"] = n
         dest_name = re.sub(r"_extraction_table_v\d+\.csv$", "_extraction_table.csv", os.path.basename(src))
         scope = params.get("scope", {})
@@ -405,10 +528,7 @@ def archive_runs():
         if note and item["status"] in ("new", "update") and (not note.get("added") or (dest and os.path.exists(dest))) and note.get("print") == hashlib.sha256(open(src, "rb").read()).hexdigest():
             item.update(status="imported", note=(f"{note['added']} new row{'s' if note['added'] != 1 else ''} added" if note.get("added") else "nothing new for the database")
                         + (f", {note['left_out']} left out (article already in the database)" if note.get("left_out") else ""))
-        runs.append(item)
-    order = {"new": 0, "update": 1, "invalid": 2, "no_table": 3, "rejected": 4, "imported": 5}
-    runs.sort(key=lambda r: (order.get(r["status"], 9), r.get("created") or ""), reverse=False)
-    return runs
+        return item
 
 
 def run_proposal(path):
@@ -434,16 +554,46 @@ def run_proposal(path):
             suggestion = key
     concepts = sorted({c for a in R.CANON.values() for _, c in a.values()})
     return {
+        "problems": [dict(p, choices=cell_choices(p["column"])) for p in IA.cell_problems(text, hdr)],
         "path": path, "table": os.path.basename(src), "rows": n, "dest_name": dest_name,
         "analyte_label": params.get("analyte") or topic, "interferent_label": label,
         "aps": params.get("aps", {}).get("percent"),
         "analyte_folder": folder, "registered": registered,
         "analytes": [{"folder": f, "component": a["component"], "system": a["system"], "aps": a["aps_percent"]} for f, a in R.ANALYTES.items()],
         "causes": causes, "interferent_key": suggestion, "new_key": key,
-        "new_name": scope.get("interferent_original") or label.capitalize(),
-        "concepts": concepts, "concept_guess": (difflib.get_close_matches(key, concepts, n=1, cutoff=0.6) or [None])[0],
+        "new_name": english_name(label or scope.get("interferent_original") or ""),
+        "deleted": deleted_before(R, folder, dest_name) if folder and not registered else "",
+        "concepts": concepts, "concept_guess": (difflib.get_close_matches(key, concepts, n=1, cutoff=0.88) or [None])[0],
         "tables_by_cause": {f: {k: [t for t, kk in m.items() if kk == k and t != dest_name] for k in set(m.values())} for f, m in R.TABLE_MAP.items()},
     }
+
+
+def english_name(label):
+    """The name with a capital first letter; names like "pH" or "HbS" keep their own capitals."""
+    first = label.split(" ")[0]
+    return label[:1].upper() + label[1:] if first == first.lower() else label
+
+
+def deleted_before(R, folder, dest_name):
+    """The date on which this table was deleted from the database, "" if it never was in it."""
+    entries = rowids_load().get(f"{R.ANALYTES[folder]['prefix']}.{dest_name[:-4]}.", [])
+    if not entries or any(e["status"] == "active" for e in entries):
+        return ""
+    return max(e["retired"] or "" for e in entries)
+
+
+def rowids_load():
+    import rowids
+    return rowids.load(os.path.join(ROOT, "meta", "row_ids.csv"))
+
+
+def cell_choices(column):
+    """The values a cell of this column may have (none: any number)."""
+    if column in TR.DIRECTION_COLUMNS:
+        return [*TR.DIRECTIONS, NOT_REPORTED]
+    if column == TR.APPRAISAL_COLUMN:
+        return [a.capitalize() for a in TR.APPRAISALS] + [NOT_REPORTED]
+    return []
 
 
 def importer_args(p):
@@ -469,10 +619,94 @@ def importer_args(p):
         path = os.path.join(CONFIG_DIR, "rejects.json")
         json.dump(p["rejects"], open(path, "w", encoding="utf-8"))
         args += ["--reject-json", path]
+    if p.get("corrections"):
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        path = os.path.join(CONFIG_DIR, "corrections.json")
+        json.dump(p["corrections"], open(path, "w", encoding="utf-8"))
+        args += ["--correct-json", path]
     return args
 
 
+def hand_changes(rel):
+    """What was done by hand to a table since its rows were last imported as a whole: (rows that
+    were changed or added, rows that were removed or changed), as multisets of cell tuples."""
+    added, removed, before = collections.Counter(), collections.Counter(), collections.Counter()
+    log_ = git("log", "--reverse", "--format=%H%x1f%s", "--", rel, check=False).strip().splitlines()
+    for k, line in enumerate(log_):
+        sha, subject = line.split("\x1f", 1)
+        text = git("show", f"{sha}:{rel}", check=False)
+        rows = collections.Counter(tuple(r) for r in read_csv_text(text.lstrip("\ufeff"))[1:] if any((v or "").strip() for v in r))
+        if k == 0 or subject.startswith("Update evidence:") or not before:
+            added, removed = collections.Counter(), collections.Counter()
+        elif not subject.startswith("Add evidence:"):
+            new, gone = rows - before, before - rows
+            added, removed = (added - gone) + (new - removed), (removed - new) + (gone - added)
+        before = rows
+    return added, removed
+
+
+def hand_work_lost(body):
+    """Importing a table again puts the run's rows in place of the ones in the database. What the
+    user corrected or removed there since would be undone: say which rows, before it happens."""
+    hdr = header()
+    _, src, _ = IA.resolve_source(body["path"])
+    text = IA.corrected_text(IA.read_table(src, hdr)[0], hdr, body.get("corrections"))
+    dest = re.sub(r"_extraction_table_v\d+\.csv$", "_extraction_table.csv", os.path.basename(src))
+    rel = f"{body.get('analyte_folder')}/database/{dest}"
+    if not body.get("analyte_folder") or not os.path.exists(os.path.join(ROOT, rel)):
+        return [], []
+    drop = {int(r["row"]) for r in body.get("rejects") or []}
+    coming = collections.Counter(tuple(r) for i, r in enumerate([r for r in read_csv_text(text) if r][1:], 1) if i not in drop and any((v or "").strip() for v in r))
+    added, removed = hand_changes(rel)
+    lost, back = list((added - coming).elements()), list((removed & coming).elements())
+    # a corrected row and the version of it the run still has: shown together, cell by cell
+    pairs = []
+    for r in lost:
+        same = lambda o: sum(a == b for a, b in zip(r, o))
+        o = max(back, key=same, default=None)
+        if o and same(o) >= len(hdr) * 0.6:
+            back.remove(o)
+        else:
+            o = None
+        pairs.append((r, o))
+    at = {c: hdr.index(c) for c in ("Interferent", "Platform/Brand/Method", "Citation")}
+    name = lambda r: "   " + " \u00b7 ".join(clip(r[at[c]], 60) for c in at)
+    lines, warnings = [], []
+    if lost:
+        lines += ["", f"Corrected or added by hand, and not in this version of the run ({len(lost)}):"] + [l for r, o in pairs[:30] for l in [name(r)] + [f"      {c}: \"{clip(r[i], 70)}\" would become \"{clip(o[i], 70)}\"" for i, c in enumerate(hdr) if o and r[i] != o[i]]] + ([f"   ... and {len(lost) - 30} more"] if len(lost) > 30 else [])
+        warnings.append(f"{len(lost)} row{'s' if len(lost) != 1 else ''} you corrected or added in this table would be overwritten by the run's own version. "
+                        "To keep your work, cancel and use \"Add new rows\" instead.")
+    if back:
+        lines += ["", f"Taken out of the table earlier, and in this version of the run again ({len(back)}):"] + [name(r) for r in back[:30]] + ([f"   ... and {len(back) - 30} more"] if len(back) > 30 else [])
+        warnings.append(f"{len(back)} row{'s' if len(back) != 1 else ''} that {'were' if len(back) != 1 else 'was'} taken out of this table (deleted or rejected) would come back.")
+    return lines, warnings
+
+
+def rejected_before(rel, hdr):
+    """{row values: [the earlier decisions]} for the rows of this table that were rejected."""
+    out = collections.defaultdict(list)
+    path = os.path.join(ROOT, "meta", "rejected_rows.csv")
+    if os.path.exists(path):
+        for r in csv.DictReader(open(path, encoding="utf-8", newline="")):
+            if r.get("source_file") == rel:
+                out[tuple((r.get(c) or "") for c in hdr)].append({k: r.get(k) or "" for k in ("criteria", "reason", "decided", "date")})
+    return out
+
+
 # ----------------------------------------------------------------------------- screening
+def aps_number(v):
+    """An APS as it was typed ("2.5", "2,5", "2.5 %"), or None when the field is empty."""
+    if v is None or not str(v).strip():
+        return None
+    try:
+        out = IA.decimal(v)
+    except ValueError:
+        raise Problem(f"The APS \"{str(v)[:30]}\" is not a number. Write it in percent, for example 2.5.")
+    if not 0 < out <= 1000:
+        raise Problem("The APS must be greater than 0 and at most 1000 percent.")
+    return out
+
+
 def screening(body):
     """Screen an archive run (before import) or a table of the database against the rejection criteria."""
     R = IA.load_registry()
@@ -480,6 +714,7 @@ def screening(body):
     if body.get("kind") == "run":
         _, src, _ = IA.resolve_source(body["path"])
         text, _ = IA.read_table(src, hdr)
+        text = IA.corrected_text(text, hdr, body.get("corrections"))
         rows = list(csv.DictReader(io.StringIO(text, newline="")))
         folder = body.get("analyte_folder") or ""
         dest_name = re.sub(r"_extraction_table_v\d+\.csv$", "_extraction_table.csv", os.path.basename(src))
@@ -488,7 +723,7 @@ def screening(body):
         else:
             info = {"folder": folder or "new_analyte", "component": body.get("component"), "prefix": body.get("prefix"),
                     "system": body.get("system"),
-                    "synonyms": body.get("synonyms"), "aps_percent": float(body["aps"]) if body.get("aps") not in (None, "") else None}
+                    "synonyms": body.get("synonyms"), "aps_percent": aps_number(body.get("aps"))}
         # when rows are only added, the table that is there stays: compare with it as well
         exclude, label = None if body.get("leave_out") is not None else dest_name, os.path.basename(src)
         # the concept of the cause the run is filed under (it decides how criterion 22 treats the specimen)
@@ -501,6 +736,7 @@ def screening(body):
         info = dict(R.ANALYTES[folder], folder=folder)
         exclude, label = file, file
         concept = R.CANON[folder][R.TABLE_MAP[folder][file]][1]
+    earlier = rejected_before(f"{folder}/database/{dest_name}", hdr) if body.get("kind") == "run" else {}
     doi_status = retracted = None
     if body.get("check_dois"):                       # one switch for both online questions; only the DOIs are sent
         dois = [d for d in (SC.row_doi(r) for r in rows) if d]
@@ -511,6 +747,10 @@ def screening(body):
     numbers = [i for i in range(1, len(rows) + 1) if i not in leave]
     rows = [rows[i - 1] for i in numbers]
     result = SC.screen(rows, info, ROOT, exclude_file=exclude, doi_status=doi_status, concept=concept, retracted=retracted)
+    for res, r in zip(result, rows):                 # a decision made earlier on the same row is offered again
+        told = earlier.get(tuple((r.get(c) or "") for c in hdr))
+        if told:
+            res["earlier"] = told.pop(0) if len(told) > 1 else told[0]
     if leave:
         for res in result:
             res["row"] = numbers[res["row"] - 1]
@@ -523,7 +763,7 @@ def screening(body):
                           "citation": clip(r.get("Citation"), 90)}
     unchecked = sum(1 for v in (doi_status or {}).values() if v is None)
     return {"label": label, "aps": info.get("aps_percent"), "aps_note": info.get("aps_note", ""),
-            "summary": SC.summary(result), "rows": [r for r in result if r["reject"] or r["check"]],
+            "summary": SC.summary(result), "rows": [r for r in result if r["reject"] or r["check"] or r.get("earlier")],
             "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"]} for k, v in SC.CRITERIA.items()},
             "dois_checked": doi_status is not None, "dois_unreachable": unchecked,
             "retractions_unknown": sum(1 for v in (retracted or {}).values() if v is None)}
@@ -537,7 +777,7 @@ def new_rows(body):
         raise Problem("This analyte is not in the database yet: import the whole run.")
     _, src, _ = IA.resolve_source(body["path"])
     hdr = header()
-    text, _ = IA.read_table(src, hdr)
+    text = IA.corrected_text(IA.read_table(src, hdr)[0], hdr, body.get("corrections"))
     dest_name = re.sub(r"_extraction_table_v\d+\.csv$", "_extraction_table.csv", os.path.basename(src))
     rows = list(csv.DictReader(io.StringIO(text, newline="")))
     return dict(NR.compare(rows, ROOT, folder, key, R.TABLE_MAP[folder], dest_name, left_out_rows(hdr).get(f"{folder}/database/{dest_name}"),
@@ -577,8 +817,31 @@ def taken_save(path, added, left_out):
     os.replace(TAKEN + ".tmp", TAKEN)
 
 
+def taken_forget(path):
+    t = taken_load()
+    if t.pop(os.path.realpath(path), None) is not None:
+        json.dump(t, open(TAKEN + ".tmp", "w", encoding="utf-8"), indent=1)
+        os.replace(TAKEN + ".tmp", TAKEN)
+
+
+SCREEN_ALL_LOCK = threading.Lock()
+_screen_all = {}
+
+
 def screening_all():
-    """Screen every table of the database; one summary line per table that has something to show."""
+    """Screen every table of the database; one summary line per table that has something to show.
+    Asked twice at the same time, it is worked out once; the answer is kept while no table,
+    registry or rule changed."""
+    with SCREEN_ALL_LOCK:
+        files = glob.glob(os.path.join(ROOT, "*", "database", "*.csv")) + [IA.REGISTRY, os.path.join(ROOT, "meta", "identifier_corrections.csv"), os.path.join(ROOT, "meta", "references_enriched.csv")]
+        stamp = tuple(sorted((f, os.stat(f).st_mtime_ns, os.stat(f).st_size) for f in files if os.path.exists(f)))
+        if _screen_all.get("stamp") != stamp:
+            answer = _screen_everything()
+            _screen_all.update(stamp=stamp, answer=dict(answer, at=datetime.datetime.now().astimezone().isoformat(timespec="seconds")))
+        return _screen_all["answer"]
+
+
+def _screen_everything():
     R = IA.load_registry()
     out = []
     for folder in R.ANALYTES:
@@ -591,6 +854,96 @@ def screening_all():
                 out.append(dict(sm, analyte=folder, component=info["component"], file=file))
     out.sort(key=lambda t: (-t["rejected"], -t["to_check"]))
     return {"tables": out, "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"]} for k, v in SC.CRITERIA.items()}}
+
+
+RETRACTION = {"running": False, "done": 0, "total": 0}
+RETRACTION_RESULT = os.path.join(CONFIG_DIR, "retraction_check.json")
+
+
+def retraction_view():
+    try:
+        last = json.load(open(RETRACTION_RESULT, encoding="utf-8"))
+    except (OSError, ValueError):
+        last = None
+    return dict(RETRACTION, last=last)
+
+
+def database_dois():
+    """{doi (lower case): [where its rows are]} for the whole database."""
+    out = {}
+    for folder, tables in IA.load_registry().TABLE_MAP.items():
+        for file in sorted(tables):
+            with open(os.path.join(ROOT, folder, "database", file), encoding="utf-8-sig", newline="") as fh:
+                for i, r in enumerate(csv.DictReader(fh), 1):
+                    doi = SC.row_doi(r)
+                    if doi:
+                        d = out.setdefault(doi.lower(), {"citation": clip(r.get("Citation"), 160), "rows": 0, "tables": {}})
+                        d["rows"] += 1
+                        d["tables"].setdefault(f"{folder}|{file}", i)
+    return out
+
+
+def start_retraction_check():
+    """Ask Crossref about every article of the database, in the background."""
+    if RETRACTION["running"]:
+        return
+    RETRACTION.update(running=True, done=0, total=0, error=None)
+
+    def work():
+        try:
+            dois = database_dois()
+            answer = SC.check_retractions(dois, os.path.join(CONFIG_DIR, "retraction_cache.json"), tell=lambda d, t: RETRACTION.update(done=d, total=t))
+            found = [dict(dois[d], doi=d, tables=[{"analyte": k.split("|")[0], "file": k.split("|")[1], "row": n} for k, n in dois[d]["tables"].items()])
+                     for d, x in answer.items() if x]
+            write_json(RETRACTION_RESULT, {"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "articles": len(answer), "found": found,
+                                           "unknown": sum(x is None for x in answer.values())})
+        except Exception as e:
+            RETRACTION["error"] = f"{type(e).__name__}: {e}"
+            note_error("the retraction check", e)
+        finally:
+            RETRACTION["running"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+CONTENT_CHECKS = {       # scripts/check_content.py explains them; the order is the order of the list
+    "sign_vs_direction": "The sign of the change contradicts the direction", "calculated_vs_reported": "Calculated and reported change do not agree",
+    "verdict_vs_number": "The written APS verdict contradicts the number", "citation_vs_reference": "The cited author is not in the full reference",
+    "doi_two_pmids": "One DOI, two PMIDs", "pmid_two_dois": "One PMID, two DOIs", "reference_two_dois": "One reference, two DOIs",
+    "doi_broken_by_space": "A DOI is broken by a space", "doi_unbalanced": "A DOI has unbalanced brackets", "comparator_as_interferent": "A control arm is written as an interferent",
+    "secondary_source": "The value was taken over from another publication", "modelled_value": "The value is a simulation or a calculation",
+    "same_result_one_table": "The same result twice in one table", "same_result_two_tables": "The same result in two tables"}
+
+
+def content_report(check=None):
+    """build/content_report.csv, written by every build: things a person should look at."""
+    path = os.path.join(ROOT, "build", "content_report.csv")
+    if not os.path.exists(path):
+        raise Problem("There is no content report yet; it is written by the build (any change you save here makes one).")
+    counts, rows = collections.Counter(), []
+    for r in csv.DictReader(open(path, encoding="utf-8", newline="")):
+        counts[r["check"]] += 1
+        if r["check"] == check:
+            t = r["table"] if "/" in r["table"] else ""
+            rows.append({"row_id": r["row_id"], "analyte": t.split("/")[0], "file": os.path.basename(r["table"]), "row": int(r["row"]) - 1, "detail": clip(r["detail"], 300)})
+    order = list(CONTENT_CHECKS)
+    return {"at": datetime.datetime.fromtimestamp(os.path.getmtime(path)).astimezone().isoformat(timespec="seconds"), "check": check, "rows": rows,
+            "checks": [{"check": k, "title": CONTENT_CHECKS.get(k, k.replace("_", " ")), "n": n} for k, n in sorted(counts.items(), key=lambda x: order.index(x[0]) if x[0] in order else 99)]}
+
+
+def find_row(row_id):
+    """Where a row id is now: {"analyte", "file", "row"}."""
+    row_id = str(row_id or "").strip()
+    R = IA.load_registry()
+    for folder, a in R.ANALYTES.items():
+        if not row_id.startswith(a["prefix"] + "."):
+            continue
+        for file in R.TABLE_MAP[folder]:
+            if row_id.startswith(f"{a['prefix']}.{os.path.splitext(file)[0]}."):
+                ids = table_row_ids(a["prefix"], file, read_table_file(os.path.join(ROOT, folder, "database", file))[0])
+                if row_id in ids:
+                    return {"analyte": folder, "file": file, "row": ids.index(row_id) + 1}
+    raise Problem(f"The row \"{row_id[:120]}\" is not in the database on this Mac.")
 
 
 def aps_text(a):
@@ -1298,6 +1651,15 @@ def research_session(sid):
     return st
 
 
+FORGOTTEN = {}                                      # sessions the user took off the list since the app was opened, for "Undo"
+
+
+def restore_session(sid):
+    if sid not in FORGOTTEN:
+        raise Problem("This session can no longer be put back on the list.")
+    save_session(FORGOTTEN.pop(sid))
+
+
 def forget_session(st):
     """Take an ended session off the list. Its log and everything in the archive stay."""
     if st.get("running"):
@@ -1347,8 +1709,12 @@ def same_name(a, b):
     return plain(a) == plain(b)
 
 
-def may_start(p):
-    """Refuse a session there is no room for, or whose run or search another session works on."""
+def queued_twin(p):
+    return any(same_name(p.get("analyte"), x["params"].get("analyte")) and same_name(p.get("interferent"), x["params"].get("interferent")) for x in queue_load())
+
+
+def may_start(p, room=True):
+    """Refuse a session whose run or search another session works on, or (room) there is no room for."""
     running = running_sessions()
     for st in running:
         q = st.get("params") or {}
@@ -1358,7 +1724,7 @@ def may_start(p):
         elif same_name(p.get("analyte"), st.get("analyte") or q.get("analyte")) and same_name(p.get("interferent"), st.get("interferent") or q.get("interferent")):
             raise Problem(f"A session is already searching for {p.get('analyte')} \u00b7 {p.get('interferent')}. Wait for it to finish or stop it first.")
     limit, why = parallel_limit()
-    if len(running) >= limit:
+    if room and len(running) >= limit:
         raise Problem(("A research session is already running. Wait for it to finish or stop it first. " + why).strip() if limit == 1 else
                       f"{len(running)} research sessions are running, which is the most at once. Wait for one to finish or stop one first.")
     return running
@@ -1385,7 +1751,8 @@ def run_facts(archive, run_dir, d):
     run = {"run_id": d.get("run_id"), "folder": os.path.relpath(run_dir, archive),
            "analyte": d.get("analyte"), "interferent": d.get("interferent"), "aps": (d.get("aps") or {}).get("percent"),
            "stages": {k: (v.get("status") if isinstance(v, dict) else None) for k, v in stages.items()},
-           "shortlist": stages.get("screening", {}).get("shortlist"), "rows": stages.get("extraction", {}).get("rows"),
+           "shortlist": (stages.get("screening") if isinstance(stages.get("screening"), dict) else {}).get("shortlist"),
+           "rows": (stages.get("extraction") if isinstance(stages.get("extraction"), dict) else {}).get("rows"),
            "missing": fulltext_counts(run_dir)["missing"]}
     try:
         info = archive_tool(archive, "status", "--run-dir", run["folder"])
@@ -1417,10 +1784,7 @@ def by_hand_minutes(run_dir, pdf_dir):
 def find_archive_run(run_id):
     """(folder, its own record) of the run with this id, or (None, None)."""
     for f in glob.glob(os.path.join(load_config()["archive"], "*__*", "*", "00_parameters.json")):
-        try:
-            d = json.load(open(f, encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+        d = IA.read_params(os.path.dirname(f))
         if run_id and d.get("run_id") == run_id:
             return os.path.dirname(f), d
     return None, None
@@ -1470,7 +1834,7 @@ def session_run(st):
     if st.get("run_id"):
         run_dir = os.path.join(archive, st.get("run_dir") or "")
         try:
-            d = json.load(open(os.path.join(run_dir, "00_parameters.json"), encoding="utf-8"))
+            d = IA.read_params(run_dir)
             if d.get("run_id") == st["run_id"]:
                 return run_dir, d
         except (OSError, ValueError, AttributeError):
@@ -1481,13 +1845,10 @@ def session_run(st):
     if p.get("continue_run"):
         return find_archive_run(p["continue_run"])
     for f in glob.glob(os.path.join(archive, "*__*", "*", "00_parameters.json")):
-        try:
-            d = json.load(open(f, encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if d.get("created", "") >= started[:16] and (newest is None or d.get("created", "") > newest[0]) and all(
+        d = IA.read_params(os.path.dirname(f))
+        if (d.get("created") or "") >= started[:16] and (newest is None or (d.get("created") or "") > newest[0]) and all(
                 not d.get(k) or not p.get(k) or same_name(d[k], p[k]) for k in ("analyte", "interferent")):
-            newest = (d.get("created", ""), os.path.dirname(f), d)
+            newest = (d.get("created") or "", os.path.dirname(f), d)
     if newest and not any(x.get("run_id") == newest[2].get("run_id") for x in research_sessions()):
         return newest[1], newest[2]
     return None, None
@@ -1513,12 +1874,42 @@ def session_view(st):
     provider = DV.provider_of(st.get("model"))
     rt = DV.gemini_runtime(st.get("model")) if provider == "gemini" else "claude"
     signed = None if state == "running" else (agy_auth()["signed_in"] if rt == "agy" else (gemini_auth()["signed_in"] if provider == "gemini" else claude_auth()["signed_in"]))
-    action, text = AC.decide({"state": state, "text": (result or {}).get("text") or "\n".join(lines[-3:])},
-                             {"run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(provider),
+    last_words = (result or {}).get("text") or "\n".join(lines[-3:])
+    limit = None if state in ("running", "done") else DV.session_limit(st["log"])
+    if state in ("failed", "ended") and not (limit or {}).get("resets"):         # no usage report in the log: what the session said
+        at = AC.reset_from_text(last_words, time.time() - ended * 60)
+        limit = {"window": "five_hour", "resets": at} if at else limit
+    action, text = AC.decide({"state": state, "text": last_words},
+                             {"limit": limit, "blocked_until": DV.plan_blocked_until() if state != "running" else None, "run": run, "new_pdfs": (run or {}).get("new_pdfs"), "online": state == "running" or online(provider),
                               "signed_in": signed, "provider": provider, "minutes_since_end": ended}, record)
     out["auto"] = {"action": action, "text": text, "count": int(record.get("count") or 0), "off": bool(record.get("off")), "limit": AC.LIMIT}
+    # a session that ended because the plan's window was full is not a failed try of this run
+    out["at_limit"] = bool(limit and limit.get("resets") and limit["resets"] > time.time() - ended * 60)
+    if run and run.get("run_id"):
+        choice_note(run["run_id"], st.get("model"), st.get("effort"))
     out["ended_minutes"] = 0 if state == "running" else round(ended, 1)
     return out
+
+
+CHOICES = os.path.join(RESEARCH_DIR, "choices.json")
+_choices = {}                                       # {run id: {"model", "effort"}}: what a run was last worked on with
+
+
+def choices():
+    if not _choices:
+        try:
+            _choices.update(json.load(open(CHOICES, encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            pass
+    return dict(_choices)
+
+
+def choice_note(run_id, model, effort):
+    new = {"model": model or "", "effort": effort or ""}
+    if choices().get(run_id) != new:
+        with SESSIONS_LOCK:
+            _choices[run_id] = new
+            write_json(CHOICES, dict(_choices))
 
 
 def session_views():
@@ -1535,6 +1926,7 @@ def research_view():
     views = session_views()
     limit, why = parallel_limit()
     return {"ready": research_ready(), "sessions": views, "running": sum(v["state"] == "running" for v in views), "limit": limit, "limit_note": why,
+            "choices": choices(), "queue": queue_view(), "problems": [dict(v, where=k) for k, v in BACKGROUND.items()],
             "refetch": refetch_load(), "quota": DV.quota(), "gemini_quota": DV.agy_quota(refresh=False)}
 
 
@@ -1681,16 +2073,172 @@ def refetch_step():
         if load_config().get("auto_continue", True) is False:
             rec["state"] = "ready"                   # the user starts it with Continue
             continue
-        if started or not has_room(run_id) or not session_ready(rec.get("model") or "") or not online(DV.provider_of(rec.get("model") or "")):
+        if started or tried_lately(f"continuing {run_id}") or not has_room(run_id) or not session_ready(rec.get("model") or "") or not online(DV.provider_of(rec.get("model") or "")):
             continue
         rec["state"] = "continued"
         started.append((run_id, rec, new))           # one at each look; the next one 45 seconds later
     refetch_save(records)
     for run_id, rec, new in started:
-        apply_research({"continue_run": run_id, "model": rec.get("model") or "", "effort": rec.get("effort") or "",
-                        "_auto": f"{new} full text{'s' if new != 1 else ''} arrived after the missing ones were tried again"})
+        where = f"continuing {run_id}"
+        try:
+            apply_research({"continue_run": run_id, "model": rec.get("model") or "", "effort": rec.get("effort") or "",
+                            "_auto": f"{new} full text{'s' if new != 1 else ''} arrived after the missing ones were tried again"})
+        except Exception as e:                       # not started: it stays in line and is tried again later
+            note_error(where, e)
+            RETRY_AT[where] = time.time() + RETRY_AFTER
+            records = refetch_load()
+            if run_id in records:
+                records[run_id]["state"] = "waiting"
+                refetch_save(records)
+            continue
+        BACKGROUND.pop(where, None)
         return "continued"
     return None
+
+
+RETRY_AT, RETRY_AFTER = {}, 600                     # a session that could not be started is tried again after ten minutes
+
+
+def tried_lately(where):
+    return time.time() < RETRY_AT.get(where, 0)
+
+
+# ---- the waiting list: searches that start by themselves as soon as there is room
+RESEARCH_QUEUE = os.path.join(RESEARCH_DIR, "queue.json")
+
+
+def queue_load():
+    try:
+        q = json.load(open(RESEARCH_QUEUE, encoding="utf-8"))
+        return [x for x in q if isinstance(x, dict) and isinstance(x.get("params"), dict) and x.get("id")] if isinstance(q, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def queue_add(params):
+    with SESSIONS_LOCK:
+        write_json(RESEARCH_QUEUE, queue_load() + [{"id": secrets.token_hex(4), "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                                    "params": {k: v for k, v in params.items() if k not in ("op",)}}])
+
+
+def queue_remove(qid):
+    with SESSIONS_LOCK:
+        write_json(RESEARCH_QUEUE, [x for x in queue_load() if x["id"] != qid])
+
+
+def queue_view():
+    out = []
+    for x in queue_load():
+        p, where = x["params"], f"starting {x['params'].get('analyte')} \u00b7 {x['params'].get('interferent')}"
+        out.append({"id": x["id"], "at": x.get("at"), "analyte": p.get("analyte"), "interferent": p.get("interferent"), "aps": p.get("aps"), "model": p.get("model") or "default",
+                    "effort": p.get("effort") or "default", "repeat_of": p.get("repeat_of"), "error": (BACKGROUND.get(where) or {}).get("text")})
+    return out
+
+
+def queue_step():
+    """Start searches of the waiting list, the oldest first, while there is room. Returns how many."""
+    n = 0
+    for x in queue_load():
+        p = x["params"]
+        where = f"starting {p.get('analyte')} \u00b7 {p.get('interferent')}"
+        if len(running_sessions()) >= parallel_limit()[0]:
+            break
+        provider = DV.provider_of(p.get("model") or "")
+        until = DV.plan_blocked_until() if provider != "gemini" else None
+        if tried_lately(where) or (until and time.time() < until + AC.RESET_MARGIN) or not session_ready(p.get("model") or "") or not online(provider):
+            continue
+        try:
+            apply_research(p)
+        except Exception as e:
+            note_error(where, e)
+            RETRY_AT[where] = time.time() + RETRY_AFTER
+            continue
+        BACKGROUND.pop(where, None)
+        queue_remove(x["id"])
+        n += 1
+    return n
+
+
+# ---- what the user should hear of: a run that ended, or that needs them
+EVENTS, _seen, NEEDS_YOU = [], {}, set()
+STARTED_AT = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def event(title, text, section, needs=False):
+    EVENTS.append({"n": (EVENTS[-1]["n"] if EVENTS else 0) + 1, "title": title, "text": clip(text, 200), "section": section, "needs": needs,
+                   "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")})
+    del EVENTS[:-100]
+
+
+def watch_views(views):
+    """Compare the sessions with how they were at the last look; a run that is over, or that
+    waits for the user, is an event. One the manager goes on with by itself is not."""
+    NEEDS_YOU.clear()
+    for v in views:
+        action = (v.get("auto") or {}).get("action")
+        now = "busy" if v["state"] == "running" or action in ("wait", "continue") else "needs_user" if action == "needs_user" else "stopped" if v["state"] == "stopped" else "over"
+        before = _seen.get(v["id"], "busy" if (v.get("started") or "") >= STARTED_AT else now)
+        _seen[v["id"]] = now
+        if now == "needs_user":
+            NEEDS_YOU.add(v["id"])
+        if now == before:
+            continue
+        name = f"{v.get('analyte') or ''} \u00b7 {v.get('interferent') or ''}".strip(" \u00b7")
+        if now == "needs_user":
+            event(f"{name} needs you", (v.get("auto") or {}).get("text") or "", "research", needs=True)
+        elif now == "over" and v["state"] == "done":
+            event(f"{name}: research finished", "Its table is in \"New from archive\" if evidence was found.", "research")
+        elif now == "over":
+            event(f"{name}: the session ended", "It ended without a result.", "research", needs=True)
+
+
+def watch_discovery():
+    for r in DV.run_states():
+        before, _seen["d:" + r["id"]] = _seen.get("d:" + r["id"]), r["state"]
+        if before == "running" and r["state"] in ("done", "failed", "ended"):
+            event(f"{r['analyte']}: literature screening {'finished' if r['state'] == 'done' else 'ended early'}",
+                  f"{r.get('interferents') or 0} interferents found." if r["state"] == "done" else "It can be continued from where it stopped.", "discovery", needs=r["state"] != "done")
+
+
+# ---- old session logs are large text: kept, but compressed
+def compress_logs(folder=None, older_than_days=3):
+    """Compress (gzip) the logs of sessions that are no longer in the list. None is deleted: the
+    original goes only after its compressed copy was read back and found identical."""
+    folder = folder or RESEARCH_DIR
+    used = {os.path.realpath(st.get("log") or "") for st in research_sessions()}
+    done = 0
+    for f in sorted(glob.glob(os.path.join(folder, "*.jsonl"))):
+        if STOPPING.is_set():
+            break
+        try:
+            before = os.stat(f)
+            if os.path.realpath(f) in used or time.time() - before.st_mtime < older_than_days * 86400:
+                continue
+            tmp, size = f"{f}.gz.tmp", 0
+            digest, back = hashlib.sha256(), hashlib.sha256()
+            with open(f, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
+                for chunk in iter(lambda: src.read(1 << 20), b""):
+                    digest.update(chunk)
+                    dst.write(chunk)
+            with gzip.open(tmp, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    back.update(chunk)
+                    size += len(chunk)
+            after = os.stat(f)
+            if back.digest() != digest.digest() or size != after.st_size or after.st_mtime_ns != before.st_mtime_ns:
+                os.remove(tmp)
+                continue
+            os.utime(tmp, ns=(before.st_atime_ns, before.st_mtime_ns))
+            os.chmod(tmp, before.st_mode & 0o777)
+            os.replace(tmp, f + ".gz")
+            os.remove(f)
+            done += 1
+        except OSError as e:
+            note_error("compressing old session logs", e)
+            break
+    if done:
+        note(f"compressed {done} old session logs")
+    return done
 
 
 def auto_step():
@@ -1701,8 +2249,18 @@ def auto_step():
         answer = "continued" if refetch_load() and refetch_step() == "continued" else None
         ended = [st for st in research_sessions() if not st["running"]]
         fetching = False
+        views = []
+        for st in research_sessions():
+            try:
+                views.append(session_view(st))
+            except Exception as e:                   # one session that cannot be read does not hold up the others
+                note_error(f"looking at the session {st.get('id')}", e)
+        watch_views(views)
+        by_id = {v["id"]: v for v in views}
         for st in ended:
-            view = session_view(st)
+            view = by_id.get(st["id"])
+            if not view:
+                continue
             auto, run = view.get("auto") or {}, view.get("run") or {}
             fetching = fetching or (is_fetching(run) and run.get("poll_minutes") is not None and run["poll_minutes"] < 3)
             if auto.get("action") in ("none", "done") and view["ended_minutes"] > 2 * 24 * 60:
@@ -1715,17 +2273,28 @@ def auto_step():
                 answer = answer or "wait"            # refetch_step() continues this run
                 continue
             key = auto_key(st, run)
-            if not has_room(run.get("run_id")) or not session_ready(st.get("model")):
+            where = f"continuing {key.removeprefix('new:')}"
+            if tried_lately(where) or not has_room(run.get("run_id")) or not session_ready(st.get("model")):
                 answer = answer or "wait"
                 continue
+            try:
+                if run.get("run_id"):
+                    apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "", "_auto": auto.get("text") or ""})
+                else:                                # it ended before it had a run folder: the same search again
+                    apply_research(dict({k: v for k, v in (st.get("params") or {}).items() if k not in ("_auto", "from_discovery")}, _auto=auto.get("text") or ""))
+                    forget_session(st)
+            except Exception as e:                   # nothing was started, so nothing is counted
+                note_error(where, e)
+                RETRY_AT[where] = time.time() + RETRY_AFTER
+                answer = answer or "wait"
+                continue
+            BACKGROUND.pop(where, None)
             record = auto_record(key)
-            record.update(run_id=key, count=int(record.get("count") or 0) + 1, last=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), why=auto.get("text"))
+            # going on after the plan's window reset is not a try of this run that failed
+            record.update(run_id=key, count=int(record.get("count") or 0) + (0 if view.get("at_limit") else 1), last=datetime.datetime.now().astimezone().isoformat(timespec="seconds"), why=auto.get("text"))
             auto_save(record)
-            if run.get("run_id"):
-                apply_research({"continue_run": run["run_id"], "model": st.get("model") or "", "effort": st.get("effort") or "", "_auto": auto.get("text") or ""})
-            else:                                    # it ended before it had a run folder: the same search again
-                forget_session(st)
-                apply_research(dict({k: v for k, v in (st.get("params") or {}).items() if k not in ("_auto", "from_discovery")}, _auto=auto.get("text") or ""))
+            answer = "continued"
+        if queue_step():
             answer = "continued"
         if fetching:
             keep_awake(["-t", "90"])                 # Firefox is still fetching for a run without a session
@@ -1744,11 +2313,17 @@ def keep_awake(how):
 
 
 def auto_watch():
+    tidied = 0.0
     while not STOPPING.is_set():
-        try:
-            auto_step()
-        except Exception as e:                       # the watch must never end; the next look may work
-            sys.stderr.write(f"automatic continuation: {type(e).__name__}: {e}\n")
+        for where, step in (("looking after the research sessions", auto_step), ("looking after the literature screening", watch_discovery)):
+            try:
+                step()
+                BACKGROUND.pop(where, None)
+            except Exception as e:                   # the watch must never end; the next look may work
+                note_error(where, e)
+        if time.time() - tidied > 86400:             # once a day
+            tidied = time.time()
+            threading.Thread(target=compress_logs, daemon=True).start()
         STOPPING.wait(45)
 
 
@@ -1803,23 +2378,54 @@ PLANS = {}
 
 def new_plan(op, params, title, lines, warnings=(), where=()):
     token = secrets.token_urlsafe(16)
-    PLANS.clear()                       # one pending plan at a time
+    for t in [t for t, x in PLANS.items() if (x["op"] in SESSION_OPS) == (op in SESSION_OPS)]:
+        PLANS.pop(t, None)              # one pending plan at a time (sessions and the repository do not disturb each other)
     PLANS[token] = {"op": op, "params": params, "at": time.time(), "head": git("rev-parse", "HEAD", check=False).strip()}
     return {"token": token, "title": title, "lines": list(lines), "warnings": list(warnings), "where": list(where)}
 
 
 # operations that work on the archive or on a session, never on the repository
-SESSION_OPS = ("research", "research_stop", "refetch", "discovery", "discovery_stop", "discovery_delete")
+SESSION_OPS = ("research", "research_many", "research_stop", "refetch", "discovery", "discovery_stop", "discovery_delete")
 
 LOCAL_ONLY = ["This Mac: the change is made and saved as a local commit (your local backup).",
               "GitHub and the website: not touched until you choose Publish."]
 
 
+def research_requirements(body):
+    """Whatever has to be in place before a research session can start: (readiness, model, provider, runtime)."""
+    ready = research_ready()
+    model = chosen_model(body)
+    provider = DV.provider_of(model)
+    rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
+    if rt == "agy":
+        if not ready["agy"]:
+            raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
+        if not ready["agy_signed_in"]:
+            raise Problem("Antigravity CLI is not signed in. Run 'agy' once in Terminal and sign in with your Google AI Pro account (no API key), then try again.")
+    elif provider == "gemini":
+        if not ready["gemini"]:
+            raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
+        if not ready["gemini_signed_in"]:
+            raise Problem("Gemini CLI is not signed in with Google. Run 'gemini' once in Terminal and choose 'Sign in with Google', then try again. API keys are not used, so that no API fee can arise.")
+    else:
+        if not ready["claude"]:
+            raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
+        require_signin()
+    if not (ready["pubmed"] and ready["crossref"]):
+        raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
+    if not ready["archive_tool"]:
+        raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
+    if not os.environ.get("MANAGER_CLAUDE") and not os.environ.get("MANAGER_GEMINI") and not os.environ.get("MANAGER_AGY") and not SKR.current():
+        raise Problem("The three literature skills (pipeline, screening, extraction) were not found on this Mac as one complete set. "
+                      "Install them in the Claude desktop app, open a session that uses the pipeline once, and try again.")
+    return ready, model, provider, rt
+
+
 def plan(body):
     op = body.get("op")
-    if JOB["status"] == "running":
+    if op not in SESSION_OPS and JOB["status"] == "running":
         raise Problem("Another operation is still running. Wait for it to finish.")
-    if busy_elsewhere():
+    if op not in SESSION_OPS and busy_elsewhere():
         raise Problem("Another copy of the manager is still finishing an operation on this repository (for example one that was running "
                       "when the app was closed). It ends by itself; try again in a moment. Do not commit or discard anything meanwhile.")
     if op == "recover":
@@ -1841,6 +2447,9 @@ def plan(body):
         raise Problem("The repository has uncommitted changes that this app did not make. Commit or discard them first (git status).")
 
     if op == "import":
+        if "aps" in body:
+            body = dict(body, aps=aps_number(body["aps"]))
+        body.pop("_source", None)
         r = sh([PY, os.path.join(SCRIPTS, "import_archive.py"), *importer_args(body), "--dry-run"], check=False, env=BUILD_ENV)
         text = (r.stdout + r.stderr).strip()
         if r.returncode != 0:
@@ -1856,6 +2465,10 @@ def plan(body):
         lines.append("Rows without any evidence (all 11 data fields empty) are removed before the import.")
         if body.get("add_only"):
             lines.append("No row that is in the database now is changed or removed.")
+        else:
+            more_lines, more_warnings = hand_work_lost(body)
+            lines += more_lines
+            warnings += more_warnings
         body = dict(body, _source=source_print(body["path"]))
         return new_plan(op, body, "Add the new rows of a run" if body.get("add_only") else "Import a run of the archive", lines, warnings, LOCAL_ONLY)
 
@@ -2076,32 +2689,12 @@ def plan(body):
                 **{k: scope[k] for k in ("sample_type", "date_range", "platforms") if isinstance(scope.get(k), str) and scope[k]}}
 
     if op == "research":
-        ready = research_ready()
-        others = may_start(body)
-        model = chosen_model(body)
-        provider = DV.provider_of(model)
-        rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
-        if rt == "agy":
-            if not ready["agy"]:
-                raise Problem("Antigravity CLI (agy) was not found on this Mac. Run manager/setup_antigravity.sh in Terminal and sign in with your Google AI Pro account.")
-            if not ready["agy_signed_in"]:
-                raise Problem("Antigravity CLI is not signed in. Run 'agy' once in Terminal and sign in with your Google AI Pro account (no API key), then try again.")
-        elif provider == "gemini":
-            if not ready["gemini"]:
-                raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
-            if not ready["gemini_signed_in"]:
-                raise Problem("Gemini CLI is not signed in with Google. Run 'gemini' once in Terminal and choose 'Sign in with Google', then try again. API keys are not used, so that no API fee can arise.")
-        else:
-            if not ready["claude"]:
-                raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
-            require_signin()
-        if not (ready["pubmed"] and ready["crossref"]):
-            raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
-        if not ready["archive_tool"]:
-            raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
-        if not os.environ.get("MANAGER_CLAUDE") and not os.environ.get("MANAGER_GEMINI") and not os.environ.get("MANAGER_AGY") and not SKR.current():
-            raise Problem("The three literature skills (pipeline, screening, extraction) were not found on this Mac as one complete set. "
-                          "Install them in the Claude desktop app, open a session that uses the pipeline once, and try again.")
+        others = may_start(body, room=bool(body.get("continue_run")))
+        limit = parallel_limit()[0]
+        body = dict(body, queue=len(others) >= limit)         # no room now: it starts by itself as soon as there is
+        if body["queue"] and queued_twin(body):
+            raise Problem("This search is on the waiting list already.")
+        ready, model, provider, rt = research_requirements(body)
         effort = chosen_effort(body)
         if body.get("continue_run"):
             lines = [f"Continue the archive run {body['continue_run']} with the pipeline skill, from its first unfinished phase."]
@@ -2158,7 +2751,51 @@ def plan(body):
         where = ["The literature archive: the session writes into the folder of its own run. It is told never to overwrite a file; the folders of other runs and the archive's own tools (_system) are "
                  + ("closed to it." if sandbox_on() else "not technically closed, because the sandbox is switched off."),
                  "This Mac's database, GitHub and the website: not touched. A finished run appears under \"New from archive\"."]
-        return new_plan(op, body, "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run", lines, warnings, where)
+        title = "Start a literature search and extraction" if not body.get("continue_run") else "Continue a run"
+        if body["queue"]:
+            title = "Put a literature search on the waiting list"
+            lines = [f"{len(others)} session{'s are' if len(others) != 1 else ' is'} running, which is the most at once. This search starts by itself as soon as one has ended,", "as long as the manager is open.", ""] + lines
+        return new_plan(op, body, title, lines, warnings, where)
+
+    if op == "research_many":
+        names = list(dict.fromkeys(re.sub(r"\s+", " ", str(x)).strip() for x in body.get("interferents") or [] if str(x).strip()))
+        if not names:
+            raise Problem("Please choose at least one interferent.")
+        for k in ("analyte", "aps"):
+            if not str(body.get(k) or "").strip():
+                raise Problem(f"Please give the {k if k != 'aps' else 'analytical performance specification'}.")
+        if len(names) > 40:
+            raise Problem("At most 40 searches can be put on the waiting list at once.")
+        ready, model, provider, rt = research_requirements(body)
+        effort = chosen_effort(body)
+        base = {k: str(body[k]).strip() for k in ("analyte", "aps", "sample_type", "date_range", "platforms") if str(body.get(k) or "").strip()}
+        searches, skipped = [], []
+        for name in names:
+            q = dict(base, interferent=name, model=model, effort=effort)
+            if isinstance(body.get("from_discovery"), dict) and body["from_discovery"].get("id"):
+                q["from_discovery"] = {"id": body["from_discovery"]["id"], "interferent": name}
+            try:
+                may_start(q, room=False)
+                if queued_twin(q):
+                    raise Problem("on the waiting list already")
+                searches.append(q)
+            except Problem:
+                skipped.append(name)
+        if not searches:
+            raise Problem("All of these searches are running or on the waiting list already.")
+        free = max(0, parallel_limit()[0] - len(running_sessions()) - len(queue_load()))
+        now = min(free, len(searches))
+        lines = [f"Analyte: {base['analyte']}", f"Analytical performance specification: {base['aps']}", f"Model: {model or 'default of your settings'}, effort: {DV.EFFORTS[effort] if effort else 'default of your settings'}", "",
+                 f"{len(searches)} searches, each a run of its own:"] + ["   " + q["interferent"] for q in searches]
+        lines += ["", f"{now} start{'s' if now == 1 else ''} now" + (f", {len(searches) - now} wait{'s' if len(searches) - now == 1 else ''} until there is room (at most {parallel_limit()[0]} at once) and then start{'s' if len(searches) - now == 1 else ''} by {'itself' if len(searches) - now == 1 else 'themselves'}, as long as the manager is open." if len(searches) > now else ".")]
+        warnings = [f"Left out, because a session or the waiting list has them already: {', '.join(skipped)}."] if skipped else []
+        warnings.append(f"{len(searches)} searches use {len(searches)} times the usage of one. If your plan's limit is reached, the rest goes on when it has reset.")
+        if not ready["firefox_polling"]:
+            warnings.append("Firefox is not answering right now. Open Firefox and sign in with your university access; without it the full texts cannot be fetched.")
+        warnings.append(session_confinement("research", provider))
+        return new_plan(op, {"searches": searches}, "Start several literature searches", lines, warnings,
+                        ["The literature archive: each session writes into the folder of its own run.",
+                         "This Mac's database, GitHub and the website: not touched. Finished runs appear under \"New from archive\"."])
 
     if op == "refetch":
         archive = load_config()["archive"]
@@ -2371,18 +3008,64 @@ def plan(body):
         lines = [f"Bring {n} change{'s' if n != 1 else ''} from GitHub to this Mac:"] + ["   " + c for c in git("log", "--format=%h  %s", "HEAD..origin/main").strip().splitlines()]
         return new_plan(op, body, "Update this Mac from GitHub", lines, [], ["This Mac: updated and rebuilt.", "GitHub and the website: not touched."])
 
+    if op == "import_many":
+        runs, seen, lines, warnings = [], set(), [], []
+        for r in body.get("runs") or []:
+            r = {k: r.get(k) for k in ("path", "analyte_folder", "interferent_key", "interferent_name", "concept", "rejects", "new_cause")}
+            if not r.pop("new_cause"):               # a cause the registry has: its name and concept stay as they are
+                r.pop("concept")
+            if (r["analyte_folder"], r["interferent_key"]) in seen:
+                raise Problem(f"Two of the chosen runs are about the same cause ({r['interferent_name']}). Import one of them now and the other one afterwards with \"Add new rows\".")
+            seen.add((r["analyte_folder"], r["interferent_key"]))
+            x = sh([PY, os.path.join(SCRIPTS, "import_archive.py"), *importer_args(r), "--dry-run"], check=False, env=BUILD_ENV)
+            if x.returncode != 0:
+                raise Problem(f"{r['interferent_name']}: " + (x.stderr or x.stdout).replace("STOPPED: ", "").strip()[-600:])
+            field = lambda k: next((l.split(":", 1)[1].strip() for l in x.stdout.splitlines() if l.strip().startswith(k)), "")
+            lines += [f"{r['analyte_folder']} \u00b7 {field('interferent ')}", f"   {field('rows ')} rows" + (f", {len(r['rejects'])} left out by the screening" if r.get("rejects") else ""), f"   {field('destination')}"]
+            warnings += [f"{r['interferent_name']}: " + l.strip().replace("WARNING: ", "") for l in x.stdout.splitlines() if "WARNING:" in l]
+            runs.append(dict(r, _source=source_print(r["path"])))
+        if not runs:
+            raise Problem("Please choose at least one run.")
+        return new_plan(op, {"runs": runs}, f"Import {len(runs)} runs from the archive", lines, warnings,
+                        ["This Mac: all of them are written, checked by one build and saved as one local commit. If one fails, none is imported."] + LOCAL_ONLY[1:])
+
+    if op == "undo_last":
+        ahead = git("log", "--format=%h  %s", "origin/main..HEAD", check=False).strip().splitlines()
+        if not ahead:
+            raise Problem("There is no unpublished change to undo. A change that is on GitHub cannot be taken back here.")
+        files = git("diff", "--name-only", "HEAD~1", "HEAD", "--", "*/database/*.csv", "scripts/registry.py", "meta/rejected_rows.csv", check=False).split()
+        lines = ["This change is taken back:", "   " + ahead[0], "", "Files that go back to how they were before it:"] + ["   " + f for f in files[:20]]
+        if len(ahead) > 1:
+            lines += ["", f"{len(ahead) - 1} earlier unpublished change{'s stay' if len(ahead) > 2 else ' stays'} as {'they are' if len(ahead) > 2 else 'it is'}."]
+        return new_plan(op, {}, "Undo the last change", lines, [], ["This Mac: the change is undone and the data is rebuilt. It is kept and can be brought back.", "GitHub and the website: not touched."])
+    if op == "restore_backup":
+        b = next((x for x in backups() if x["ref"] == body.get("ref")), None)
+        if not b:
+            raise Problem("There is nothing to bring back under this name.")
+        if not b["fits"]:
+            raise Problem("Something else was changed or published since, so these changes cannot simply be put back on top of it. "
+                          "They are still kept on this Mac (" + b["ref"] + ").")
+        return new_plan(op, {"ref": b["ref"]}, "Bring back undone or discarded changes", [f"Removed on {b['at']}, brought back now:"] + ["   " + c for c in b["commits"][:40]], [],
+                        ["This Mac: the changes are there again, as local commits.", "GitHub and the website: not touched until you choose Publish."])
+
     raise Problem(f"unknown operation: {op}")
 
 
 # ----------------------------------------------------------------------------- applying
-JOB = {"id": None, "status": "idle", "log": [], "result": None, "title": ""}
+JOB = {"id": None, "status": "idle", "log": [], "result": None, "title": ""}            # the operation on the repository
+SESSION_JOB = dict(JOB, log=[])                     # starting, stopping, queueing a session: never waits for the other one
 REPO_LOCK = None                                    # held while a job runs (.git/manager.lock)
 LOCK = threading.Lock()
+SESSION_OP_LOCK = threading.Lock()
+_worker = threading.local()                         # which of the two jobs this thread works for
 
 
 def log(msg=""):
-    for line in str(msg).splitlines() or [""]:
-        JOB["log"].append(line)
+    """A line for the window that shows the operation. Outside an operation (the watch that
+    continues runs by itself) there is no such window, and the line goes nowhere."""
+    job = getattr(_worker, "job", None)
+    if job is not None:
+        job["log"] += str(msg).splitlines() or [""]
 
 
 # present while an operation is changing the repository; one per repository, so two clones do not share it
@@ -2465,14 +3148,7 @@ def interrupted(during_job=False):
     return {"title": j.get("title", ""), "started": j.get("started", ""), "files": files}
 
 
-# what the build writes: meta/, the two top-level documents, and the per-analyte documents beside
-# the database folders. An evidence table, a script or any other file is never one of these.
-GENERATED = re.compile(r"^(?:meta/(?:analytes\.(?:csv|json)|data_dictionary\.(?:csv|json)|file_index\.csv|interferent_synonyms\.csv|"
-                       r"interferents\.(?:csv|json)|known_gaps\.csv|references\.csv|table_index\.csv)"
-                       r"|README\.md|STRUCTURE\.md|(?P<a>[^/]+)/(?P=a)(?:\.md|_analyte\.csv|_interferent_list\.csv))$")
-# Not in that list on purpose: meta/row_ids.csv (the ledger of permanent ids is data, committed with
-# the tables), meta/rejected_rows.csv, removed_rows.csv, references_enriched.csv,
-# identifier_corrections.csv, pdf_issues.csv, rename_map.csv, zenodo.json (kept by hand or by the manager).
+GENERATED = IA.GENERATED                            # the files the build writes; see scripts/import_archive.py
 
 
 def restore_to_last_commit(keep=()):
@@ -2567,7 +3243,9 @@ def build_and_check():
 
 
 def commit(message):
-    git("add", "-A")
+    changed = IA.changed_files()                     # exactly what was checked, nothing that appears meanwhile
+    if changed:
+        git("add", "-A", "--", *changed)
     bad = [f for f in git("diff", "--cached", "--name-only").splitlines()
            if re.search(r"\.(pdf|xlsx|numbers|sqlite|parquet)$", f, re.I) or f.startswith("build/")]
     if bad:
@@ -2596,7 +3274,7 @@ def foreign_files(mine):
     written by the build: something else changed them while the operation ran."""
     # the build also brings the ledger of row ids up to date (new ids, retired ids): that is the
     # operation's own change, though not a regenerated document
-    return sorted(f for f in IA.changed_files() if f not in mine and not GENERATED.match(f) and f != "meta/row_ids.csv")
+    return IA.foreign_files(set(mine) | {"meta/row_ids.csv"})
 
 
 def transaction(mutate, message):
@@ -2604,8 +3282,8 @@ def transaction(mutate, message):
     journal_write(message.splitlines()[0])
     mine = None
     try:
-        mutate()
-        mine = set(IA.changed_files())               # what the operation itself changed
+        own = mutate()
+        mine = own if isinstance(own, set) else set(IA.changed_files())        # what the operation itself changed
         build_and_check()
         other = foreign_files(mine)                  # the build takes half a minute: did anything else change meanwhile?
         if other:
@@ -2761,6 +3439,8 @@ def open_run(p, archive):
 
 
 def apply_research(p):
+    if p.get("queue"):                               # there was no room when it was reviewed
+        return apply_research_many({"searches": [{k: v for k, v in p.items() if k not in ("queue", "op")}]})
     with SESSIONS_LOCK:                              # counted and started in one step: never one session too many
         return start_research(p)
 
@@ -2852,8 +3532,22 @@ def start_research(p):
     src = p.get("from_discovery")
     if isinstance(src, dict) and src.get("id") and not p.get("continue_run"):
         DV.note_handoff(src["id"], src.get("interferent", ""), p.get("analyte", ""), p.get("interferent", ""))
+    BACKGROUND.pop(f"starting {p.get('analyte')} \u00b7 {p.get('interferent')}", None)
     log("The research session has started. Its progress is shown in the Research section.")
     log("You can close the manager; the session goes on and is shown again when you come back.")
+
+
+def apply_research_many(p):
+    """Several searches at once: each is put on the waiting list, and as many as there is room for start now."""
+    for q in p["searches"]:
+        queue_add(q)
+    with AUTO_LOCK:
+        n = queue_step()
+    left = len(p["searches"]) - n
+    if n:
+        log(f"{n} session{'s have' if n != 1 else ' has'} started.")
+    if left > 0:
+        log(f"{left} {'are' if left != 1 else 'is'} on the waiting list and start{'s' if left == 1 else ''} by {'themselves' if left != 1 else 'itself'} when there is room, as long as the manager is open.")
 
 
 def apply_refetch(p):
@@ -2924,44 +3618,68 @@ def apply_publish(_):
         raise Problem("A file changed while the data layer was being rebuilt (for example " + other[0] + "). Nothing was sent. "
                       "Commit or discard that change, then publish again.")
     log("Sending to GitHub ...")
-    r = sh(["git", "push", "origin", "HEAD:main"], check=False, timeout=180)
+    try:
+        r = sh(["git", "push", "origin", "HEAD:main"], check=False, timeout=180)
+    except subprocess.TimeoutExpired:
+        raise Problem("GitHub did not answer within three minutes, so it is not known whether your changes arrived. They are still saved on this "
+                      "Mac. Use Refresh in the Overview: it shows whether GitHub has them. If not, publish again.")
     if r.returncode != 0:
         raise Problem("The push failed; your changes are still saved on this Mac.\n" + r.stderr.strip()[-600:])
     fetch_origin(force=True)
     owner, repo = remote()
     log(f"GitHub is updated: https://github.com/{owner}/{repo}")
     if not shutil.which("gh"):
-        log("The website updates in a few minutes (the gh command is not installed, so progress cannot be shown here).")
+        log("The website updates in a few minutes (the gh command is not installed, so its progress cannot be shown here).")
         return
-    log("GitHub is rebuilding the data and the website; this takes a few minutes ...")
-    sha = git("rev-parse", "HEAD").strip()
-    deadline = time.time() + 900
-    seen = False
-    while time.time() < deadline:
-        if STOPPING.is_set():                        # the app was quit: the push is done, nothing here needs the wait
-            log("The app was closed; the website build goes on at GitHub.")
+    log("GitHub now rebuilds the data and the website; this takes a few minutes. You can close this window and go on working: "
+        "the Overview shows how the build ends.")
+    threading.Thread(target=follow_website, args=(git("rev-parse", "HEAD").strip(),), daemon=True).start()
+
+
+WEBSITE = {}                                        # the website build of the last publish: {"sha", "state", "text", "url"}
+
+
+def follow_website(sha, every=10, minutes=20):
+    """Watch the website build of a published commit, in the background. `state`: waiting (not
+    started yet), building, done, failed, none (GitHub started no build), unknown (cannot be told)."""
+    WEBSITE.clear()
+    WEBSITE.update(sha=sha, state="waiting", text="Published. GitHub is about to rebuild the website.", url=None)
+
+    def tell(state, text, url=None):
+        if WEBSITE.get("sha") == sha:                # a later publish took this one's place
+            WEBSITE.update(state=state, text=text, url=url or WEBSITE.get("url"))
+
+    begun, answered = time.time(), 0.0
+    while time.time() - begun < minutes * 60 and WEBSITE.get("sha") == sha:
+        if STOPPING.wait(every):
             return
-        time.sleep(10)
-        r = sh(["gh", "run", "list", "--workflow", "pages.yml", "--limit", "5", "--json", "status,conclusion,headSha,url"], check=False, timeout=30)
         try:
-            run = next((x for x in json.loads(r.stdout or "[]") if x["headSha"] == sha), None)
-        except ValueError:
-            run = None
-        if not run:
-            if not seen and time.time() > deadline - 840:
-                log("No website build was started for this change (it touched nothing the website shows).")
-                return
+            r = sh(["gh", "run", "list", "--workflow", "pages.yml", "--limit", "10", "--json", "status,conclusion,headSha,url"], check=False, timeout=30)
+            runs = json.loads(r.stdout) if r.returncode == 0 else None
+        except (ValueError, OSError, subprocess.TimeoutExpired):
+            runs = None
+        if runs is None:                             # gh did not answer (no internet, not signed in): that says nothing about the build
+            if time.time() - (answered or begun) > 120:
+                tell("unknown", "Published. The website build cannot be followed: the gh command does not answer. Its progress is on the Actions page of the repository.")
             continue
-        if not seen:
-            log("  website build: " + run["url"])
-            seen = True
-        if run["status"] == "completed":
-            if run["conclusion"] == "success":
-                log(f"The website is updated: https://{owner}.github.io/{repo}/")
-            else:
-                raise Problem("GitHub could not rebuild the website (" + str(run["conclusion"]) + "). The website still shows the previous version. Details: " + run["url"])
+        answered = time.time()
+        run = next((x for x in runs if x["headSha"] == sha), None)
+        if not run:
+            if time.time() - begun > 120:
+                tell("none", "Published. GitHub started no website build for this change, because it touches nothing the website shows.")
+                return
+        elif run["status"] != "completed":
+            tell("building", "Published. The website is being rebuilt.", run["url"])
+        elif run["conclusion"] == "success":
+            tell("done", "Published. The website is updated.", run["url"])
+            event("The website is updated", "The published changes are online.", "overview")
             return
-    log("Still building after 15 minutes; check the Actions page on GitHub.")
+        else:
+            tell("failed", f"Published, but GitHub could not rebuild the website ({run['conclusion']}). It still shows the previous version.", run["url"])
+            event("The website build failed", "Your data is on GitHub; the website still shows the previous version.", "overview", needs=True)
+            return
+    if WEBSITE.get("sha") == sha and WEBSITE["state"] in ("waiting", "building"):
+        tell("unknown", f"Published. The website build had not ended after {minutes} minutes; look at the Actions page of the repository.")
 
 
 def on_main():
@@ -2988,13 +3706,63 @@ def rebuilt_as_committed():
 def apply_discard(_):
     on_main()
     still_clean()
-    ref = "refs/manager-backup/" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    git("update-ref", ref, "HEAD")
-    log(f"Backup of what is discarded: {ref} (bring it back with: git reset --hard {ref})")
+    keep_backup()
+    log("What is discarded is kept on this Mac and can be brought back in \"Unpublished changes\".")
     git("reset", "--hard", "origin/main")
     log("Local changes discarded. Rebuilding ...")
     rebuilt_as_committed()
     log("This Mac now matches GitHub.")
+
+
+def backups():
+    """What was discarded or undone here and can be brought back, newest first."""
+    out = []
+    refs = git("for-each-ref", "--sort=-refname", "--count=10", "--format=%(refname)%09%(objectname)", "refs/manager-backup/", check=False)
+    for line in refs.strip().splitlines():
+        ref, sha = line.split("\t")
+        subjects = git("log", "--format=%h  %s", f"HEAD..{sha}", check=False).strip().splitlines()
+        if subjects:                                 # otherwise everything in it is part of the present state
+            stamp = ref.rsplit("/", 1)[1]
+            out.append({"ref": ref, "commits": subjects, "fits": sh(["git", "merge-base", "--is-ancestor", "HEAD", sha], check=False).returncode == 0,
+                        "at": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]} {stamp[9:11]}:{stamp[11:13]}" if re.fullmatch(r"\d{8}-\d{6}(-\d+)?", stamp) else stamp})
+    return out
+
+
+def keep_backup():
+    """Remember the present commit under a name of its own, so that what follows can be taken back."""
+    name = ref = "refs/manager-backup/" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    k = 1
+    while sh(["git", "rev-parse", "-q", "--verify", ref], check=False).returncode == 0:
+        k += 1
+        ref = f"{name}-{k}"
+    git("update-ref", ref, "HEAD")
+    return ref
+
+
+def apply_undo_last(_):
+    on_main()
+    still_clean()
+    if not git("log", "--format=%h", "origin/main..HEAD").strip():
+        raise Problem("There is no unpublished change to undo.")
+    subject = git("log", "-1", "--format=%s").strip()
+    keep_backup()
+    git("reset", "-q", "--hard", "HEAD~1")
+    log(f"Undone: {subject}")
+    log("It is kept on this Mac and can be brought back in \"Unpublished changes\". Rebuilding ...")
+    rebuilt_as_committed()
+    log("Done.")
+
+
+def apply_restore_backup(p):
+    on_main()
+    still_clean()
+    b = next((x for x in backups() if x["ref"] == p["ref"]), None)
+    if not b or not b["fits"]:
+        raise Problem("These changes can no longer be put back on top of the present state.")
+    git("merge", "-q", "--ff-only", b["ref"])
+    log(f"Brought back: {len(b['commits'])} change(s). Rebuilding ...")
+    rebuilt_as_committed()
+    log("Done. The changes are on this Mac again, not published.")
 
 
 def apply_pull(_):
@@ -3014,6 +3782,68 @@ def source_print(path):
     return [src, hashlib.sha256(open(src, "rb").read()).hexdigest()]
 
 
+def import_candidates():
+    """Runs that can be imported together: new for the database, finished, of an analyte it has,
+    with nothing that needs a person's answer. The others are listed with the reason."""
+    fit, single = [], []
+    for r in archive_runs():
+        if r["status"] != "new":
+            continue
+        name = {"path": r["path"], "analyte": r.get("analyte") or r["topic"].split("__")[0], "interferent": r.get("interferent") or "", "run": r["run"]}
+        try:
+            p = run_proposal(r["path"])
+            why = ("its extraction is not finished" if r.get("unfinished") else "its analyte is not in the database yet" if not p["analyte_folder"]
+                   else "the database has evidence for this cause already" if r.get("cause_in_database")
+                   else f"its table was deleted from the database on {p['deleted']}" if p["deleted"]
+                   else f"{len(p['problems'])} of its cells cannot be read" if p["problems"] else "")
+            if why:
+                single.append(dict(name, why=why))
+                continue
+            key = p["interferent_key"]
+            cause = next((c for c in p["causes"][p["analyte_folder"]] if c["key"] == key), None)
+            sc = screening({"kind": "run", "path": r["path"], "analyte_folder": p["analyte_folder"], "interferent_key": key or p["new_key"], "concept": None if key else (p["concept_guess"] or p["new_key"])})
+            fit.append(dict(name, table=p["table"], rows=p["rows"], analyte_folder=p["analyte_folder"], interferent_key=key or p["new_key"], new_cause=not key,
+                            interferent_name=cause["name"] if cause else p["new_name"], concept=cause["concept"] if cause else p["concept_guess"] or p["new_key"],
+                            component=next(a["component"] for a in p["analytes"] if a["folder"] == p["analyte_folder"]), aps=r.get("aps"),
+                            rejects=[{"row": x["row"], "criteria": "; ".join(f"{e['no']} {e['code']}" for e in x["reject"]),
+                                      "reason": " | ".join(e["detail"] for e in x["reject"]), "decided": "automatic"} for x in sc["rows"] if x["reject"]],
+                            to_check=sc["summary"]["to_check"]))
+        except (Problem, IA.Stop, KeyError, StopIteration) as e:
+            single.append(dict(name, why=clip(e, 200)))
+    concepts = sorted({c for a in IA.load_registry().CANON.values() for _, c in a.values()})
+    return {"runs": fit, "single": single, "concepts": concepts}
+
+
+def apply_import_many(p):
+    """Several runs in one step: every table is written, then one build checks them all, and one
+    commit saves them. If anything fails, none of them is imported."""
+    for r in p["runs"]:
+        if source_print(r["path"]) != r["_source"]:
+            raise Problem(f"The extraction table of {os.path.basename(r['path'])} changed after the plan was made. Nothing was imported. Make a new plan.")
+
+    def mutate():
+        own = set()
+        for r in p["runs"]:
+            log(f"{r['analyte_folder']} \u00b7 {r['interferent_name']}")
+            own |= import_own_files(r)
+            x = sh([PY, os.path.join(SCRIPTS, "import_archive.py"), *importer_args({k: v for k, v in r.items() if k != "component"}), "--write-only"], check=False, env=BUILD_ENV)
+            if x.returncode != 0:
+                raise Problem("This run could not be imported, so none of them was:\n" + (x.stdout + x.stderr).strip()[-800:])
+            log("  " + next((l[8:] for l in x.stdout.splitlines() if l.startswith("WRITTEN ")), "written"))
+        return own
+
+    n = len(p["runs"])
+    transaction(mutate, f"Add evidence: {n} runs ({', '.join(sorted({r['analyte_folder'] for r in p['runs']}))})\n\n"
+                + "\n".join(f"{r['analyte_folder']} / {r['interferent_name']}: {os.path.basename(r['_source'][0])}" for r in p["runs"]))
+
+
+def import_own_files(p):
+    """The files this import changes itself (an unknown analyte folder: every file in its database folder)."""
+    dest = re.sub(r"_extraction_table_v\d+\.csv$", "_extraction_table.csv", os.path.basename(source_print(p["path"])[0]))
+    folder = p.get("analyte_folder") or run_proposal(p["path"])["analyte_folder"] or ""
+    return IA.import_files(folder, dest)
+
+
 def apply_import(p):
     still_clean()
     # the plan (and the rows ticked for rejection, which are row numbers) belongs to the table as
@@ -3030,7 +3860,7 @@ def apply_import(p):
     if r.wait() != 0:
         # the importer undoes its own changes, but not when it fails after staging them
         if IA.changed_files():
-            ok = rollback()
+            ok = rollback(foreign_files(import_own_files(p)))        # what somebody else changed meanwhile is not undone
             if ok:
                 journal_clear()
             raise Problem("The import did not complete. " + ("Nothing was changed." if ok else "The repository could not be fully restored (see above)."))
@@ -3059,7 +3889,9 @@ APPLY = {"import": apply_import, "change_table": apply_change_table, "delete_tab
          "reject_rows": apply_reject_rows, "edit_analyte": apply_edit_analyte, "delete_analyte": apply_delete_analyte,
          "rename_cause": apply_rename_cause, "research": apply_research, "research_stop": apply_research_stop, "refetch": apply_refetch,
          "discovery": apply_discovery, "discovery_stop": apply_discovery_stop, "discovery_delete": apply_discovery_delete,
-         "publish": apply_publish, "discard": apply_discard, "pull": apply_pull, "recover": apply_recover}
+         "publish": apply_publish, "discard": apply_discard, "pull": apply_pull, "recover": apply_recover,
+         "undo_last": apply_undo_last, "restore_backup": apply_restore_backup, "research_many": apply_research_many,
+         "import_many": apply_import_many}
 
 
 def start(token):
@@ -3070,6 +3902,10 @@ def start(token):
     if not session_op and p.get("head") and git("rev-parse", "HEAD", check=False).strip() != p["head"]:
         raise Problem("The repository moved to another commit since this plan was made, so its row numbers and files may no longer "
                       "be the ones you reviewed. Nothing was done. Review the operation again.")
+    if session_op:
+        if not SESSION_OP_LOCK.acquire(timeout=20):
+            raise Problem("Another session is just being started or stopped. Try again in a moment.")
+        return run_job(SESSION_JOB, p, SESSION_OP_LOCK.release)
     if not LOCK.acquire(blocking=False):
         raise Problem("Another operation is still running.")
     try:                                             # a second manager working on the same repository
@@ -3085,33 +3921,47 @@ def start(token):
         LOCK.release()
         raise Problem("Another copy of the manager is still working on this repository (for example an operation that was running "
                       "when the app was closed). It finishes by itself; try again in a moment.")
-    JOB.update(id=secrets.token_hex(6), status="running", log=[], result=None, title=p["op"])
+
+    def release():
+        _fetch["at"] = 0
+        try:
+            fcntl.flock(REPO_LOCK, fcntl.LOCK_UN)
+            REPO_LOCK.close()
+        except (OSError, AttributeError):
+            pass
+        LOCK.release()
+
+    return run_job(JOB, p, release)
+
+
+def run_job(job, p, release):
+    """Carry the operation out in a thread of its own; `job` is what the interface follows."""
+    job.update(id=secrets.token_hex(6), status="running", log=[], result=None, title=p["op"])
 
     def work():
+        _worker.job = job
+        status = "failed"
         try:
             APPLY[p["op"]](p["params"])
-            JOB["status"] = "done"
-        except Problem as e:
+            status = "done"
+        except (Problem, IA.Stop) as e:
             log("")
             log(str(e))
-            JOB["status"] = "failed"
+        except subprocess.TimeoutExpired as e:
+            log("")
+            log(f"No answer within {int(e.timeout)} seconds from: {' '.join(map(str, e.cmd[:3])) if isinstance(e.cmd, (list, tuple)) else e.cmd}")
         except Exception as e:                       # never leave the interface waiting
             log("")
             log(f"Unexpected error: {e!r}")
-            JOB["status"] = "failed"
+            note_error(f"operation {p['op']}", e)
         finally:
-            _fetch["at"] = 0
-            try:
-                fcntl.flock(REPO_LOCK, fcntl.LOCK_UN)
-                REPO_LOCK.close()
-            except (OSError, AttributeError):
-                pass
-            LOCK.release()
-            if STOPPING.is_set():                    # the app quit while this ran: it is finished now
-                os._exit(0)
+            release()                                # before the status: who sees "done" can start the next one
+            job["status"] = status
+            if STOPPING.is_set() and not any(j["status"] == "running" for j in (JOB, SESSION_JOB)):
+                os._exit(0)                          # the app quit while this ran: it is finished now
 
     threading.Thread(target=work, daemon=True).start()
-    return {"job": JOB["id"]}
+    return {"job": job["id"]}
 
 
 # ----------------------------------------------------------------------------- http
@@ -3149,7 +3999,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(403, {"error": "not authorised"})
         try:
             if url.path == "/api/state":
-                return self.send(200, state(fresh=q.get("fresh") == "1"))
+                return self.send(200, state(fresh=q.get("fresh") == "1", quick=q.get("quick") == "1"))
+            if url.path == "/api/events":            # what happened since event n (the app turns it into notifications)
+                return self.send(200, {"events": [e for e in EVENTS if e["n"] > int(q.get("after") or 0)], "last": EVENTS[-1]["n"] if EVENTS else 0,
+                                       "needs_you": len(NEEDS_YOU)})
             if url.path == "/api/database":
                 return self.send(200, database())
             if url.path == "/api/table":
@@ -3174,10 +4027,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, DV.agy_quota(refresh=q.get("fresh") == "1") or {"windows": []})
             if url.path == "/api/models":
                 return self.send(200, known_models())
+            if url.path == "/api/import_candidates":
+                return self.send(200, import_candidates())
+            if url.path == "/api/content_report":
+                return self.send(200, content_report(q.get("check")))
+            if url.path == "/api/find_row":
+                return self.send(200, find_row(q.get("id")))
+            if url.path == "/api/retractions":
+                return self.send(200, retraction_view())
             if url.path == "/api/screen_all":
                 return self.send(200, screening_all())
             if url.path == "/api/job":
-                return self.send(200, {k: JOB[k] for k in ("id", "status", "log", "title")})
+                job = SESSION_JOB if q.get("id") and q["id"] == SESSION_JOB["id"] else JOB
+                return self.send(200, {k: job[k] for k in ("id", "status", "log", "title")})
             return self.send(404, {"error": "unknown address"})
         except (Problem, IA.Stop) as e:
             return self.send(400, {"error": str(e)})
@@ -3222,9 +4084,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     raise Problem("There is no run to continue.")
                 auto_save(dict(auto_record(run["run_id"]), run_id=run["run_id"], off=bool(body.get("off"))))
                 return self.send(200, research_view())
+            if self.path == "/api/draft":
+                draft_save(body)
+                return self.send(200, {})
+            if self.path == "/api/restart":          # the app starts the back end again, with the program as it is on disk now
+                if not IN_APP:
+                    raise Problem("Quit the manager and open it again.")
+                if any(j["status"] == "running" for j in (JOB, SESSION_JOB)):
+                    raise Problem("An operation is still running. Restart when it has finished.")
+                self.send(200, {})
+                threading.Timer(0.3, os.kill, (os.getpid(), signal.SIGTERM)).start()
+                return None
+            if self.path == "/api/retractions":
+                start_retraction_check()
+                return self.send(200, retraction_view())
+            if self.path == "/api/research/restore":      # put a session back that was taken off the list a moment ago
+                restore_session(str(body.get("id") or ""))
+                return self.send(200, research_view())
+            if self.path == "/api/untake":           # take "nothing to add" back
+                taken_forget(body["path"])
+                return self.send(200, {"ok": True})
+            if self.path == "/api/research/unqueue":
+                queue_remove(str(body.get("id") or ""))
+                return self.send(200, research_view())
             if self.path == "/api/research/remove":  # take an ended session off the list; the archive is not touched
                 with AUTO_LOCK:
-                    forget_session(research_session(body.get("id")))
+                    gone = research_session(body.get("id"))
+                    forget_session(gone)
+                    FORGOTTEN[gone["id"]] = gone
                 return self.send(200, research_view())
             if self.path == "/api/apply":
                 return self.send(200, start(body.get("token", "")))
@@ -3255,9 +4142,9 @@ def main():
     def on_term(signum, frame):
         # The app sends this when it quits. An operation that is changing the repository is
         # allowed to finish (or to roll back) first; the back end then ends by itself.
-        if JOB["status"] == "running":
+        if any(j["status"] == "running" for j in (JOB, SESSION_JOB)):
             STOPPING.set()
-            if JOB["status"] == "running":           # still running: its worker ends the process when it is done
+            if any(j["status"] == "running" for j in (JOB, SESSION_JOB)):      # its worker ends the process when it is done
                 return
         raise SystemExit(0)
 

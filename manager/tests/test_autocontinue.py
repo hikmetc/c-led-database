@@ -72,4 +72,19 @@ for text in ("GEMINI_API_KEY is not set (exit code 41)", "API_KEY_INVALID: authe
     ok(a == "needs_user" and "signed in" in t.lower(), f"Gemini auth stops auto-continue: {text[:30]}")
 ok(act("done", {"run": run(), "new_pdfs": 2, "provider": "gemini", "signed_in": False})[0] == "needs_user",
    "no Gemini session is started while Gemini CLI is unauthenticated")
+# the plan's usage window (what Claude Code really reports)
+import time
+said = "You've hit your 5-hour limit \u00b7 resets 7:20pm (Europe/Istanbul)"
+ok(A.USAGE.search(said) and act("ended", {"run": run()}, text=said)[0] == "needs_user", "the limit message of Claude Code is recognised")
+ok(act("failed", {"run": run()}, text="Extraction of 429 rows failed: file not found")[0] == "continue", "the number 429 in ordinary text is not a usage limit")
+soon = {"window": "five_hour", "resets": time.time() + 3600}
+a, t = act("failed", {"run": run(), "limit": soon}, {"count": A.LIMIT}, text=said)
+ok(a == "wait" and "reset" in t, "at a limit with a known reset the manager waits, whatever its count")
+ok(act("failed", {"run": run(), "limit": {"resets": time.time() - 3600}}, {"count": A.LIMIT}, text=said)[0] == "continue", "...and continues by itself after the reset")
+ok(act("failed", {"run": run(), "limit": {"resets": time.time() - 3600}, "online": False}, text=said)[0] == "wait", "...once the service can be reached")
+ok(act("done", {"run": run(), "new_pdfs": 3, "blocked_until": time.time() + 600})[0] == "wait", "no session is started while the plan's window is full")
+ok(act("done", {"run": run(), "new_pdfs": 3, "blocked_until": time.time() + 600, "provider": "gemini"})[0] == "continue", "...which does not concern Gemini")
+end = time.mktime((2026, 12, 13, 17, 21, 44, 0, 0, -1))
+ok(A.reset_from_text(said, end) == time.mktime((2026, 12, 13, 19, 20, 0, 0, 0, -1)), "the reset time is read from the message when the log has no usage report")
+ok(A.reset_from_text("You've hit your weekly limit \u00b7 resets 7pm", end) is None, "...but not for a weekly limit, whose message names no day here")
 print(f"automatic continuation checks: all {n} passed")

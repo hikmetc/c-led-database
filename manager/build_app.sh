@@ -17,7 +17,7 @@ command -v swiftc >/dev/null || { echo "swiftc not found; install the Xcode comm
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-swiftc -O -o "$APP/Contents/MacOS/Manager" "$HERE/macos/Main.swift" -framework Cocoa -framework WebKit
+swiftc -O -o "$APP/Contents/MacOS/Manager" "$HERE/macos/Main.swift" -framework Cocoa -framework WebKit -framework UserNotifications
 
 # where git and gh live on this Mac (an app started from the Finder has a minimal PATH)
 TOOLS=""

@@ -36,6 +36,7 @@ function csvRows(rel) {
 	if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
 	return rows;
 }
+const csvRowsOf = (abs) => csvRows(path.relative(REPO, abs));
 const rejected = () => (fs.existsSync(path.join(REPO, 'meta/rejected_rows.csv')) ? csvRows('meta/rejected_rows.csv').slice(1) : []);
 
 const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
@@ -98,8 +99,14 @@ if (mode === 'rollback') {
 	process.exit(0);
 }
 
+// Four parts that do not need each other: `data` (tables, imports, publishing), `lists` (unsaved
+// changes, finding and sorting, forms, several imports), `sessions` (research) and `discovery`
+// (literature screening). run.sh runs them side by side, each in its own clone.
+let s, p;
+const origin = (...a) => execFileSync('git', ['--git-dir', ORIGIN, ...a], { encoding: 'utf8' }).trim();
+if (mode === 'data') {
 // ---------------------------------------------------------------- overview and archive
-let s = await page.evaluate(() => S);
+s = await page.evaluate(() => S);
 ok(s.local.rows === s.github.rows && s.unpublished.commits.length === 0, 'overview: this Mac and GitHub start with the same data');
 ok((await page.textContent('#n-archive')) === '2', 'two archive runs are waiting to be imported');
 await nav('archive');
@@ -122,7 +129,7 @@ await page.check('[data-del="160"]');
 await page.click('#add'); await page.check('#copy'); await page.fill(`#f${notes}`, 'row added by the manager test'); await page.click('#ok');
 let h0 = head();
 await page.click('#save');
-let p = await plan({ confirm: false });
+p = await plan({ confirm: false });
 ok(/\.0150\b/.test(p.text) && /\.0160\b/.test(p.text) && /Add a row at the end/.test(p.text) && /never used again/.test(p.text) && /other rows keep their ids/.test(p.text), 'the plan names the edited row, the deleted row, the added row, and says that only the deleted id is retired');
 ok(head() === h0 && clean(), 'cancelling the plan changes nothing');
 await page.click('#save');
@@ -147,7 +154,7 @@ ok(clean(), 'the working tree is clean after the operation');
 // ---------------------------------------------------------------- a foreign uncommitted change blocks operations
 fs.appendFileSync(path.join(REPO, 'README.md'), '\nstray edit\n');
 await openTable(big.analyte, big.file);
-await page.click('#deltable'); await page.waitForSelector('#sheet-body');
+await page.click('#deltable'); await page.waitForSelector('#sheet-body [data-close]');
 ok(/uncommitted changes/.test(await page.textContent('#sheet-body')), 'an operation is refused while the repository holds changes the app did not make');
 await page.click('#sheet-body [data-close]');
 git('checkout', '--', 'README.md');
@@ -293,7 +300,6 @@ ok(p.title === 'Done' && !fs.existsSync(path.join(REPO, 'magnesium_serum')) && !
 ok((await DB()).length === analytes0 && clean(), 'the database is back to the analytes it had and the working tree is clean');
 
 // ---------------------------------------------------------------- publish, pull, discard
-const origin = (...a) => execFileSync('git', ['--git-dir', ORIGIN, ...a], { encoding: 'utf8' }).trim();
 ok(origin('rev-parse', 'main') !== head(), 'before publishing, GitHub does not have the local changes');
 await nav('changes');
 ok((await page.$$('.list .item')).length > 0, 'the unpublished changes are listed');
@@ -323,6 +329,102 @@ await nav('changes'); await page.click('#discard');
 p = await plan();
 ok(p.title === 'Done' && head() === origin('rev-parse', 'main') && clean(), 'discarding returns this Mac to exactly what is on GitHub');
 
+// ---------------------------------------------------------------- undo the last change, bring back what was discarded
+await page.waitForSelector('[data-restore]', { timeout: 30000 });
+await page.click('[data-restore]');
+p = await plan();
+ok(p.title === 'Done' && csvRows(`${small.analyte}/database/${small.file}`)[1][25] === 'to be discarded' && clean(), 'what was discarded can be brought back');
+await page.click('#undo-last');
+p = await plan();
+ok(/taken back/.test(p.text) && p.title === 'Done' && head() === origin('rev-parse', 'main') && clean(), 'the last change can be undone by itself');
+
+}
+if (mode === 'lists') {
+// ---------------------------------------------------------------- unsaved changes, finding, sorting, the keyboard
+{
+	const big = (await DB()).flatMap((a) => a.tables.map((t) => ({ ...t, analyte: a.folder }))).sort((x, y) => y.rows - x.rows)[0];
+	await openTable(big.analyte, big.file);
+	await page.focus('td.cell[tabindex="0"]');
+	await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');
+	const at = await page.evaluate(() => [document.activeElement.dataset.row, document.activeElement.dataset.col].join());
+	await page.keyboard.press('Enter'); await page.waitForSelector('#val');
+	ok(at === '2,1' && (await page.$$('td.cell[tabindex="0"]')).length === 1, 'the cells are reached with the arrow keys and opened with Enter');
+	await page.fill('#val', 'typed, not saved'); await page.click('#ok');
+	ok((await page.evaluate(() => document.activeElement?.dataset?.row)) === '2', 'after a change the same cell has the focus');
+	await page.evaluate(() => { document.querySelector('.grid-wrap').scrollTop = 900; });
+	await page.check('[data-del="60"]');
+	ok((await page.evaluate(() => document.querySelector('.grid-wrap').scrollTop)) > 800, 'ticking a row keeps the place in the table');
+	await page.click('#add'); await page.fill('#f1', 'draft row'); await page.click('#ok');
+	await page.click('[data-editadd="0"]'); ok((await page.inputValue('#f1')) === 'draft row', 'a new row can be changed before it is saved');
+	await page.fill('#f1', 'draft row, corrected'); await page.click('#ok');
+	await nav('overview'); await page.reload(); await page.waitForSelector('[data-draft]');
+	ok(/3 changes in/.test(await page.textContent('#main')), 'unsaved changes are named in the overview, also after the page was loaded again');
+	await page.click('[data-draft]'); await page.waitForSelector('#draft-note');
+	ok(/1 changed · 1 to delete · 1 to add/.test(await page.textContent('.bar')) && (await page.textContent('td.cell[data-row="2"][data-col="1"]')) === 'typed, not saved', 'opening the table brings them back');
+	await page.click('#save'); await page.waitForSelector('#go'); ok(!(await page.$('#back-to-form')), 'they can be reviewed as before');
+	await page.click('#sheet-body [data-close]');
+	await page.click('#drop'); await page.waitForSelector('#undo');
+	await page.click('#undo'); ok(/1 changed · 1 to delete · 1 to add/.test(await page.textContent('.bar')), 'dropping them can be undone');
+	await page.click('#drop');
+	await page.fill('#t-find', 'zzzz-nothing'); ok(/No row matches/.test(await page.textContent('#main')), 'rows are found by their words');
+	await page.fill('#t-find', ''); await page.click('[data-sort="1"]');
+	const col = await page.$$eval('td.cell[data-col="1"]', (els) => els.slice(0, 40).map((e) => e.textContent));
+	ok((await page.getAttribute('th[aria-sort="ascending"]', 'aria-sort')) === 'ascending' && col.length === 40, 'a column can be sorted');
+	const id = await page.evaluate(() => T.row_ids[129]);
+	await nav('database'); await page.fill('#row-id', id); await page.click('#goto button'); await page.waitForSelector('tr.marked');
+	ok((await page.textContent('tr.marked td.pin')).trim() === '0130', 'a row is opened by its id');
+	await nav('database'); await page.fill('#db-find', 'hemoly');
+	ok((await page.$$eval('[data-table]', (els) => els.filter((e) => !e.hidden && e.offsetParent).length)) > 0, 'tables are found by their interferent');
+	ok(clean() && head() === origin('rev-parse', 'main'), 'none of this changed the database');
+}
+
+// ---------------------------------------------------------------- a form survives an error and a step back; several runs at once
+{
+	const A = process.env.MANAGER_TEST_ARCHIVE;
+	const base = csvRowsOf(`${A}/potassium__testcause/2026-11-27_1100__APS-0.4/04_extraction/potassium_testcause_20261127-1100_APS0.4_extraction_table.csv`);
+	const cell = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+	const make = (slug, name, edit) => {
+		const dir = `${A}/potassium__${slug}/2026-12-21_0900__APS-0.4`;
+		fs.mkdirSync(`${dir}/04_extraction`, { recursive: true });
+		fs.writeFileSync(`${dir}/00_parameters.json`, JSON.stringify({ run_id: `potassium_${slug}_20261221-0900_APS0.4`, analyte: 'Potassium', interferent: name, aps: { text: '%0.4', percent: 0.4 }, created: '2026-12-21T09:00:00+03:00', folder: { topic: `potassium__${slug}` } }));
+		const rows = [base[0], ...base.slice(1, 4).map((r) => { const x = [...r]; x[base[0].indexOf('Baseline analyte concentration')] += ` (${slug})`; return x; })];
+		edit?.(rows, base[0]);
+		fs.writeFileSync(`${dir}/04_extraction/potassium_${slug}_20261221-0900_APS0.4_extraction_table.csv`, rows.map((r) => r.map(cell).join(',')).join('\n') + '\n');
+		return dir;
+	};
+	make('alpha', 'alpha cause'); make('beta', 'beta cause');
+	make('partly', 'partly cause', (rows, h) => { rows[2][h.indexOf('Study design appropriate?')] = 'Partly'; });
+	make('none', 'no such cause', (rows) => rows.splice(1));
+	await nav('archive'); await page.click('#reload'); await page.waitForSelector('[data-import*="potassium__partly"]', { timeout: 60000 });
+	ok(/no such cause[^]*Searched, no evidence found/.test(await page.textContent('#main')), 'a search that found nothing is listed as that');
+	await page.fill('#a-find', 'beta'); ok((await page.$$eval('.item', (els) => els.filter((e) => !e.hidden).length)) === 1, 'the runs can be sifted by name');
+	await page.fill('#a-find', '');
+	await page.click('[data-import*="potassium__partly"]'); await page.waitForSelector('#problems');
+	ok(/Row 2/.test(await page.textContent('#problems')) && /Study design appropriate/.test(await page.textContent('#problems')), 'a cell the database cannot read is named in the import form');
+	await page.fill('#cname', 'Partly cause'); await page.fill('#concept', 'partly_cause'); await page.click('#ok'); await page.waitForSelector('#dois'); await page.click('#ok');
+	await page.waitForSelector('.sheet-error');
+	ok(/cannot be done/.test(await page.textContent('.sheet-error')) && !!(await page.$('#dois')), 'an import that is refused says why, with the screening still open');
+	await page.click('#back-to-form');
+	ok((await page.inputValue('#cname')) === 'Partly cause', 'Back returns to the form as it was filled in');
+	await page.selectOption('#fix0', 'Partially appropriate'); await page.click('#ok'); await page.waitForSelector('#dois'); await page.click('#ok');
+	await page.waitForSelector('#go'); await page.click('#back-to-form'); await page.waitForSelector('#dois'); await page.click('#ok');
+	p = await plan();
+	const done = csvRows('potassium_serum/database/potassium_partly_20261221-0900_APS0.4_extraction_table.csv');
+	ok(p.title === 'Done' && done[2][done[0].indexOf('Study design appropriate?')] === 'Partially appropriate', 'with the correction the run is imported, and the corrected value is stored');
+	const h1 = head();
+	await nav('archive'); await page.click('#several'); await page.waitForSelector('[data-pick]', { timeout: 60000 });
+	for (const el of await page.$$('[data-pick]')) if (!/alpha|beta/.test(await el.evaluate((e) => e.closest('.srow').textContent))) await el.uncheck();
+	await page.click('#ok');
+	p = await plan();
+	ok(/Import 2 runs/.test(p.text) && p.title === 'Done' && git('rev-list', '--count', `${h1}..HEAD`) === '1' && fs.existsSync(path.join(REPO, 'potassium_serum/database/potassium_alpha_20261221-0900_APS0.4_extraction_table.csv')) && clean(), 'two runs are imported with one review and one commit');
+	await nav('screening'); await page.waitForSelector('[data-check]', { timeout: 60000 });
+	ok(/Screened 20/.test(await page.textContent('#screened-at')), 'the screening says when it was made');
+	await page.click('[data-check]'); await page.waitForSelector('[data-openrow]');
+	await page.click('[data-openrow]'); await page.waitForSelector('tr.marked');
+	ok(!!(await page.$('#b0')), 'a finding of the content report opens its row');
+}
+}
+if (mode === 'sessions') {
 // ---------------------------------------------------------------- research: start, follow, finish, stop
 // (Claude Code is replaced by manager/tests/fake_claude.py, which writes a run into the test archive)
 // signed out: the section says so, refuses to start, and signs in from here
@@ -392,6 +494,10 @@ ok(/being fetched since|tried again/.test(await page.textContent('[data-session]
 await page.fill('#past-find', 'research stub');
 ok((await page.$$eval('[data-past]', (els) => els.filter((e) => !e.hidden).length)) === 1 && (await page.$$('[data-past]')).length > 1, 'the past searches can be sifted by name');
 await page.click('[data-past]:not([hidden]) [data-again]');
+await page.waitForSelector('#p-model');
+ok((await page.inputValue('#p-model')) === 'claude-test-9-1' && (await page.inputValue('#p-effort')) === 'xhigh', 'Search again starts from the model and effort the run had');
+await page.selectOption('#p-effort', 'low');
+await page.waitForFunction(() => /Effort: Low/.test(document.querySelector('#plan-lines').textContent) && !document.querySelector('#go').disabled);
 p = await plan({ confirm: false });
 ok(/Analyte: Potassium/.test(p.text) && /Interferent: research stub/.test(p.text) && /%0\.4/.test(p.text) && /This repeats the search potassium_research-stub/.test(p.text), 'Search again plans the same search as a new run, and starts nothing before it is confirmed');
 // a full text the user opened by hand has just arrived: the manager waits for more, the user need not
@@ -437,11 +543,31 @@ await page.waitForFunction(() => document.querySelectorAll('.session[data-state=
 ok(/slow second/.test(p.text) && (await page.$$('.session[data-state=running]')).length === 1, 'stopping one session leaves the other one running');
 await page.click('.session[data-state=stopped] [data-remove]');
 await page.waitForFunction(() => !document.querySelector('.session[data-state=stopped]'), null, { timeout: 30000 });
+await page.click('#undo'); await page.waitForSelector('.session[data-state=stopped]', { timeout: 30000 });
+ok(true, 'taking a session off the list can be undone');
+await page.click('.session[data-state=stopped] [data-remove]');
+await page.waitForFunction(() => !document.querySelector('.session[data-state=stopped]'), null, { timeout: 30000 });
+{
+	// one answer that does not come neither stops the updates nor empties the form
+	await page.fill('#r-an', 'kept'); await page.click('h1');
+	let failed = 0;
+	await page.route('**/api/research', (route) => (failed++ ? route.continue() : route.abort()));
+	await page.waitForSelector('#rs-lost', { timeout: 20000 });
+	ok((await page.inputValue('#r-an')) === 'kept', 'an update that does not arrive leaves the section and the form as they are');
+	await page.waitForFunction(() => !document.querySelector('#rs-lost'), null, { timeout: 20000 });
+	await page.unroute('**/api/research');
+	ok((await page.inputValue('#r-an')) === 'kept' && !!(await page.$('.session[data-state=running]')), 'the next one is shown again');
+	await page.fill('#r-an', '');
+	errors.splice(0, errors.length, ...errors.filter((e) => !/ERR_FAILED/.test(e)));
+}
 await page.click('[data-stop]');
 p = await plan();
 await page.waitForFunction(() => document.querySelector('.session')?.dataset.state === 'stopped', null, { timeout: 30000 });
 ok(p.title === 'Done' && !!(await page.$('#start')), 'the session can be stopped, after which a new search can be started');
 
+}
+if (mode === 'discovery') {
+await nav('research'); await page.waitForSelector('#r-an'); await page.fill('#r-an', 'typed here');
 // ---------------------------------------------------------------- literature screening: start, follow, download, continue, stop, delete
 // (Claude Code is fake_claude.py and the skill is tests/fake_skill; nothing is searched)
 const DL = process.env.MANAGER_TEST_DOWNLOADS;
@@ -529,8 +655,18 @@ await page.waitForFunction(() => document.querySelector('.session')?.dataset.sta
 await nav('discovery');
 await page.waitForSelector('#inventory');
 const biotin = await page.$eval('[data-research="Biotin"]', (b) => b.closest('td').textContent);
-ok(/research unfinished/.test(biotin) && /1 more researched or under way/.test(await page.textContent('#d-handover')) && !/research (unfinished|running|started)/.test(await page.$eval('[data-research="Hemolysis"]', (b) => b.closest('td').textContent)), 'back in the list, that interferent is marked with the state of its run; the others are not');
+ok(/in the archive, not imported/.test(biotin) && /1 more researched or under way/.test(await page.textContent('#d-handover')) && !/research (unfinished|running|started)/.test(await page.$eval('[data-research="Hemolysis"]', (b) => b.closest('td').textContent)), 'back in the list, that interferent is marked with the state of its run; the others are not');
 ok(clean() && head() === origin('rev-parse', 'main'), 'handing an interferent over changed nothing in the database');
+
+await page.click('#research-several'); await page.waitForSelector('[data-pick]');
+await page.check('[data-pick="0"]'); await page.check('[data-pick="1"]'); await page.click('#ok');
+await page.waitForSelector('.sheet-error');
+ok(/analytical performance specification/.test(await page.textContent('.sheet-error')) && (await page.isChecked('[data-pick="1"]')), 'several searches need an APS too; what was picked stays picked');
+await page.fill('#s-aps', '%5'); await page.click('#ok');
+p = await plan();
+ok(/2 searches, each a run of its own/.test(p.text) && /2 start now/.test(p.text) && p.title === 'Done', 'several interferents of a list are started in one step');
+await page.waitForFunction(() => document.querySelectorAll('.session[data-state=done]').length >= 3, null, { timeout: 60000 });
+await nav('discovery'); await page.waitForSelector('#inventory');
 
 // a fast search is continued as a deep search, in the same folder
 await page.click('[data-cont=deep]');
@@ -581,5 +717,6 @@ await page.waitForFunction(() => document.querySelectorAll('#d-runs .item').leng
 ok(p.title === 'Done' && /moved to the Trash/.test(p.text) && fs.readdirSync(TRASH).length === 2 && fs.readdirSync(TRASH).some((f) => /slow/.test(f)), 'a search is deleted by moving its folder to the Trash, after confirmation');
 ok(clean() && head() === origin('rev-parse', 'main'), 'literature screening changed nothing in the database');
 
+}
 ok(errors.length === 0, `no JavaScript errors during the whole run (${errors.join(' | ')})`);
 await browser.close();

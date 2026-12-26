@@ -15,7 +15,7 @@
 	</div>
 	<nav id="nav" aria-label="Sections">
 		<button data-view="overview" class="on">Overview</button>
-		<button data-view="research">Research <span class="count" id="n-research"></span></button>
+		<button data-view="research">Research <span><span class="count warn" id="n-needs"></span> <span class="count" id="n-research"></span></span></button>
 		<button data-view="discovery">Literature screening <span class="count" id="n-discovery"></span></button>
 		<button data-view="archive">New from archive <span class="count" id="n-archive"></span></button>
 		<button data-view="database">Database</button>
@@ -24,6 +24,7 @@
 		<button data-view="settings">Settings</button>
 	</nav>
 	<div class="side-foot">
+		<div class="note" id="outdated" role="status" hidden></div>
 		<button class="btn primary wide" id="publish" hidden>Publish…</button>
 		<p class="caption" id="conn"></p>
 	</div>
@@ -32,6 +33,8 @@
 <main id="main" tabindex="-1"></main>
 
 <dialog id="sheet"><div id="sheet-body"></div></dialog>
+
+<div id="toast" role="status" hidden></div>
 
 <script src="app.js"></script>
 </body>

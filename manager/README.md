@@ -12,12 +12,12 @@ lets you change it, always after a review:
 | Section | What you can do |
 |---|---|
 | Overview | Row, analyte and table counts in the three places, whether they agree, the state of the last website build |
-| Research | Start a literature search and extraction for an analyte, an interferent and an APS, follow it, stop it, continue an unfinished run, continue it at once, try missing full texts again, repeat a past search and add only its new rows |
-| Literature screening | Give only an analyte: find everything reported to interfere with its measurement, as a fast or a deep search of PubMed and Crossref; follow, stop, continue; download the interference list as CSV and XLSX |
-| New from archive | Every run of the literature archive with its status: not in the database, newer than the database, in the database, cannot be imported. Import or update a run |
-| Database | Browse analytes, tables and rows. Change values, delete rows, add a row, delete a table. Edit an analyte (name, system, unit, kind of property, APS, synonyms), delete an analyte, rename an interference cause or move it to another concept |
-| Screening | Check the whole database, one table, or a run before import against the rejection criteria; see why each row fails; reject after confirmation |
-| Unpublished changes | What is saved on this Mac but not on GitHub. Publish, or discard |
+| Research | Start a literature search and extraction for an analyte, an interferent and an APS, follow it, stop it, continue an unfinished run, continue it at once, put searches on a waiting list, try missing full texts again, repeat a past search and add only its new rows |
+| Literature screening | Give only an analyte: find everything reported to interfere with its measurement, as a fast or a deep search of PubMed and Crossref; follow, stop, continue; download the interference list as CSV and XLSX; start research for several interferents of the list at once |
+| New from archive | Every run of the literature archive with its status: not in the database, newer than the database, in the database, searched without finding evidence, cannot be imported or read. Find, filter and sort; import or update a run, or import several in one step |
+| Database | Browse and search analytes, tables and rows; go to a row by its id. Change values, delete rows, add a row, delete a table. Edit an analyte (name, system, unit, kind of property, APS, synonyms), delete an analyte, rename an interference cause or move it to another concept |
+| Screening | Check the whole database, one table, or a run before import against the rejection criteria; see why each row fails; reject after confirmation. Ask Crossref whether an article of the database was retracted. Read the rows in which the build found two statements that disagree, and open each in its table |
+| Unpublished changes | What is saved on this Mac but not on GitHub. Publish, undo the last one, discard all, or bring back what was undone or discarded |
 | Settings | The archive folder |
 
 ## How a change happens
@@ -29,7 +29,15 @@ lets you change it, always after a review:
    **local commit** (the local backup). If any step fails, every file is restored.
 4. GitHub and the website change only when you choose **Publish**, which is planned and confirmed
    the same way. Publishing pushes to GitHub; GitHub then rebuilds the data and the website and
-   runs the tests, and the app waits and reports the result.
+   runs the tests. The app follows that build in the background and shows it in the Overview;
+   you can go on working meanwhile.
+
+"Back" in a plan returns to the form or the screening as you left it, and so does an error.
+
+**Changes in a table that are not saved yet** are kept in the manager's settings folder
+(`drafts.json`). Leaving the table or quitting the app does not lose them: the Overview names them
+and opening the table brings them back. If the table was changed in the meantime they no longer fit
+its rows; they are dropped and the app says so.
 
 Importing uses `scripts/import_archive.py`, so the same rules apply as on the command line.
 
@@ -41,7 +49,8 @@ Importing uses `scripts/import_archive.py`, so the same rules apply as on the co
   otherwise it names the files that still differ.
 - **A file changed between the plan and your confirmation** (another program, a session editing
   the code): the operation stops before it touches anything, and that file is neither committed
-  nor deleted. Changes that appear later, while the build runs, are not detected.
+  nor deleted. An operation commits and undoes only its own files; a file that something else
+  changes while the build runs stops it and is left as it is.
 - **You quit the app while an operation runs:** the back end finishes the operation (or its
   rollback) first and then ends by itself. The window closes at once; the work is not cut off.
 - **The back end is killed, or the Mac loses power:** a journal
@@ -67,9 +76,10 @@ verdict against the percent change) is not applied to such an analyte.
   rebuilt and validated once more; a failing build stops the publish. The plan says when the
   unpublished changes hold more than data (the manager program, the build scripts, the website):
   they are sent together, the app cannot split them.
-- **Discard all** first keeps a backup reference (`refs/manager-backup/<time>`) and names it in
-  the log, so what was discarded can be brought back with `git reset --hard <that reference>`.
-  The plan says when the list holds program changes as well as data.
+- **Undo the last** takes back the newest unpublished change only, **Discard all** every one of
+  them. Both first keep a backup reference (`refs/manager-backup/<time>`). "Undone or discarded,
+  still kept on this Mac" lists them; **Bring back** restores one as long as the database has not
+  moved on since. The plan says when the list holds program changes as well as data.
 - A plan belongs to the commit it was made on. If the repository moved to another commit before
   you confirm, the operation is refused and has to be reviewed again.
 - Only one manager works on a repository at a time (`.git/manager.lock`).
@@ -158,6 +168,13 @@ and the effort, and the session line shows them afterwards.
 The session uses your Claude account and its usage. It keeps running if you close the manager,
 and is shown again when you come back. Its log is kept under
 `~/Library/Application Support/EFLM-LED-Manager/research/`.
+
+### Waiting list
+
+When as many sessions run as are allowed, or when several interferents are started from a
+literature screening list, the searches there is no room for wait in order. The next one starts by
+itself when a session ends, as long as the manager is open, the plan has usage left and nobody
+stopped it. "Remove" takes one off the list. A search that cannot start says why and is tried again.
 
 ### Several searches at the same time
 
@@ -437,11 +454,30 @@ blood), the row is pointed out for you to decide and is not rejected automatical
 Criterion 17 needs judgement for an analyte whose APS is read as an absolute difference in some
 sources (the screening shows the analyte's APS note in that case).
 
+## Importing several runs, and cells that cannot be read
+
+"Import several…" lists the finished runs that need no decision beyond a name: their analyte is in
+the database, the cause has no evidence yet, every cell can be read, and the table was not deleted
+from the database before. Rows that fail an automatic criterion are left out and archived with
+their reasons. The runs you tick are written together, checked by one build and saved as one
+commit; if one of them fails, none is imported.
+
+A table is refused when a row has too many or too few cells, when a direction or an appraisal is
+not one of the known words, or when a percentage can be read in two ways ("14,100 %"). The import
+form names each such cell and asks what it should be. The correction goes into the database; the
+archive's own table is not changed.
+
+## Notifications
+
+The app asks macOS for permission to notify you when a search has ended or needs you, and shows the
+number of sessions that need you on its Dock icon. If the program files changed while the app was
+open (after a pull or a commit), it says so and offers to restart; research sessions go on.
+
 ## Limits
 
 - An analyte's folder name and id prefix, and a cause's key, cannot be changed: every row id and
   every website address depends on them.
-- A published change cannot be withdrawn from the app. It stays in the public git history.
+- A published change cannot be withdrawn from the app, only corrected by another one. It stays in the public git history.
 - The app works on the repository folder it was built for. The archive is only read.
   Full-text PDFs are never copied.
 
@@ -470,7 +506,8 @@ literature screening with a stand-in for Claude Code and for the skill) and
 checks the repository after each step; a second pass forces the build to fail and checks that
 everything is undone; a third part (`test_recovery.py`, over HTTP) checks a commit that fails
 after staging, a change between plan and confirmation, a killed back end with the restore that
-follows, and quitting during an operation. `--selftest` opens every section of the built app in its real window and
+follows, and quitting during an operation. The parts run at the same time, each in a clone of its
+own; `run.sh "unit lists"` runs only those named. `--selftest` opens every section of the built app in its real window and
 changes nothing; `--selftest-restart` also stops the back end on purpose and expects the app to
 recover. Set `PW_CHANNEL=chrome` to use an installed Chrome.
 

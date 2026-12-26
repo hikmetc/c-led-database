@@ -713,7 +713,7 @@ def _read_stream(path):
     except OSError:
         return [], None
     if not c or size < c["pos"]:
-        c = _streams[path] = {"pos": 0, "lines": [], "result": None, "gem_buf": ""}
+        c = _streams[path] = {"pos": 0, "lines": [], "result": None, "gem_buf": "", "limit": None}
     lines, result = c["lines"], c["result"]
     def flush_gem():
         if c["gem_buf"].strip():
@@ -822,6 +822,11 @@ def _read_stream(path):
                           "turns": res_obj.get("num_turns"), "cost_usd": None,
                           "minutes": round((res_obj.get("duration_seconds") or 0) / 60, 1)}
             elif et == "rate_limit_event":
+                info = ev.get("rate_limit_info") if isinstance(ev.get("rate_limit_info"), dict) else {}
+                if info.get("status") == "rejected":       # the plan's usage window is full: nothing goes on before it resets
+                    c["limit"] = {"window": info.get("rateLimitType"), "resets": info.get("resetsAt") if isinstance(info.get("resetsAt"), (int, float)) else None}
+                elif info.get("status"):
+                    c["limit"] = None
                 try:
                     note_quota(ev.get("rate_limit_info"), ev.get("written_at"))
                 except Exception:                  # an odd usage event must not hide the rest of the log
@@ -833,6 +838,27 @@ def _read_stream(path):
     del lines[:-600]
     c["result"] = result
     return list(lines), result
+
+
+def session_limit(path):
+    """{"window", "resets" (epoch or None)} when the session of this log ended at a usage limit of the
+    plan, as Claude Code itself reported it, else None. Call it after read_stream()."""
+    with _lock:
+        c = _streams.get(path) or {}
+        return dict(c["limit"]) if c.get("limit") else None
+
+
+def plan_blocked_until():
+    """When the plan can be used again (epoch), if the newest usage report says a window is full
+    and that window has not reset since; else None."""
+    q = quota()
+    if not q or q.get("status") != "rejected":
+        return None
+    ends = []
+    for w in q["windows"]:
+        if w.get("status") == "rejected" and w.get("resets") and not w["reset_passed"]:
+            ends.append(datetime.datetime.fromisoformat(w["resets"]).timestamp())
+    return max(ends) if ends else None
 
 
 _last_good = {}
@@ -1164,6 +1190,17 @@ def summary(d):
     return st, {"id": st["id"], "analyte": st["analyte"], "mode": st["mode"], "mode_label": MODES.get(st["mode"], st["mode"]),
                 "model": st.get("model") or "default", "effort": st.get("effort") or "default", "created": st["created"], "started": last["started"], "attempts": len(st["attempts"]),
                 "state": state, "rows": len(rows), "interferents": len({(r["Category"], r["Interferent"].lower()) for r in rows})}
+
+
+def run_states():
+    """Every search with its state, for the watch that tells the user when one has ended."""
+    out = []
+    for f in sorted(glob.glob(os.path.join(DIR, "*", "session.json")), reverse=True)[:20]:
+        try:
+            out.append(summary(os.path.dirname(f))[1])
+        except (OSError, ValueError, KeyError, IndexError):
+            continue
+    return out
 
 
 def view(rid, claude, servers):

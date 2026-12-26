@@ -12,6 +12,7 @@
 	--warn-bg: #fff4e8;
 	--ok: #1d7a3e;
 	--danger: #c5221f;
+	--on-danger: #ffffff;
 	--new-bg: #e8f1fd;
 	--font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif;
 	--mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
@@ -33,6 +34,7 @@
 		--warn-bg: #2a1c10;
 		--ok: #4cc26f;
 		--danger: #ff6961;
+		--on-danger: #000000;
 		--new-bg: #10233a;
 	}
 }
@@ -235,7 +237,8 @@ main {
 }
 .btn.danger.solid {
 	background: var(--danger);
-	color: #fff;
+	color: var(--on-danger);
+	font-weight: 600;
 }
 .btn[disabled] {
 	opacity: 0.4;
@@ -538,7 +541,7 @@ dialog[open] {
 	color: var(--warn);
 	font-size: 13px;
 }
-.where {
+ul.where {
 	margin: 0;
 	padding-left: 18px;
 	font-size: 13px;
@@ -559,6 +562,7 @@ dialog[open] {
 .field {
 	display: grid;
 	gap: 4px;
+	align-content: start;
 }
 .field label {
 	font-size: 12.5px;
@@ -883,4 +887,97 @@ details.more > pre {
 }
 .completion li.ok {
 	color: var(--ok);
+}
+
+/* finding, sorting, and small helpers of the lists */
+.tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 12px;
+}
+.tools input,
+.tools select {
+	padding: 7px 10px;
+	border: 1px solid var(--control);
+	border-radius: 9px;
+	background: var(--bg);
+}
+.tools input[type='search'] {
+	flex: 0 1 320px;
+	min-width: 180px;
+}
+.tools form {
+	display: flex;
+	gap: 6px;
+	margin-left: auto;
+}
+.tools form input {
+	width: 230px;
+}
+.item .grow.wrap > .t {
+	white-space: normal;
+	font-weight: 400;
+}
+.item.click:focus-visible {
+	outline-offset: -3px;
+}
+.grid th .th {
+	border: 0;
+	padding: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+.grid td.cell:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+	border-radius: 0;
+}
+.grid tr.marked td {
+	background: var(--new-bg);
+}
+.srow input:not([type]) {
+	padding: 3px 6px;
+	border: 1px solid var(--control);
+	border-radius: 8px;
+	background: var(--bg);
+	width: 140px;
+}
+.srow input:not([type])[id^='n'],
+.srow input:not([type])[id^='c'] {
+	width: 100%;
+}
+.stack {
+	display: grid;
+	gap: 14px;
+}
+.stack:empty {
+	display: none;
+}
+.note.info {
+	background: var(--new-bg);
+	color: var(--text);
+}
+.count.warn {
+	background: var(--warn);
+	color: var(--bg);
+}
+#toast {
+	position: fixed;
+	left: 50%;
+	bottom: 24px;
+	transform: translateX(-50%);
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 10px 18px;
+	border-radius: 980px;
+	border: 1px solid var(--hairline);
+	background: var(--bg-2);
+	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+	font-size: 13.5px;
 }

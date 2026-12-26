@@ -76,7 +76,10 @@ running = server.running_sessions()
 ok(len(running) == 10 and len(errors) == 3 and all("the most at once" in e for e in errors), "never more than ten sessions run, however many are started at once", (len(running), errors))
 view = server.research_view()
 ok(view["running"] == 10 and view["limit"] == 10 and len(view["sessions"]) == 10, "all ten are shown")
-ok(refused(lambda: server.plan(search("one more")), "the most at once"), "an eleventh search is refused before it is planned")
+real_ready, server.research_requirements = server.research_requirements, lambda body: (dict(server.research_ready(), firefox_polling=True, converter_ready=True), "", "claude", "claude")
+eleventh = server.plan(search("one more"))
+ok("waiting list" in eleventh["title"] and refused(lambda: server.plan({"op": "research", "continue_run": "x", "model": "", "effort": ""}), "the most at once"), "an eleventh search is offered a place on the waiting list", eleventh)
+server.research_requirements = real_ready
 st = running[0]
 ok(refused(lambda: server.apply_research({"continue_run": st["run_id"]}), "working on this run"), "no second session on the run of a running one")
 for key in ("id", "run_id", "run_dir", "scratch", "log", "pid"):
