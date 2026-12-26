@@ -440,6 +440,7 @@ TABLE_MAP = {
  "lactate_formate_20261224-1215_APS12_extraction_table.csv": "formate",
  "lactate_leukocytosis_20261225-0827_APS12_extraction_table.csv": "leukocytosis",
  "lactate_acetaminophen_20261225-1052_APS12_extraction_table.csv": "acetaminophen",
+ "lactate_acetaminophen_20261226-1119_APS12_extraction_table.csv": "acetaminophen",
 },
 }
 

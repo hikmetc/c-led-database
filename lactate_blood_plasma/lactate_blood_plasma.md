@@ -21,12 +21,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | | |
 |---|---|
 | Interference causes | 18 |
-| Evidence tables | 18 |
-| Evidence rows | 627 |
+| Evidence tables | 19 |
+| Evidence rows | 630 |
 | Rows with a numeric percent change (plottable) | 452 |
 | Rows exceeding the 12.0% APS | 222 |
 | Rows within the 12.0% APS | 230 |
-| Rows that cannot be judged against it | 175 |
+| Rows that cannot be judged against it | 178 |
 | Rows with a DOI | 562 |
 | Rows with a PubMed ID | 0 |
 
@@ -42,9 +42,9 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.oxalate` | Oxalate | `oxalate` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
+| `lac.acetaminophen` | Acetaminophen | `acetaminophen` | 8 |
 | `lac.formate` | Formate | `formate` | 8 |
 | `lac.leukocytosis` | Leukocytosis | `leukocytosis` | 8 |
-| `lac.acetaminophen` | Acetaminophen | `acetaminophen` | 5 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
