@@ -1,3 +1,4 @@
 # Python dependencies of the C-LED build. The build itself uses only the standard
 # library; pyarrow writes the Parquet web layer (build/parquet/).
-pyarrow>=15.0
+# The version is fixed so that the same commit always gives the same files.
+pyarrow==26.0.1

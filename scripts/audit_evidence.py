@@ -74,3 +74,13 @@ if os.path.exists(db):
         print(f"  {lab:38s} {n:6d} / {tot}  ({n*100/tot:.1f}%)")
     e = c.execute("select count(*) from interferent where evidence_rows=0").fetchone()[0]
     print(f"\n  canonical interferents left with no rows: {e}")
+
+# Every row must cite its source and state something: these two are the rule of the database
+# (STRUCTURE.md, sections 9 and 11), so a violation fails the audit. The other counts are information.
+problems = []
+if no_cit: problems.append(f"{no_cit} row(s) without a citation")
+if no_data: problems.append(f"{no_data} row(s) without a value in any of the 11 data fields")
+if problems:
+    print("\nAUDIT FAILED: " + "; ".join(problems))
+    sys.exit(1)
+print("\naudit passed: every row has a citation and at least one value")
