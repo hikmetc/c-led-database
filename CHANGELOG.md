@@ -9,6 +9,18 @@
 - Web data layer, schema 1.3: the slim files carry `sign_conflict`, `change_in_words`,
   `measurand_variant`, `also_listed_under` and `source_id`; the detail files `also_listed_rows`,
   `doi_printed` and `identifier_note`.
+- Manager: reads of the archive and the database no longer wait for GitHub and the website; those are
+  asked in the background. Screening the whole database takes a third of the time, and DOIs are
+  checked in parallel. Publishing ends with the push; the website build is followed meanwhile.
+- Manager: searches there is no room for wait on a list and start by themselves; several
+  interferents of a screening list can be started, and several runs imported, in one step.
+- Manager: undo the last change and bring back discarded ones; unsaved table changes are kept when the
+  table is left; tables can be searched, sorted, opened at a row id and used with the keyboard.
+- Manager: retraction check of every article, the content report with a way to each row,
+  notifications, and a notice when the program was updated while it was open.
+- Importer: a table is refused, with the row and column, when a row has the wrong number of cells,
+  a direction or an appraisal is not a known word, or a percentage can be read in two ways.
+- Importer: earlier rejections are proposed again when a run is imported a second time.
 - Manager: up to ten research sessions can run at the same time. Each is tied to one run that the
   manager opens for it: the sandbox and the archive guard let it write into that run only, and it has
   its own skills, server list and scratch folder. All sessions share one pace towards PubMed and
