@@ -51,6 +51,7 @@ export function buildIndex(data: SiteData): SiteIndex | null {
 			aps_type: rec?.aps_type ?? '',
 			aps_note: rec?.aps_note ?? '',
 			synonyms: rec?.synonyms ?? '',
+			variant_label: rec?.variant_label ?? '',
 			interferent_count: rec?.interferent_count ?? 0,
 			evidence_tables: rec?.evidence_tables ?? 0,
 			evidence_rows: rec?.evidence_rows ?? file.rows,

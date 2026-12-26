@@ -1,10 +1,14 @@
 /** The questions the pages ask of the data. Each reads one Parquet file of the deploy set. */
 import type { Manifest, SlimRow } from '../types';
+import type { SiteIndex } from '../site';
+import type { SourceRecord } from '../reference';
+import { countSources } from '../evidence';
+import { matchesAll, queryWords } from '../fold';
 import { judgeRow, type ApsSpec, type Measured } from '$lib/aps';
-import type { Filters } from '../urlstate';
+import { emptyFilters, type Filters } from '../urlstate';
 import { analyteIdOfRow } from '../rowid';
 import { readRow, readTable, warm, type Row } from './store';
-import { applyFilters, facetCounts, textMatches } from './filter';
+import { applyFilters, facetCounts } from './filter';
 
 export type { FacetOption } from './filter';
 
@@ -30,8 +34,7 @@ export async function analyteRows(manifest: Manifest, analyteId: string, filters
 /** Every value of every facet for an analyte, with counts. */
 export async function analyteFacets(manifest: Manifest, analyteId: string, fixed: Record<string, string> = {}) {
 	const f = slimFile(manifest, analyteId);
-	const none = { interferent: [], concept: [], platform: [], analyzer: [], sample: [], direction: [], ref: [] };
-	return facetCounts(applyFilters(await readTable<SlimRow>(f.path, f.bytes), none, fixed));
+	return facetCounts(applyFilters(await readTable<SlimRow>(f.path, f.bytes), emptyFilters(), fixed));
 }
 
 export interface MatrixCell {
@@ -40,24 +43,32 @@ export interface MatrixCell {
 	n: number;
 	plottable: number;
 	exceeds: number;
+	/** distinct sources of the numeric results; null when the data carry no source key */
+	sources: number | null;
 }
 /** Concept x analyte: rows, plottable rows, and plottable rows beyond the default APS. */
 export async function matrixCells(manifest: Manifest): Promise<MatrixCell[]> {
 	const f = manifest.files.slim_all;
-	const rows = await readTable<SlimRow>(f.path, f.bytes, ['concept', 'analyte_id', 'exceeds_aps']);
+	const has = (c: string) => manifest.slim_columns.some((x) => x.name === c);
+	const rows = await readTable<SlimRow>(f.path, f.bytes, ['concept', 'analyte_id', 'exceeds_aps', ...(has('source_id') ? ['source_id'] : [])]);
 	const cells = new Map<string, MatrixCell>();
+	const numeric = new Map<string, SlimRow[]>();
 	for (const r of rows) {
 		const key = `${r.concept}|${r.analyte_id}`;
 		let c = cells.get(key);
-		if (!c) cells.set(key, (c = { concept: r.concept, analyte_id: r.analyte_id, n: 0, plottable: 0, exceeds: 0 }));
+		if (!c) cells.set(key, (c = { concept: r.concept, analyte_id: r.analyte_id, n: 0, plottable: 0, exceeds: 0, sources: null }));
 		c.n += 1;
 		// exceeds_aps is the build's judgement against the analyte's default APS, percent or absolute
 		const e = (r as unknown as { exceeds_aps: boolean | null }).exceeds_aps;
 		if (e === true || e === false) {
 			c.plottable += 1;
 			if (e) c.exceeds += 1;
+			const list = numeric.get(key);
+			if (list) list.push(r);
+			else numeric.set(key, [r]);
 		}
 	}
+	for (const [key, list] of numeric) cells.get(key)!.sources = countSources(list);
 	return [...cells.values()];
 }
 
@@ -69,20 +80,29 @@ export async function conceptRows(manifest: Manifest, concept: string) {
 }
 
 export const SEARCH_PAGE = 25;
-const SLIM_SEARCH_COLUMNS = ['interferent_canonical', 'interferent_verbatim', 'platform', 'analyzer', 'sample_type', 'doi', 'pmid', 'row_id'];
+const SLIM_SEARCH_COLUMNS = ['interferent_canonical', 'interferent_verbatim', 'platform', 'analyzer', 'sample_type', 'measurand_variant', 'doi', 'pmid'];
 const DETAIL_SEARCH_COLUMNS = ['citation', 'full_reference_from_pdf', 'reference_full_resolved'];
+const ROW_ID = /^[a-z0-9]+\.\S+\.\d{4,}$/i;
 
 export interface SearchHit extends SlimRow {
 	citation?: string | null;
 }
 /**
- * Evidence rows matching a phrase. By default the short text columns of slim_all are
- * searched; `withCitations` also reads the citation columns of every detail file.
+ * Evidence rows in which every word of the query occurs, each word anywhere: the short text
+ * columns of slim_all, the name and synonyms of the analyte, and the concept. British and American
+ * spellings are the same word. A row id is not searched as text (it repeats file names); a whole
+ * row id finds its row. `withCitations` also reads the citation columns of every detail file.
  */
-export async function searchRows(manifest: Manifest, q: string, page: number, withCitations: boolean) {
+export async function searchRows(manifest: Manifest, index: SiteIndex | null, q: string, page: number, withCitations: boolean) {
 	const f = manifest.files.slim_all;
-	const needle = q.trim().toLowerCase();
 	const rows = await readTable<SlimRow>(f.path, f.bytes);
+	const id = q.trim().toLowerCase();
+	const exact = ROW_ID.test(id) ? rows.filter((r) => r.row_id.toLowerCase() === id) : [];
+	if (exact.length) return { total: exact.length, rows: exact as SearchHit[] };
+
+	const words = queryWords(q);
+	const analyteText = new Map((index?.analytes ?? []).map((a) => [a.analyte_id, `${a.component}; ${a.synonyms}`]));
+	const conceptText = new Map((index?.concepts ?? []).map((c) => [c.concept, c.label]));
 	let citations: Map<string, Row> | null = null;
 	if (withCitations) {
 		const parts = await Promise.all(Object.values(manifest.files.detail).map((d) => readTable(d.path, d.bytes, ['row_id', ...DETAIL_SEARCH_COLUMNS])));
@@ -92,11 +112,20 @@ export async function searchRows(manifest: Manifest, q: string, page: number, wi
 	const hits: SearchHit[] = [];
 	for (const r of rows) {
 		const extra = citations?.get(r.row_id);
-		if (textMatches(r, SLIM_SEARCH_COLUMNS, needle) || (extra && textMatches(extra, DETAIL_SEARCH_COLUMNS, needle)))
-			hits.push(extra ? { ...r, citation: extra.citation as string | null } : r);
+		const texts = SLIM_SEARCH_COLUMNS.map((c) => (r as unknown as Row)[c] as string | null);
+		texts.push(analyteText.get(r.analyte_id) ?? r.analyte_id, conceptText.get(r.concept) ?? r.concept);
+		if (extra) for (const c of DETAIL_SEARCH_COLUMNS) texts.push(extra[c] as string | null);
+		if (matchesAll(texts, words)) hits.push(extra ? { ...r, citation: extra.citation as string | null } : r);
 	}
 	const start = Math.max(0, page) * SEARCH_PAGE;
 	return { total: hits.length, rows: hits.slice(start, start + SEARCH_PAGE) };
+}
+
+/** Every distinct source of the database (one small file), by its key. */
+export async function sourceIndex(manifest: Manifest): Promise<Map<string, SourceRecord>> {
+	const f = manifest.files.sources;
+	if (!f) return new Map();
+	return new Map((await readTable<SourceRecord>(f.path, f.bytes)).map((s) => [s.source_id, s]));
 }
 
 export interface RowDetail {
@@ -114,15 +143,38 @@ export async function rowDetail(manifest: Manifest, rowId: string): Promise<RowD
 	return { detail: detail as Record<string, string | null>, slim: slimRows.find((r) => r.row_id === rowId) ?? null };
 }
 
-/** Every slim column of the current selection, for the CSV download. */
-export async function exportRows(manifest: Manifest, analyteId: string, filters: Filters, fixed: Record<string, string>, spec: ApsSpec): Promise<Row[]> {
+/** Source columns a reader needs beside the normalised fields; read from the detail file. */
+const EXPORT_DETAIL = [
+	'analyte_verbatim', 'interferent_concentration_exact_with_units', 'baseline_analyte_concentration', 'final_analyte_concentration',
+	'absolute_change_as_reported', 'percentage_change_as_reported', 'absolute_change_calculated', 'percentage_change_calculated',
+	'magnitude_of_change_verbatim_from_source', 'study_method_details', 'additional_sources_of_bias', 'notes', 'citation'
+];
+
+/**
+ * The current selection for the CSV download: every normalised field, the concentrations, values,
+ * notes and the reference as printed, the verdict at the APS in use, and on every line the state
+ * of the data and the address of the page, so the file explains itself.
+ */
+export async function exportRows(manifest: Manifest, analyteId: string, filters: Filters, fixed: Record<string, string>, spec: ApsSpec, pageUrl: string): Promise<Row[]> {
 	const f = slimFile(manifest, analyteId);
-	const rows = applyFilters(await readTable(f.path, f.bytes), filters, fixed);
-	return rows.map((r) => ({
-		...r,
-		active_aps_percent: spec.kind === 'percent' ? spec.value : null,
-		active_aps_absolute: spec.kind === 'absolute' && Number.isFinite(spec.value) ? spec.value : null,
-		active_aps_unit: spec.kind === 'absolute' ? spec.unit : null,
-		verdict_at_active_aps: judgeRow(r as unknown as Measured, spec)
-	}));
+	const d = manifest.files.detail[analyteId];
+	const wanted = EXPORT_DETAIL.filter((c) => manifest.detail_columns.some((x) => x.name === c));
+	const [slim, detail] = await Promise.all([readTable(f.path, f.bytes), readTable(d.path, d.bytes)]);
+	const byId = new Map(detail.map((r) => [r.row_id as string, r]));
+	const v = manifest.data_version;
+	return applyFilters(slim, filters, fixed).map((r) => {
+		const more = byId.get(r.row_id as string) ?? {};
+		return {
+			...r,
+			...Object.fromEntries(wanted.map((c) => [c, more[c] ?? null])),
+			full_reference: more.reference_full_resolved ?? more.full_reference_from_pdf ?? null,
+			active_aps_percent: spec.kind === 'percent' ? spec.value : null,
+			active_aps_absolute: spec.kind === 'absolute' && Number.isFinite(spec.value) ? spec.value : null,
+			active_aps_unit: spec.kind === 'absolute' ? spec.unit : null,
+			verdict_at_active_aps: judgeRow(r as unknown as Measured, spec),
+			data_date: v?.date ?? null,
+			data_commit: v?.commit ?? null,
+			page_url: pageUrl
+		};
+	});
 }

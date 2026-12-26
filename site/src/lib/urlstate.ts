@@ -1,5 +1,7 @@
 /** Filter and view state kept in the URL so every view can be shared. */
-export const FILTER_KEYS = ['interferent', 'concept', 'platform', 'analyzer', 'sample', 'direction', 'ref'] as const;
+export const FILTER_KEYS = ['interferent', 'concept', 'variant', 'platform', 'analyzer', 'sample', 'direction', 'realistic', 'design', 'clinical', 'realworld', 'ref', 'note'] as const;
+/** The four fields of the study appraisal, shown as one menu. */
+export const APPRAISAL_KEYS = ['realistic', 'design', 'clinical', 'realworld'] as const satisfies readonly FilterKey[];
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Record<FilterKey, string[]>;
 
@@ -14,7 +16,7 @@ export interface ViewState {
 }
 
 export function emptyFilters(): Filters {
-	return { interferent: [], concept: [], platform: [], analyzer: [], sample: [], direction: [], ref: [] };
+	return Object.fromEntries(FILTER_KEYS.map((k) => [k, [] as string[]])) as Filters;
 }
 
 export function defaultState(): ViewState {

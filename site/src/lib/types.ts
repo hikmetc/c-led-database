@@ -13,13 +13,23 @@ export interface Manifest {
 	schema_version: string;
 	compression?: string;
 	row_count: number;
+	/** the last commit that changed the data, and its date (schema 1.3); null fields are not known */
+	data_version?: DataVersion | null;
 	slim_columns: ManifestColumn[];
 	detail_columns: ManifestColumn[];
 	files: {
 		slim_all: ManifestFile;
 		slim: Record<string, ManifestFile>;
 		detail: Record<string, ManifestFile>;
+		/** one row per distinct source (schema 1.3) */
+		sources?: ManifestFile | null;
 	};
+}
+export interface DataVersion {
+	commit: string | null;
+	date: string | null;
+	rows: number;
+	uncommitted?: boolean;
 }
 export interface Analyte {
 	analyte_id: string;
@@ -38,6 +48,8 @@ export interface Analyte {
 	aps_type: string;
 	aps_note: string;
 	synonyms: string;
+	/** what the forms of the analyte are called, where its rows name several (troponin I and T) */
+	variant_label?: string;
 	interferent_count: number;
 	evidence_tables: number;
 	evidence_rows: number;
@@ -61,6 +73,12 @@ export interface Stats {
 	/** Present from build 0.4.0 on; the KPI that needs them is hidden when they are absent. */
 	references?: number;
 	by_reference_status?: Record<string, number>;
+	/** rows that carry a derived note (schema 1.3) */
+	possible_repeats?: number;
+	sign_conflicts?: number;
+	change_in_words?: number;
+	corrected_identifiers?: number;
+	measurand_variants?: Record<string, Record<string, number>>;
 	pct_change_summary?: Record<string, { n: number; min: number; max: number; median: number }>;
 }
 export interface DictionaryEntry {
@@ -96,6 +114,21 @@ export interface SlimRow {
 	doi: string | null;
 	pmid: string | null;
 	reference_status: string | null;
+	reference_origin?: string | null;
+	realistic_concentration?: string | null;
+	design_appropriate?: string | null;
+	clinically_significant?: string | null;
+	real_world?: string | null;
+	/** schema 1.3: the stated direction contradicts the sign of pct_change */
+	sign_conflict?: boolean | null;
+	/** no change the build reads as a number, but the source does state something about it */
+	change_in_words?: boolean | null;
+	/** the form of the analyte the row names; null for an analyte without forms */
+	measurand_variant?: string | null;
+	/** causes under which the same numbers of the same source stand in another table, "; " between them */
+	also_listed_under?: string | null;
+	/** one key per source, whichever identifier the row carries */
+	source_id?: string | null;
 }
 export interface SiteData {
 	manifest: Manifest | null;

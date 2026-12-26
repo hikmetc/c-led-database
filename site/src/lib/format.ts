@@ -113,6 +113,21 @@ export function pmidUrl(pmid: string): string {
 	return `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "2026-12-26" as "26 December 2026", without going through a time zone. */
+export function date(iso: string | null | undefined): string {
+	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+	return m && MONTHS[Number(m[2]) - 1] ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : NOT_REPORTED;
+}
+
+export function appraisalLabel(v: string | null | undefined): string {
+	return isNotReported(v) ? NOT_REPORTED : String(v);
+}
+/** The form of the analyte a row names (troponin I, a time in seconds). */
+export function variantLabel(v: string | null | undefined): string {
+	return !v || v === 'not_specified' ? 'Not specified' : v;
+}
+
 /** RFC 4180 CSV. */
 export function toCsv(columns: string[], rows: Record<string, unknown>[]): string {
 	const cell = (v: unknown) => {

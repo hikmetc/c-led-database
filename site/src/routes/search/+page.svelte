@@ -6,6 +6,7 @@
 	import { getSearcher, highlightParts, type Suggestion } from '$lib/search';
 	import { searchRows, SEARCH_PAGE, type SearchHit } from '$lib/data/queries';
 	import { drawerRow } from '$lib/stores';
+	import { statedChange } from '$lib/evidence';
 	import * as f from '$lib/format';
 	import Seo from '$lib/components/Seo.svelte';
 	import SearchBox from '$lib/components/SearchBox.svelte';
@@ -67,7 +68,7 @@
 		}
 		let cancelled = false;
 		status = 'loading';
-		searchRows(manifest, query, pg, cite)
+		searchRows(manifest, site.index, query, pg, cite)
 			.then((r) => {
 				if (cancelled) return;
 				hits = r.rows;
@@ -129,7 +130,7 @@
 			{:else if status === 'loading' || status === 'idle'}
 				<StateBlock kind="loading" message="Searching evidence rows" height={280} />
 			{:else if !hits.length}
-				<StateBlock kind="empty" message="No evidence row mentions this in its interferent, platform, analyzer, sample type, DOI or PubMed ID." />
+				<StateBlock kind="empty" message="No evidence row holds every word of this search in its analyte, interferent, concept, platform, analyzer, sample type, DOI or PubMed ID. Try fewer words, or search the citations too." />
 			{:else}
 				<ol class="hits">
 					{#each hits as r (r.row_id)}
@@ -140,7 +141,7 @@
 								<span class="d">{@render mark(r.platform)} · {@render mark(r.analyzer)}</span>
 								{#if r.citation}<span class="d">{@render mark(r.citation)}</span>{/if}
 								<span class="m caption">
-									<span>{f.pct(r.pct_change)}</span>
+									<span>{statedChange(r).text}</span>
 									<span>{f.directionLabel(r.direction)}</span>
 									{#if r.doi}<span>DOI {@render mark(r.doi)}</span>{/if}
 									{#if r.pmid}<span>PMID {@render mark(r.pmid)}</span>{/if}
@@ -159,7 +160,7 @@
 			{/if}
 		</section>
 	{:else}
-		<p class="lede hint">Search by analyte, interferent, concept, platform, analyzer, DOI or PubMed ID.</p>
+		<p class="lede hint">Search by analyte, interferent, concept, platform, analyzer, DOI, PubMed ID or row identifier. With several words, a row must hold all of them; British and American spellings are the same.</p>
 	{/if}
 </div>
 
