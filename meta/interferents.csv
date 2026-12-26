@@ -79,7 +79,7 @@ inr.thromboplastin_isi,inr_plasma,thromboplastin_isi,Thromboplastin reagent sens
 inr.ufh,inr_plasma,ufh,Unfractionated heparin contamination,anticoagulant_contamination,141,12
 inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collection_tube,52,3
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
-lac.acetaminophen,lactate_blood_plasma,acetaminophen,Acetaminophen,acetaminophen,8,2
+lac.acetaminophen,lactate_blood_plasma,acetaminophen,Acetaminophen,acetaminophen,6,2
 lac.beta_hydroxybutyrate,lactate_blood_plasma,beta_hydroxybutyrate,Beta-hydroxybutyrate,beta_hydroxybutyrate,4,1
 lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus),bilirubin,27,4
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
