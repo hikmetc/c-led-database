@@ -3,11 +3,24 @@
 	import { base } from '$app/paths';
 	import { getSite } from '$lib/context';
 	import * as f from '$lib/format';
+	import { MIN_RESULTS } from '$lib/evidence';
 	import Seo from '$lib/components/Seo.svelte';
 
 	const site = getSite();
 	const index = $derived(site.index);
 	const stats = $derived(site.data.stats);
+	/** the analytes with several forms, with the row count of each form, from the build's statistics */
+	const variants = $derived(
+		(index?.analytes ?? [])
+			.filter((a) => a.variant_label && stats?.measurand_variants?.[a.analyte_folder])
+			.map((a) => ({
+				name: a.component,
+				forms: Object.entries(stats!.measurand_variants![a.analyte_folder])
+					.sort((x, y) => y[1] - x[1])
+					.map(([k, n]) => `${f.variantLabel(k)} ${f.int(n)}`)
+					.join(', ')
+			}))
+	);
 	const refs = $derived(stats?.by_reference_status ?? null);
 	const plottable = $derived(stats ? Object.values(stats.plottable_by_analyte).reduce((a, b) => a + b, 0) : 0);
 </script>
@@ -45,7 +58,7 @@
 		<li>the maintainer finds that the source did not measure the analyte, that the cited file is not the article, or that the row is out of scope.</li>
 	</ul>
 	<p>The screening also points out rows for the maintainer to decide, and rejects none of them by itself: a comparator or control arm written as the interferent; the same measurement standing under two causes; identifiers of the source that disagree; a sign that contradicts the stated direction; a calculated and a reported change that disagree; a value taken over from another publication; and a simulated or calculated value.</p>
-	<p>The first nine are decided automatically from the row; the last three need a person. The screening is applied when a table is imported; tables that were in the database before it was introduced have not all been screened again. Animal studies are excluded altogether. Rejected rows are kept, in full, in the repository (<code>meta/rejected_rows.csv</code>).</p>
+	<p>All but the last are decided automatically from the row; the retraction check runs when the identifiers are checked online, and the last one needs a person. The screening is applied when a table is imported; tables that were in the database before it was introduced have not all been screened again. Animal studies are excluded altogether. Rejected rows are kept, in full, in the repository (<code>meta/rejected_rows.csv</code>).</p>
 
 	<h2>The analytical performance specification</h2>
 	<p>Each analyte carries one default APS, a relative allowable bias in percent or an absolute value in the analyte's reporting unit; the table below shows which it is. A row with a numeric percent change exceeds a percentage APS when the absolute value of that change is greater than it. The APS is data, so this site can re-judge every row against an APS you choose, and you choose its kind: a percentage, or an absolute value in the analyte's reporting unit (for example 0.03 pH, 1 percentage point of COHb, 0.2 INR, 3 mmHg). An absolute APS is compared with the absolute change of a row. A change reported in another unit of the same kind is converted to the reporting unit first, and only where the conversion is exact: kPa and mmHg, ng/mL and ng/L, and nmol/L where the molar mass of the analyte is recorded. The row view shows the value as printed in the source beside the converted one. A row with no absolute change, or with one that cannot be converted (seconds for an INR, an unrecognised unit), is "not computable" under an absolute APS. Nothing else decides it: a row that reports no numeric change cannot be judged against any APS and is marked "not computable". The wording written during extraction is kept in the data as a record and is never used to decide or count what exceeds.</p>
@@ -74,11 +87,29 @@
 		<p>{f.int(plottable)} of {f.int(stats.generated_rows)} rows ({Math.round((plottable / stats.generated_rows) * 100)} %) carry a numeric percent change. Many sources report an effect only in words or only in absolute units. Charts on this site draw only rows with a numeric value and always say how many rows were left out; a missing value is never read as zero.</p>
 	{/if}
 
+	{#if stats?.sign_conflicts}
+		<h3>When direction and sign disagree</h3>
+		<p>In {f.int(stats.sign_conflicts)} rows the stated direction of effect contradicts the sign of the recorded percent change. One way this happens: a study removes an interferent, and the values before and after removal are recorded as baseline and final, so the change describes the correction and not the error. Neither statement is altered. These rows carry a note, are drawn with their own mark, and are left out of direction counts and of minimum, median and maximum. They are still judged against the APS by the size of the change as recorded.</p>
+	{/if}
+
+	<h2>How much evidence stands behind a share</h2>
+	<p>A share such as "80 % exceed" says little when it rests on two results or on one publication, so the site gives the number of results and of distinct sources beside it. A cause with fewer than {MIN_RESULTS} numeric results, or with all of them from one source, is marked as thin evidence and listed after the others; it never leads a ranking. The results of one source are not independent of each other: one publication can contribute hundreds of rows.</p>
+
+	{#if stats?.possible_repeats}
+		<h2>Possible repeats</h2>
+		<p>One experiment can be recorded under two causes, for example under a drug and under its metabolite. {f.int(stats.possible_repeats)} of {f.int(stats.generated_rows)} rows share their source, assay and numbers with a row of another table of the same analyte. This is found by comparison and is not proof: two experiments can give the same numbers. These rows are kept and counted in every total on this site, so totals and shares can count one measurement more than once; the note on the row names the other rows.</p>
+	{/if}
+
+	{#if variants.length}
+		<h2>Forms of an analyte</h2>
+		<p>Some tables hold results for more than one form of their analyte: {#each variants as v, n (v.name)}{n ? '; ' : ''}{v.name} ({v.forms}){/each}. The form is read from the wording of the row; where the wording names none, it is "not specified" and is not guessed. The forms share a page and an APS; use the filter to look at one of them alone.</p>
+	{/if}
+
 	<h2>Study appraisal</h2>
-	<p>Each row records four appraisal fields: whether the interferent concentration tested can occur in patients, whether the study design is appropriate for an interference claim, whether the effect matters clinically, and how well the experiment reflects routine practice. Additional sources of bias are recorded as free text.</p>
+	<p>Each row records four appraisal fields: whether the interferent concentration tested can occur in patients, whether the study design is appropriate for an interference claim, whether the effect matters clinically, and how well the experiment reflects routine practice. Additional sources of bias are recorded as free text. The four fields can be used as filters and shown as columns on every analyte and interferent page; the counts and shares include all rows until such a filter is set.</p>
 
 	<h2>References</h2>
-	<p>Every row must identify its source.{#if refs && stats} Of {f.int(stats.generated_rows)} rows, {f.int(refs.doi ?? 0)} carry a DOI, {f.int(refs.pmid ?? 0)} carry a PubMed ID but no DOI, and {f.int(refs.reference_only ?? 0)} carry a full bibliographic reference only.{/if} When an identifier is missing from the source table but can be established, it is recorded separately with the method used and what it was checked against; the source tables are never edited to add it, and nothing is guessed.</p>
+	<p>Every row must identify its source.{#if refs && stats} Of {f.int(stats.generated_rows)} rows, {f.int(refs.doi ?? 0)} carry a DOI, {f.int(refs.pmid ?? 0)} carry a PubMed ID but no DOI, and {f.int(refs.reference_only ?? 0)} carry a full bibliographic reference only.{/if} When an identifier is missing from the source table but can be established, it is recorded separately with the method used and what it was checked against; the source tables are never edited to add it, and nothing is guessed.{#if stats?.corrected_identifiers} In {f.int(stats.corrected_identifiers)} rows the identifier printed in the source or read from the table is not the registered one; the registered one is used, and the row says so.{/if}</p>
 
 	<h2>Known limitations</h2>
 	<ul>

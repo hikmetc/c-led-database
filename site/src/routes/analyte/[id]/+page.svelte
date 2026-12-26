@@ -8,6 +8,9 @@
 	import { analyteTitle } from '$lib/site';
 	import * as f from '$lib/format';
 	import Seo from '$lib/components/Seo.svelte';
+	import DataVersion from '$lib/components/DataVersion.svelte';
+	import JsonLd from '$lib/components/JsonLd.svelte';
+	import { datasetJsonLd } from '$lib/jsonld';
 	import Explorer from '$lib/components/Explorer.svelte';
 	import NotFound from '$lib/components/NotFound.svelte';
 
@@ -26,6 +29,7 @@
 
 {#if analyte}
 	<Seo title={analyteTitle(analyte)} description="Interference evidence for {analyte.component} in {analyte.system}: {f.int(analyte.rows)} source-cited evidence rows across {refs} interference causes, judged against a {f.apsSpec(defaultSpec(analyte))} analytical performance specification." />
+	<JsonLd value={datasetJsonLd(site.data.manifest, { analyte })} />
 	<header class="wrap head">
 		<p class="eyebrow">Analyte</p>
 		<h1>{analyte.component}</h1>
@@ -42,6 +46,7 @@
 			{#if analyte.aps_note}{analyte.aps_note}{/if}
 			{#if analyte.synonyms}Also written as: {analyte.synonyms}.{/if}
 		</p>
+		<p class="caption note"><DataVersion rows={false} />.</p>
 	</header>
 	{#key analyte.analyte_id}<Explorer {analyte} />{/key}
 {:else}

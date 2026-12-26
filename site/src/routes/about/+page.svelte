@@ -2,11 +2,13 @@
 	import { base } from '$app/paths';
 	import { getSite } from '$lib/context';
 	import * as f from '$lib/format';
+	import DataVersion from '$lib/components/DataVersion.svelte';
 	import Seo from '$lib/components/Seo.svelte';
 
 	const site = getSite();
 	const index = $derived(site.index);
 	const stats = $derived(site.data.stats);
+	const plottable = $derived(stats ? Object.values(stats.plottable_by_analyte).reduce((a, b) => a + b, 0) : 0);
 </script>
 
 <Seo title="About" description="What the EFLM Laboratory Error Database is, what it covers and what it does not." />
@@ -16,8 +18,8 @@
 	<p class="lede">The EFLM Laboratory Error Database is structured, source-cited evidence on how interferents bias clinical laboratory measurements, judged against an analytical performance specification (APS) for each analyte.</p>
 
 	<h2>What one row is</h2>
-	<p>One row of the database is one piece of published evidence that a named interferent changed the measurement of a named analyte. It is recorded with the direction and size of the error, the measurement platform it was observed on, an appraisal of the study, and a citation.</p>
-	<p>Each analyte carries one default analytical performance specification, a relative allowable bias or an absolute allowable difference. Every row is judged against it. On this site you can also judge the rows against an APS of your own.</p>
+	<p>One row of the database is one piece of published evidence on whether, and how much, a named interferent changes the measurement of a named analyte; a study that found no effect is a row too. It is recorded with the direction and size of the error, the measurement platform it was observed on, an appraisal of the study, and a citation.</p>
+	<p>Each analyte carries one default analytical performance specification, a relative allowable bias or an absolute allowable difference. Every row that states a change as a number is judged against it; {#if stats}{f.int(stats.generated_rows - plottable)} of the {f.int(stats.generated_rows)} rows state none as a percentage and{:else}rows that state none{/if} cannot be judged against a percentage APS. On this site you can also judge the rows against an APS of your own.</p>
 
 	<h2>Beta version</h2>
 	<p>This is a beta version. The content and the structure of the database may still change.</p>
@@ -25,7 +27,7 @@
 	<h2>Scope</h2>
 	<p>The scope is analytical interference and pre-analytical error: things that make the measured value differ from the true value. It is not a database of reference intervals, clinical decision limits or drug effects on physiology.</p>
 	{#if index && stats}
-		<p>The database currently holds {f.int(stats.generated_rows)} evidence rows for {index.analytes.length} analytes and {f.int(index.interferentById.size)} interference causes{#if stats.references}, drawn from {f.int(stats.references)} distinct references{/if}.</p>
+		<p>The database currently holds {f.int(stats.generated_rows)} evidence rows for {index.analytes.length} analytes and {f.int(index.interferentById.size)} interference causes{#if stats.references}, drawn from {f.int(stats.references)} distinct references{/if}. <DataVersion rows={false} />.</p>
 	{/if}
 
 	<h2>Sources and full texts</h2>

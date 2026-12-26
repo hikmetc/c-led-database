@@ -1,17 +1,14 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { readZenodo } from '$lib/server/repo';
 
+/** The archived releases, as Zenodo issued DOIs for them. A version without a DOI is not offered as one. */
 export const load = () => {
-	const md = fs.readFileSync(path.resolve(process.cwd(), '..', 'CHANGELOG.md'), 'utf8');
-	const m = md.match(/^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})/m);
-	// DOIs issued by Zenodo for archived releases; the file is absent until one exists
-	const zenodoPath = path.resolve(process.cwd(), '..', 'meta', 'zenodo.json');
-	const zenodo = fs.existsSync(zenodoPath) ? JSON.parse(fs.readFileSync(zenodoPath, 'utf8')) : {};
-	const version = m?.[1] ?? null;
-	return {
-		version,
-		released: m?.[2] ?? null,
-		conceptDoi: (zenodo.concept_doi as string | undefined) ?? null,
-		versionDoi: (version && (zenodo.versions?.[version] as string | undefined)) || null
-	};
+	const z = readZenodo();
+	const num = (v: string) => v.split('.').map(Number);
+	const versions = Object.entries(z.versions ?? {})
+		.map(([version, doi]) => ({ version, doi }))
+		.sort((a, b) => {
+			const [x, y] = [num(a.version), num(b.version)];
+			return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+		});
+	return { conceptDoi: z.concept_doi ?? null, versions };
 };

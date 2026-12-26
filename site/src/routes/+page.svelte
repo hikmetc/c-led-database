@@ -6,11 +6,14 @@
 	import { RANGE_MIN_BYTES } from '$lib/data/store';
 	import { dataHref } from '$lib/data/href';
 	import * as f from '$lib/format';
+	import JsonLd from '$lib/components/JsonLd.svelte';
+	import { datasetJsonLd } from '$lib/jsonld';
 	import Seo from '$lib/components/Seo.svelte';
 	import SearchBox from '$lib/components/SearchBox.svelte';
 	import Kpi from '$lib/components/Kpi.svelte';
 	import Matrix from '$lib/components/Matrix.svelte';
 
+	let { data } = $props();
 	const site = getSite();
 	const index = $derived(site.index);
 	const stats = $derived(site.data.stats);
@@ -22,6 +25,8 @@
 </script>
 
 <Seo title={SITE_NAME} description="{SITE_NAME} ({SITE_STAGE}): structured, source-cited evidence on how interferents bias clinical laboratory measurements, judged against an analytical performance specification for each analyte." />
+
+<JsonLd value={datasetJsonLd(site.data.manifest, { analytes: index?.analytes ?? [], conceptDoi: data.conceptDoi })} />
 
 <svelte:head>{#if index && index.manifest.files.slim_all.bytes < RANGE_MIN_BYTES}<link rel="preload" as="fetch" crossorigin="anonymous" href={dataHref(index.manifest.files.slim_all.path)} />{/if}</svelte:head>
 

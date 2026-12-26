@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import { REPO_URL, SITE_NAME, SITE_STAGE } from '$lib/env';
+	import DataVersion from './DataVersion.svelte';
 	const links = [
 		{ href: '/about/', label: 'About' },
 		{ href: '/methods/', label: 'Methods' },
@@ -17,6 +18,7 @@
 			{SITE_NAME} ({SITE_STAGE}). Every evidence row is traceable to a published source by citation, DOI or PubMed ID.
 			Full-text articles are not distributed. This site sets no cookies and uses no analytics.
 		</p>
+		<p class="caption version"><DataVersion />.</p>
 		<ul>
 			{#each links as l (l.href)}<li><a href="{base}{l.href}">{l.label}</a></li>{/each}
 			{#if REPO_URL}<li><a href={REPO_URL} rel="noopener">GitHub</a></li>{/if}
@@ -38,6 +40,9 @@
 		margin: 16px 0 0;
 		padding: 0;
 		font-size: 0.8125rem;
+	}
+	.version {
+		margin-top: 8px;
 	}
 	p {
 		max-width: 46rem;

@@ -3,6 +3,7 @@
 	import { getSite } from '$lib/context';
 	import { REPO_URL } from '$lib/env';
 	import * as f from '$lib/format';
+	import DataVersion from '$lib/components/DataVersion.svelte';
 	import Seo from '$lib/components/Seo.svelte';
 
 	const site = getSite();
@@ -11,7 +12,7 @@
 	const total = $derived.by(() => {
 		if (!manifest) return 0;
 		const fl = manifest.files;
-		return fl.slim_all.bytes + Object.values(fl.slim).reduce((s, x) => s + x.bytes, 0) + Object.values(fl.detail).reduce((s, x) => s + x.bytes, 0);
+		return fl.slim_all.bytes + Object.values(fl.slim).reduce((s, x) => s + x.bytes, 0) + Object.values(fl.detail).reduce((s, x) => s + x.bytes, 0) + (fl.sources?.bytes ?? 0);
 	});
 </script>
 
@@ -39,7 +40,7 @@
 
 	{#if manifest && index}
 		<h2 class="h">Parquet files</h2>
-		<p class="caption">Schema version {manifest.schema_version} · {f.int(manifest.row_count)} rows · {f.bytes(total)} in total{manifest.compression ? ` · ${manifest.compression}` : ''}. Slim files hold the columns used for tables, filters and charts; detail files hold every source column, verbatim.</p>
+		<p class="caption">Schema version {manifest.schema_version} · {f.int(manifest.row_count)} rows · {f.bytes(total)} in total{manifest.compression ? ` · ${manifest.compression}` : ''}. Slim files hold the columns used for tables, filters and charts; detail files hold every source column, verbatim. <DataVersion rows={false} />.</p>
 		<div class="table-scroll">
 			<table class="plain-table" data-testid="downloads-table">
 				<thead><tr><th scope="col">Analyte</th><th scope="col" class="num">Rows</th><th scope="col">Slim</th><th scope="col">Detail</th></tr></thead>
@@ -64,6 +65,7 @@
 			</table>
 		</div>
 		<p class="caption after">
+			{#if manifest.files.sources}Sources: <a href="{base}/data/{manifest.files.sources.path}" download>{manifest.files.sources.path.split('/').pop()}</a> <span class="muted">{f.bytes(manifest.files.sources.bytes)}</span>, one row for each of the {f.int(manifest.files.sources.rows)} distinct references.{/if}
 			Registry files: <a href="{base}/data/parquet/manifest.json">manifest.json</a> · <a href="{base}/data/analytes.json">analytes.json</a> · <a href="{base}/data/interferents.json">interferents.json</a> · <a href="{base}/data/stats.json">stats.json</a>.
 			Column definitions are in the <a href="{base}/data-dictionary/">data dictionary</a>. Full-text articles are not distributed.
 		</p>

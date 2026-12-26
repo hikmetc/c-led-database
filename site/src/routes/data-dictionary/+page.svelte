@@ -32,6 +32,11 @@
 		pmid: 'PubMed ID of the source, where one is recorded.',
 		reference_status: 'How the row identifies its source: doi, pmid, reference_only, citation_only or unidentified.',
 		reference_origin: 'source_table; enriched when the identifier was recovered outside the source table; corrected when the DOI or PubMed ID printed in the source is not the registered one (the table keeps what the source prints).',
+		sign_conflict: 'True when the stated direction and the sign of pct_change contradict each other. Neither is corrected.',
+		change_in_words: 'True when the row has no change the build can read as a number, but the source does state something about it: a magnitude in words, or a change whose number cannot be read safely.',
+		measurand_variant: 'The form of the analyte named in the row (for example troponin I or T), by a rule in the registry; not_specified when the wording names none, null for an analyte without forms.',
+		also_listed_under: 'Possible repeats: the causes (interferent_id, separated by "; ") under which the same numbers of the same source stand in another table of this analyte.',
+		source_id: 'One key per distinct source: the DOI in lower case, else pmid:<PubMed ID>, else ref:<hash of the reference text>. It joins the rows with sources.parquet.',
 		source_file: 'The evidence table the row comes from.',
 		source_row: 'Row number in that table.'
 	};
