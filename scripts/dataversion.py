@@ -28,6 +28,8 @@ def data_version(root, rows):
     top = _git(root, "rev-parse", "--show-toplevel")
     if not top or os.path.realpath(top) != os.path.realpath(root):
         return out                       # not a checkout of its own (an unpacked archive inside another repository)
+    if _git(root, "rev-parse", "--is-shallow-repository") == "true":
+        return out                       # without the history, git names the oldest commit it has, not the right one
     line = _git(root, "log", "-1", "--format=%H %cs", "--", *DATA_PATHS)
     m = re.fullmatch(r"([0-9a-f]{40,64}) (\d{4}-\d{2}-\d{2})", line or "")
     if m:

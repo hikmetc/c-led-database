@@ -568,9 +568,9 @@ Drop the CSV into that analyte's `database/`, add one line to its `TABLE_MAP` en
 - **Publish only the deploy set** (section 8.2). Never publish `cled.sqlite` or the legacy JSON.
 - **Engine.** Any Parquet reader. This site uses hyparquet, a small JavaScript reader, and filters and aggregates in memory: DuckDB-WASM is a download of about 8 MB before the first query, which delayed the first chart by a minute or more on a slow connection. DuckDB-WASM remains a good choice for ad-hoc SQL over the same files.
 - **Never hard-code analytes.** Read `parquet/manifest.json` and `analytes.json` at start-up; every analyte, file and row count is listed there.
-- **Which file for which view.** Home and cross-analyte views: `slim_all.parquet`. Analyte page: `slim/<id>.parquet`. Row drawer and permalink `/row/<row_id>`: `detail/<id>.parquet WHERE row_id = ...` - the analyte id is the part of `row_id` before the first dot.
+- **Which file for which view.** Home and cross-analyte views: `slim_all.parquet`. Analyte page: `slim/<id>.parquet`. Row drawer and permalink `/row/?id=<row_id>`: `detail/<id>.parquet WHERE row_id = ...` - the analyte id is the part of `row_id` before the first dot.
 - **Filter** on `analyte_id`, `interferent_id`, `concept`, `direction` and the four appraisal fields - never on verbatim text.
-- **Search** the short text columns of `slim_all.parquet` (`interferent_canonical`, `interferent_verbatim`, `platform`, `analyzer`, `sample_type`); search long verbatim text in `detail/` only within the analyte in view.
+- **Search** the short text columns of `slim_all.parquet` (`interferent_canonical`, `interferent_verbatim`, `platform`, `analyzer`, `sample_type`) together with the analyte's name and synonyms, every word for itself, and fold British and American spellings; search long verbatim text in `detail/` only on request.
 - **Custom APS.** Every row carries `pct_change` and the analyte's `aps_percent`, with `exceeds_aps` precomputed for the database APS. For a user-supplied APS, recompute `abs(pct_change) > user_aps` in the browser. Where `pct_change` is null the row cannot be judged against any APS: show it as not computable. `aps_verdict` is the wording of the extraction, not a calculation, and is not used to decide or count what exceeds.
 - **Charts.** Only 7,074 of 12,470 rows (56%) carry a numeric effect size. Draw from the `plottable` subset and present the rest as an evidence list; never read a missing value as zero and never let a missing value break the page. Effect sizes span orders of magnitude, so use a scale that keeps both small and extreme values readable.
 - **Fallback.** Range requests can fail in some browsers, in which case the whole file is downloaded. Because files are cut per analyte, that fallback stays small and the page still works.
@@ -584,23 +584,26 @@ The website lives in `site/` (SvelteKit 2, Svelte 5, TypeScript, static adapter)
 | Route | What it shows | Data it reads |
 |---|---|---|
 | `/` | search, key numbers, the concept x analyte matrix, analyte cards | registry JSON; `slim_all.parquet` for the matrix shares |
-| `/analyte/<analyte_id>/` | APS control, filters, ranked interferents, effect strip, direction breakdown, evidence table, CSV download | `slim/<id>.parquet` |
+| `/analyte/<analyte_id>/` | APS control, filters, ranked interferents, effect strip, direction breakdown, evidence table, CSV download, list of sources with RIS export | `slim/<id>.parquet` |
 | `/interferent/<interferent_id>/` | the same blocks for one cause of one analyte | `slim/<id>.parquet` |
 | `/concept/<concept>/` | one concept across analytes, one strip per analyte on a shared axis | `slim_all.parquet` |
 | `/search/?q=` | analytes, concepts, interferents and matching evidence rows | registry JSON; `slim_all.parquet`; `detail/*.parquet` only when citations are included |
-| `/row/<row_id>/` | every source column of one row, verbatim; also shown as a drawer elsewhere | `detail/<id>.parquet`, `slim/<id>.parquet` |
+| `/row/?id=<row_id>` | every source column of one row, verbatim; also shown as a drawer elsewhere | `detail/<id>.parquet`, `slim/<id>.parquet` |
 | `/about/` `/methods/` `/data-dictionary/` `/cite/` `/changelog/` `/downloads/` | documentation | registry JSON, `data_dictionary.json`, `CHANGELOG.md` |
 
-Every page that can be known at build time is prerendered from `manifest.json` and the registry JSON. Row permalinks are rendered in the browser through the static fallback page (`404.html`).
+Every page that can be known at build time is prerendered from `manifest.json` and the registry JSON. A row permalink is a query on one prerendered page, so it answers HTTP 200; the older form `/row/<row_id>/` keeps working through the static fallback page (`404.html`).
 
 ### Data contract
 
 - The site reads only the web deploy set (section 8.2), copied into `site/static/data/` at build time by `site/scripts/copy-data.mjs`, plus `meta/data_dictionary.json` for column definitions. `site/scripts/check-budget.mjs` fails the deployment if anything else appears under `data/`.
 - `parquet/manifest.json` decides which analytes exist and which file each view reads. Its `schema_version` is checked: a major version the site does not know produces an error banner instead of data.
-- Nulls stay nulls. A missing `pct_change` is shown as "Not reported", is never drawn and never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.
+- Nulls stay nulls. A row without `pct_change` shows its absolute change with the unit, else that the change is stated in words (`change_in_words`), and "Not reported" only when the source states nothing; it is never drawn on a percent axis and never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.
 - The reader chooses the kind of APS: a percentage (compared with `pct_change`) or an absolute value in a unit (compared with `abs_change_std`, the change in the analyte's reporting unit). The URL keeps it (`?aps=0.03&apsin=abs`).
 - Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pct_change` is numeric. Nothing else decides it: other rows are marked not computable, whatever their recorded wording says. The override is kept in the URL (`?aps=5`).
 - Effect sizes span several orders of magnitude, so the default x scale is symmetric log. The alternative linear scale is clipped at a data-driven bound; values beyond it are drawn at the edge with their own marker and counted in a note, never dropped.
+- A row with `sign_conflict` is drawn with its own mark, counted under no direction, and left out of minimum, median and maximum; the page says how many there are.
+- Shares are shown with the number of numeric results and of distinct sources (`source_id`). Fewer than five results, or a single source, is thin evidence: marked, listed after the others, and never at the head of a ranking (`site/src/lib/evidence.ts`).
+- `CHANGELOG.md` is one file. An entry about a maintainer tool opens with its name and a colon (`Manager:`, `Sessions:`, `Importer:`, `Tools:`) and is left out of the public changelog page (`site/src/lib/server/changelog.ts`).
 - Source columns are shown verbatim in the row view, under their data-dictionary names.
 - Reading: `site/src/lib/data/store.ts` reads Parquet with hyparquet (zstd through fzstd). A file under 4 MB is fetched whole in one request and decoded once; a larger file is read over HTTP range requests (footer, then the needed columns and row groups; a single row of a detail file is found through the `row_id` statistics of its row groups). If a range read fails, the whole file is fetched. Decoded tables stay in memory, so filters, sorting, the APS control and the charts never wait for the network again.
 - Each page preloads its own data file with the HTML, so the download starts before any script runs. The site makes no third-party request.

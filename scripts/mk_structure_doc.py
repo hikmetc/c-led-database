@@ -595,14 +595,15 @@ w("- **Engine.** Any Parquet reader. This site uses hyparquet, a small JavaScrip
 w("- **Never hard-code analytes.** Read `parquet/manifest.json` and `analytes.json` at start-up; "
   "every analyte, file and row count is listed there.")
 w("- **Which file for which view.** Home and cross-analyte views: `slim_all.parquet`. Analyte "
-  "page: `slim/<id>.parquet`. Row drawer and permalink `/row/<row_id>`: "
+  "page: `slim/<id>.parquet`. Row drawer and permalink `/row/?id=<row_id>`: "
   "`detail/<id>.parquet WHERE row_id = ...` - the analyte id is the part of `row_id` before the "
   "first dot.")
 w("- **Filter** on `analyte_id`, `interferent_id`, `concept`, `direction` and the "
   "four appraisal fields - never on verbatim text.")
 w("- **Search** the short text columns of `slim_all.parquet` (`interferent_canonical`, "
-  "`interferent_verbatim`, `platform`, `analyzer`, `sample_type`); search long verbatim text in "
-  "`detail/` only within the analyte in view.")
+  "`interferent_verbatim`, `platform`, `analyzer`, `sample_type`) together with the analyte's name and synonyms, every word "
+  "for itself, and fold British and American spellings; search long verbatim text in `detail/` only "
+  "on request.")
 w("- **Custom APS.** Every row carries `pct_change` and the analyte's `aps_percent`, with "
   "`exceeds_aps` precomputed for the database APS. For a user-supplied APS, recompute "
   "`abs(pct_change) > user_aps` in the browser. Where `pct_change` is null the row cannot be judged "
@@ -627,15 +628,16 @@ w("")
 w("| Route | What it shows | Data it reads |")
 w("|---|---|---|")
 w("| `/` | search, key numbers, the concept x analyte matrix, analyte cards | registry JSON; `slim_all.parquet` for the matrix shares |")
-w("| `/analyte/<analyte_id>/` | APS control, filters, ranked interferents, effect strip, direction breakdown, evidence table, CSV download | `slim/<id>.parquet` |")
+w("| `/analyte/<analyte_id>/` | APS control, filters, ranked interferents, effect strip, direction breakdown, evidence table, CSV download, list of sources with RIS export | `slim/<id>.parquet` |")
 w("| `/interferent/<interferent_id>/` | the same blocks for one cause of one analyte | `slim/<id>.parquet` |")
 w("| `/concept/<concept>/` | one concept across analytes, one strip per analyte on a shared axis | `slim_all.parquet` |")
 w("| `/search/?q=` | analytes, concepts, interferents and matching evidence rows | registry JSON; `slim_all.parquet`; `detail/*.parquet` only when citations are included |")
-w("| `/row/<row_id>/` | every source column of one row, verbatim; also shown as a drawer elsewhere | `detail/<id>.parquet`, `slim/<id>.parquet` |")
+w("| `/row/?id=<row_id>` | every source column of one row, verbatim; also shown as a drawer elsewhere | `detail/<id>.parquet`, `slim/<id>.parquet` |")
 w("| `/about/` `/methods/` `/data-dictionary/` `/cite/` `/changelog/` `/downloads/` | documentation | registry JSON, `data_dictionary.json`, `CHANGELOG.md` |")
 w("")
 w("Every page that can be known at build time is prerendered from `manifest.json` and the registry "
-  "JSON. Row permalinks are rendered in the browser through the static fallback page (`404.html`).")
+  "JSON. A row permalink is a query on one prerendered page, so it answers HTTP 200; the "
+  "older form `/row/<row_id>/` keeps working through the static fallback page (`404.html`).")
 w("")
 w("### Data contract")
 w("")
@@ -645,8 +647,9 @@ w("- The site reads only the web deploy set (section 8.2), copied into `site/sta
 w("- `parquet/manifest.json` decides which analytes exist and which file each view reads. Its "
   "`schema_version` is checked: a major version the site does not know produces an error banner "
   "instead of data.")
-w("- Nulls stay nulls. A missing `pct_change` is shown as \"Not reported\", is never drawn and "
-  "never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.")
+w("- Nulls stay nulls. A row without `pct_change` shows its absolute change with the unit, else that "
+  "the change is stated in words (`change_in_words`), and \"Not reported\" only when the source states "
+  "nothing; it is never drawn on a percent axis and never counted as zero. Charts draw only `plottable` rows and state how many rows were left out.")
 w("- The reader chooses the kind of APS: a percentage (compared with `pct_change`) or an absolute value in a unit "
   "(compared with `abs_change_std`, the change in the analyte's reporting unit). The URL keeps it (`?aps=0.03&apsin=abs`).")
 w("- Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pct_change` is "
@@ -655,6 +658,14 @@ w("- Custom APS: `exceeds = abs(pct_change) > APS`, strictly, and only where `pc
 w("- Effect sizes span several orders of magnitude, so the default x scale is symmetric log. The "
   "alternative linear scale is clipped at a data-driven bound; values beyond it are drawn at the "
   "edge with their own marker and counted in a note, never dropped.")
+w("- A row with `sign_conflict` is drawn with its own mark, counted under no direction, and left out "
+  "of minimum, median and maximum; the page says how many there are.")
+w("- Shares are shown with the number of numeric results and of distinct sources (`source_id`). Fewer "
+  "than five results, or a single source, is thin evidence: marked, listed after the others, and never "
+  "at the head of a ranking (`site/src/lib/evidence.ts`).")
+w("- `CHANGELOG.md` is one file. An entry about a maintainer tool opens with its name and a colon "
+  "(`Manager:`, `Sessions:`, `Importer:`, `Tools:`) and is left out of the public changelog page "
+  "(`site/src/lib/server/changelog.ts`).")
 w("- Source columns are shown verbatim in the row view, under their data-dictionary names.")
 w("- Reading: `site/src/lib/data/store.ts` reads Parquet with hyparquet (zstd through fzstd). A "
   "file under 4 MB is fetched whole in one request and decoded once; a larger file is read over "
