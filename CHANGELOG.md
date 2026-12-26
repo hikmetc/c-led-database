@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 - 2026-12-26
+## Unreleased
 
 Two new analytes, lactate and oxygen saturation, and a website that shows how strong the evidence
 behind each number is. The database holds 12,470 evidence rows of 10 analytes in 159 tables; release
