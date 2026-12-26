@@ -20,7 +20,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 19 |
+| Interference causes | 20 |
 | Evidence tables | 20 |
 | Evidence rows | 629 |
 | Rows with a numeric percent change (plottable) | 452 |
@@ -39,24 +39,25 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
-| `lac.oxalate` | Oxalate | `oxalate` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
+| `lac.oxalate` | Oxalate | `oxalate` | 13 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
+| `lac.fluoride_oxalate_tube` | Sodium fluoride / potassium oxalate tube | `collection_tube` | 9 |
 | `lac.formate` | Formate | `formate` | 8 |
 | `lac.leukocytosis` | Leukocytosis | `leukocytosis` | 8 |
-| `lac.acetaminophen` | Acetaminophen | `acetaminophen` | 6 |
+| `lac.acetaminophen` | Acetaminophen | `drug_interference` | 6 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `collection_technique` | 3 |
-| `lac.eltrombopag` | Eltrombopag | `eltrombopag` | 1 |
+| `lac.eltrombopag` | Eltrombopag | `drug_interference` | 1 |
 | `lac.exogenous_lipid_emulsion` | Exogenous lipid emulsion | `lipemia` | 1 |
 | `lac.glucose` | Glucose | `glucose` | 1 |
 
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 19 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 20 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

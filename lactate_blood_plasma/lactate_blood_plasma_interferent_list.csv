@@ -1,10 +1,10 @@
 interferent_id,interferent,concept,evidence_rows
-lac.acetaminophen,Acetaminophen,acetaminophen,6
+lac.acetaminophen,Acetaminophen,drug_interference,6
 lac.beta_hydroxybutyrate,Beta-hydroxybutyrate,beta_hydroxybutyrate,4
 lac.bilirubin_icterus,Bilirubin (icterus),bilirubin,27
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
 lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399
-lac.eltrombopag,Eltrombopag,eltrombopag,1
+lac.eltrombopag,Eltrombopag,drug_interference,1
 lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1
 lac.formate,Formate,formate,8
 lac.glucose,Glucose,glucose,1
@@ -13,8 +13,9 @@ lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25
 lac.leukocytosis,Leukocytosis,leukocytosis,8
 lac.lipemia,Lipemia,lipemia,3
 lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3
-lac.oxalate,Oxalate,oxalate,22
+lac.oxalate,Oxalate,oxalate,13
 lac.perchloric_acid,Perchloric acid,perchloric_acid,3
+lac.fluoride_oxalate_tube,Sodium fluoride / potassium oxalate tube,collection_tube,9
 lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,collection_technique,3
 lac.underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,collection_tube,15
 lac.venous_stasis_tourniquet,Venous stasis (tourniquet),tourniquet_stasis,10

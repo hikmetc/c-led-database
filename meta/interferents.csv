@@ -79,13 +79,14 @@ inr.thromboplastin_isi,inr_plasma,thromboplastin_isi,Thromboplastin reagent sens
 inr.ufh,inr_plasma,ufh,Unfractionated heparin contamination,anticoagulant_contamination,141,12
 inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collection_tube,52,3
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
-lac.acetaminophen,lactate_blood_plasma,acetaminophen,Acetaminophen,acetaminophen,6,2
+lac.acetaminophen,lactate_blood_plasma,acetaminophen,Acetaminophen,drug_interference,6,2
 lac.beta_hydroxybutyrate,lactate_blood_plasma,beta_hydroxybutyrate,Beta-hydroxybutyrate,beta_hydroxybutyrate,4,1
 lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus),bilirubin,27,4
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
-lac.eltrombopag,lactate_blood_plasma,eltrombopag,Eltrombopag,eltrombopag,1,1
+lac.eltrombopag,lactate_blood_plasma,eltrombopag,Eltrombopag,drug_interference,1,1
 lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1,1
+lac.fluoride_oxalate_tube,lactate_blood_plasma,fluoride_oxalate_tube,Sodium fluoride / potassium oxalate tube,collection_tube,9,8
 lac.formate,lactate_blood_plasma,formate,Formate,formate,8,1
 lac.glucose,lactate_blood_plasma,glucose,Glucose,glucose,1,1
 lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,hematocrit,22,1
@@ -93,7 +94,7 @@ lac.hemolysis_free_hemoglobin,lactate_blood_plasma,hemolysis_free_hemoglobin,Hem
 lac.leukocytosis,lactate_blood_plasma,leukocytosis,Leukocytosis,leukocytosis,8,1
 lac.lipemia,lactate_blood_plasma,lipemia,Lipemia,lipemia,3,1
 lac.liquid_sodium_heparin_dilution,lactate_blood_plasma,liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3,2
-lac.oxalate,lactate_blood_plasma,oxalate,Oxalate,oxalate,22,9
+lac.oxalate,lactate_blood_plasma,oxalate,Oxalate,oxalate,13,1
 lac.perchloric_acid,lactate_blood_plasma,perchloric_acid,Perchloric acid,perchloric_acid,3,2
 lac.squeezed_difficult_cannula_blood_draw,lactate_blood_plasma,squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,collection_technique,3,3
 lac.underfilled_tube_low_sample_volume,lactate_blood_plasma,underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,collection_tube,15,8
@@ -163,7 +164,7 @@ k.indirect_ise,potassium_serum,indirect_ise,"Indirect ISE electrolyte-exclusion 
 k.k_edta,potassium_serum,k_edta,K-EDTA (K2EDTA / K3EDTA) contamination or carryover,anticoagulant_contamination,25,8
 k.leukocytosis,potassium_serum,leukocytosis,Leukocytosis,leukocytosis,57,1
 k.order_of_draw,potassium_serum,order_of_draw,Order of draw (serum tube drawn after an EDTA or heparin tube),collection_technique,10,10
-k.reverse_pseudohyperkalemia,potassium_serum,reverse_pseudohyperkalemia,Reverse pseudohyperkalemia,specimen_matrix,41,16
+k.reverse_pseudohyperkalemia,potassium_serum,reverse_pseudohyperkalemia,Reverse pseudohyperkalemia,reverse_pseudohyperkalemia,41,16
 k.thrombocytosis,potassium_serum,thrombocytosis,Thrombocytosis,thrombocytosis,12,1
 k.tourniquet_stasis,potassium_serum,tourniquet_stasis,Tourniquet application / venous stasis,tourniquet_stasis,19,7
 tn.alkaline_phosphatase,troponin_serum,alkaline_phosphatase,"Alkaline phosphatase, elevated endogenous",endogenous_substance,28,3

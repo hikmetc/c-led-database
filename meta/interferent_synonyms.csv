@@ -855,15 +855,15 @@ lactate_blood_plasma,lactate_leukocytosis_20261225-0827_APS12_extraction_table.c
 lactate_blood_plasma,lactate_lipemia_20261223-2252_APS12_extraction_table.csv,Lipemia,lac.lipemia,3
 lactate_blood_plasma,lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv,"Liquid sodium heparin (self-prepared liquid heparin syringe, dilution)",lac.liquid_sodium_heparin_dilution,2
 lactate_blood_plasma,lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv,"Liquid sodium heparin (self-prepared washed syringe, dilution)",lac.liquid_sodium_heparin_dilution,1
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (fluoride-oxalate tube),lac.oxalate,1
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (fluoride/oxalate tube),lac.oxalate,1
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (fluoride-oxalate tube),lac.fluoride_oxalate_tube,1
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (fluoride/oxalate tube),lac.fluoride_oxalate_tube,1
 lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (oxalic acid, ethylene glycol metabolite)",lac.oxalate,13
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (sodium fluoride/potassium oxalate tube),lac.oxalate,2
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), RT 24 h",lac.oxalate,1
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), RT 48 h",lac.oxalate,1
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), RT 48 h late c.",lac.oxalate,1
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), cold 24 h",lac.oxalate,1
-lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), cold 48 h",lac.oxalate,1
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (sodium fluoride/potassium oxalate tube),lac.fluoride_oxalate_tube,2
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), RT 24 h",lac.fluoride_oxalate_tube,1
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), RT 48 h",lac.fluoride_oxalate_tube,1
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), RT 48 h late c.",lac.fluoride_oxalate_tube,1
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), cold 24 h",lac.fluoride_oxalate_tube,1
+lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), cold 48 h",lac.fluoride_oxalate_tube,1
 lactate_blood_plasma,lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv,Perchloric acid (added to intact plasma),lac.perchloric_acid,1
 lactate_blood_plasma,lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv,Perchloric acid (deproteinisation of whole blood),lac.perchloric_acid,2
 lactate_blood_plasma,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,Difficult peripheral venipuncture with marked arm stiffness / sustained skeletal muscle contraction (difficult peripheral venous access),lac.squeezed_difficult_cannula_blood_draw,1

@@ -13,6 +13,12 @@ rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_
   of lactate to `lipemia`, and hematocrit or total hemoglobin of lactate, carboxyhemoglobin and INR
   to the new concept `hematocrit`. Cause names, cause ids, row ids and evidence are unchanged; the
   addresses of the four concepts that no longer exist lead to the new ones.
+- Acetaminophen and eltrombopag (lactate) now belong to the concept `drug_interference`, and their old
+  concept addresses lead there. Reverse pseudohyperkalemia (potassium) has a concept of its own; it
+  stood with body fluids under `specimen_matrix`.
+- Lactate: the rows on sodium fluoride / potassium oxalate tubes are a cause of their own,
+  `lac.fluoride_oxalate_tube`. `lac.oxalate` keeps the rows on oxalate as a metabolite of ethylene
+  glycol. Row ids and evidence are unchanged.
 - Website: this page shows entries about the data and the website only. An entry about a tool of the
   maintainers opens with its name and a colon (Manager, Sessions, Importer, Tools) and is read in
   the repository's `CHANGELOG.md`.

@@ -190,7 +190,7 @@ CANON = {
 },
 "potassium_serum": {
  "hemolysis": ("Hemolysis", "hemolysis"),
- "reverse_pseudohyperkalemia": ("Reverse pseudohyperkalemia", "specimen_matrix"),
+ "reverse_pseudohyperkalemia": ("Reverse pseudohyperkalemia", "reverse_pseudohyperkalemia"),
  "cold_storage": ("Refrigerated or cold storage of whole blood before centrifugation", "storage_temperature"),
  "collection_device": ("Needle gauge / blood collection device", "collection_technique"),
  "fist_clenching": ("Handgrip (fist clenching) during venipuncture", "collection_technique"),
@@ -256,10 +256,11 @@ CANON = {
  "beta_hydroxybutyrate": ("Beta-hydroxybutyrate", "beta_hydroxybutyrate"),
  "glucose": ("Glucose", "glucose"),
  "oxalate": ("Oxalate", "oxalate"),
+ "fluoride_oxalate_tube": ("Sodium fluoride / potassium oxalate tube", "collection_tube"),
  "formate": ("Formate", "formate"),
  "leukocytosis": ("Leukocytosis", "leukocytosis"),
- "acetaminophen": ("Acetaminophen", "acetaminophen"),
- "eltrombopag": ("Eltrombopag", "eltrombopag"),
+ "acetaminophen": ("Acetaminophen", "drug_interference"),
+ "eltrombopag": ("Eltrombopag", "drug_interference"),
 },
 }
 
@@ -269,6 +270,8 @@ CANON = {
 RENAMED_CONCEPTS = {
  "Hemoglobin variants": "hemoglobin_derivative",
  "carboxyhemoglobin": "hemoglobin_derivative",
+ "acetaminophen": "drug_interference",
+ "eltrombopag": "drug_interference",
  "exogenous_lipid_emulsion": "lipemia",
  "Hematocrit / hemoglobin concentration": "hematocrit",
 }
@@ -539,7 +542,11 @@ OVERRIDES = {
  ],
 },
 "oxygen_saturation_blood": {},
-"lactate_blood_plasma": {},
+"lactate_blood_plasma": {
+ "lactate_oxalate_20261224-1513_APS12_extraction_table.csv": [
+   (r"\btube\b", "fluoride_oxalate_tube"),
+ ],
+},
 }
 
 

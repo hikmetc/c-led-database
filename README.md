@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | Analytes | 10 |
-| Interference causes | 177 |
+| Interference causes | 178 |
 | Evidence tables (CSV) | 159 |
 | Evidence rows | 12,470 |
 | Rows with a numeric effect size | 7,074 |
@@ -23,7 +23,7 @@
 | `carboxyhemoglobin_blood` | Carboxyhemoglobin | Blood | % of total haemoglobin | 1.0% | 27 | 20 | 1,941 |
 | `digoxin_serum` | Digoxin | Serum, plasma or whole blood | ng/mL (nmol/L) | 3.0% | 28 | 24 | 4,161 |
 | `inr_plasma` | International Normalized Ratio (prothrombin time) | Plasma or blood | ratio (INR); s (PT) | 2.0% | 24 | 19 | 3,669 |
-| `lactate_blood_plasma` | Lactate | plasma, blood | mmol/L | 12.0% | 19 | 20 | 629 |
+| `lactate_blood_plasma` | Lactate | plasma, blood | mmol/L | 12.0% | 20 | 20 | 629 |
 | `oxygen_saturation_blood` | oxygen saturation (blood) | Blood | % | 1.5% | 23 | 23 | 268 |
 | `pco2_blood` | Carbon dioxide partial pressure | Blood | mmHg (kPa) | 2.7% | 9 | 8 | 135 |
 | `ph_blood` | pH | Blood | pH unit | 1.5% | 11 | 10 | 172 |

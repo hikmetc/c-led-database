@@ -8,6 +8,6 @@ k.leukocytosis,Leukocytosis,leukocytosis,57
 k.collection_device,Needle gauge / blood collection device,collection_technique,12
 k.order_of_draw,Order of draw (serum tube drawn after an EDTA or heparin tube),collection_technique,10
 k.cold_storage,Refrigerated or cold storage of whole blood before centrifugation,storage_temperature,12
-k.reverse_pseudohyperkalemia,Reverse pseudohyperkalemia,specimen_matrix,41
+k.reverse_pseudohyperkalemia,Reverse pseudohyperkalemia,reverse_pseudohyperkalemia,41
 k.thrombocytosis,Thrombocytosis,thrombocytosis,12
 k.tourniquet_stasis,Tourniquet application / venous stasis,tourniquet_stasis,19

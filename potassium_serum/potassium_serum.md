@@ -35,7 +35,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `k.leukocytosis` | Leukocytosis | `leukocytosis` | 57 |
 | `k.hemolysis` | Hemolysis | `hemolysis` | 55 |
-| `k.reverse_pseudohyperkalemia` | Reverse pseudohyperkalemia | `specimen_matrix` | 41 |
+| `k.reverse_pseudohyperkalemia` | Reverse pseudohyperkalemia | `reverse_pseudohyperkalemia` | 41 |
 | `k.indirect_ise` | Indirect ISE electrolyte-exclusion matrix effect (elevated triglycerides, total protein, cholesterol) | `analyzer_method` | 27 |
 | `k.k_edta` | K-EDTA (K2EDTA / K3EDTA) contamination or carryover | `anticoagulant_contamination` | 25 |
 | `k.fist_clenching` | Handgrip (fist clenching) during venipuncture | `collection_technique` | 21 |
