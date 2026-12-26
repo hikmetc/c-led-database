@@ -84,6 +84,7 @@ lac.beta_hydroxybutyrate,lactate_blood_plasma,beta_hydroxybutyrate,Beta-hydroxyb
 lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus),bilirubin,27,4
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
+lac.eltrombopag,lactate_blood_plasma,eltrombopag,Eltrombopag,eltrombopag,1,1
 lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,exogenous_lipid_emulsion,1,1
 lac.formate,lactate_blood_plasma,formate,Formate,formate,8,1
 lac.glucose,lactate_blood_plasma,glucose,Glucose,glucose,1,1
