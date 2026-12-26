@@ -22,6 +22,9 @@ man = json.load(open(os.path.join(src, "parquet", "manifest.json"), encoding="ut
 for group in ("slim", "detail"):
     for f in man["files"][group].values():
         shutil.copy(os.path.join(src, f["path"]), os.path.join(dest, f["path"]))
+sources = man["files"].get("sources")
+if sources:
+    shutil.copy(os.path.join(src, sources["path"]), os.path.join(dest, sources["path"]))
 TEMPLATE = sorted(man["files"]["slim"])[0]
 
 def write(table, rel, row_group):
@@ -47,8 +50,10 @@ for i, r in enumerate(slim_rows):
              concept=concept, pct_change=pct, plottable=pct is not None, aps_percent=10.0,
              exceeds_aps=None if pct is None else abs(pct) > 10.0,
              pct_change_source=None if pct is None else "calculated",
+             # derived notes belong to the real row, not to this copy of it
+             sign_conflict=False, change_in_words=False, measurand_variant=None, also_listed_under=None,
              source_file=f"{FOLDER}/database/fixture_table.csv", source_row=i + 1)
-    d.update(row_id=rid, analyte_id=AID, interferent_id=f"{AID}.{key}")
+    d.update(row_id=rid, analyte_id=AID, interferent_id=f"{AID}.{key}", also_listed_rows=None)
     new_slim.append(r); new_detail.append(d)
 new_slim.sort(key=lambda r: (r["interferent_id"], r["row_id"]))
 slim_new_t = pa.Table.from_pylist(new_slim, schema=slim_t.schema)
@@ -63,12 +68,14 @@ all_t = all_t.sort_by([("analyte_id", "ascending"), ("interferent_id", "ascendin
 man["files"]["slim_all"]["bytes"] = write(all_t, man["files"]["slim_all"]["path"], 8192)
 man["files"]["slim_all"]["rows"] = all_t.num_rows
 man["row_count"] = all_t.num_rows
+if man.get("data_version"):
+    man["data_version"]["rows"] = all_t.num_rows
 json.dump(man, open(os.path.join(dest, "parquet", "manifest.json"), "w", encoding="utf-8"), indent=2)
 
 analytes = json.load(open(os.path.join(src, "analytes.json"), encoding="utf-8"))
 analytes.append(dict(analyte_id=AID, analyte_folder=FOLDER, component="Zzfixturate", system="Serum",
                      kind_of_property="Substance concentration", unit="mmol/L", aps_percent=10.0,
-                     aps_type="allowable bias (relative), user-selected", aps_note="", synonyms="fixture analyte",
+                     aps_type="allowable bias (relative), user-selected", aps_note="", synonyms="fixture analyte", variant_label="",
                      interferent_count=len(causes), evidence_tables=1, evidence_rows=N_ROWS))
 json.dump(analytes, open(os.path.join(dest, "analytes.json"), "w", encoding="utf-8"), indent=2)
 

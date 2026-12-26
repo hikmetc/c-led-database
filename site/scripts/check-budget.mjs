@@ -25,7 +25,7 @@ const total = files.reduce((s, f) => s + f.size, 0);
 if (total > SITE_LIMIT) problems.push(`site is ${(total / 1e6).toFixed(0)} MB; the limit is 900 MB`);
 for (const f of files) if (f.size > FILE_LIMIT) problems.push(`${f.rel} is ${(f.size / 1e6).toFixed(0)} MB; the limit is 100 MB per file`);
 
-const allowed = [/^data\/parquet\/manifest\.json$/, /^data\/parquet\/slim_all\.parquet$/, /^data\/parquet\/(slim|detail)\/[^/]+\.parquet$/, /^data\/(analytes|interferents|stats|data_dictionary)\.json$/];
+const allowed = [/^data\/parquet\/manifest\.json$/, /^data\/parquet\/(slim_all|sources)\.parquet$/, /^data\/parquet\/(slim|detail)\/[^/]+\.parquet$/, /^data\/(analytes|interferents|stats|data_dictionary)\.json$/];
 for (const f of files) {
 	if (f.rel.startsWith('data/') && !allowed.some((re) => re.test(f.rel))) problems.push(`${f.rel} is not part of the web deploy set`);
 	if (/\.(pdf|sqlite|csv|xlsx|numbers)$/i.test(f.rel)) problems.push(`${f.rel} must never be published`);

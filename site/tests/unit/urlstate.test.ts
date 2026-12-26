@@ -1,7 +1,7 @@
 import { conceptPath } from '../../src/lib/conceptpath.js';
 import { describe, expect, it } from 'vitest';
 import { activeFilterCount, decodeState, defaultState, encodeState, type ViewState } from '../../src/lib/urlstate';
-import { applyFilters, facetCounts, textMatches } from '../../src/lib/data/filter';
+import { applyFilters, facetCounts } from '../../src/lib/data/filter';
 import { humanize, pct, toCsv, isNotReported } from '../../src/lib/format';
 import { highlightParts } from '../../src/lib/search';
 
@@ -12,7 +12,7 @@ describe('URL state', () => {
 			apsKind: null,
 			apsUnit: null,
 			scale: 'linear',
-			filters: { interferent: ['tn.hemolysis', 'tn.biotin'], concept: ['hemolysis'], platform: ['Roche Elecsys Troponin T Gen 5 STAT (sandwich)'], analyzer: ["MDA 180 (bioMérieux, Marcy l'Etoile, France)"], sample: ['Serum & plasma = 50%'], direction: ['up', 'not_reported'], ref: ['doi'] }
+			filters: { ...defaultState().filters, interferent: ['tn.hemolysis', 'tn.biotin'], concept: ['hemolysis'], platform: ['Roche Elecsys Troponin T Gen 5 STAT (sandwich)'], analyzer: ["MDA 180 (bioMérieux, Marcy l'Etoile, France)"], sample: ['Serum & plasma = 50%'], direction: ['up', 'not_reported'], ref: ['doi'] }
 		};
 		const qs = encodeState(state).toString();
 		expect(decodeState(new URLSearchParams(qs))).toEqual(state);
@@ -62,9 +62,18 @@ describe('filters', () => {
 		expect(c.platform[0]).toEqual({ value: 'P2', n: 2 });
 		expect(c.analyzer).toEqual([{ value: 'A1', n: 2 }]);
 	});
-	it('searches text case-insensitively', () => {
-		expect(textMatches(rows[0], ['platform', 'analyzer'], "o'neil")).toBe(true);
-		expect(textMatches(rows[2], ['analyzer'], 'a1')).toBe(false);
+	it('filters by the appraisal fields and by derived notes; one row may carry several notes', () => {
+		const noted = [
+			{ ...rows[0], design_appropriate: 'Appropriate', sign_conflict: true, also_listed_under: 'a.y', reference_origin: 'corrected' },
+			{ ...rows[1], design_appropriate: 'Not appropriate', sign_conflict: false, also_listed_under: null, change_in_words: true }
+		];
+		const by = (q: string) => applyFilters(noted, decodeState(new URLSearchParams(q)).filters).map((r) => r.row_id);
+		expect(by('design=Appropriate')).toEqual(['a.t.0001']);
+		expect(by('note=sign_conflict&note=in_words')).toEqual(['a.t.0001', 'a.t.0002']);
+		expect(by('note=corrected&design=Not appropriate')).toEqual([]);
+		expect(facetCounts(noted).note).toEqual([
+			{ value: 'also_listed', n: 1 }, { value: 'corrected', n: 1 }, { value: 'in_words', n: 1 }, { value: 'sign_conflict', n: 1 }
+		]);
 	});
 });
 
@@ -95,6 +104,8 @@ describe('formatting', () => {
 			{ text: 'Hemo', hit: true }, { text: 'lysis (', hit: false }, { text: 'hemo', hit: true }, { text: 'globin)', hit: false }
 		]);
 		expect(highlightParts('abc', '')).toEqual([{ text: 'abc', hit: false }]);
+		// every word of the query, and a word written in the other spelling as a whole
+		expect(highlightParts('Haemolysis on troponin T', 'hemolysis troponin').filter((p) => p.hit).map((p) => p.text)).toEqual(['Haemolysis', 'troponin']);
 	});
 });
 

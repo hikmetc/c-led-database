@@ -62,7 +62,7 @@ test('changing the APS changes the exceed counts and the URL', async ({ page }) 
 	await expect.poll(async () => (await exceedCounts(page))[0]).toBe(before);
 });
 
-test('rows without a numeric value are listed as "Not reported", never as zero', async ({ page }) => {
+test('rows without a percent change show what they do state, never a percentage or zero', async ({ page }) => {
 	await page.goto(`analyte/${first}/`);
 	await explorerReady(page);
 	const [, plottable] = await exceedCounts(page);
@@ -72,7 +72,11 @@ test('rows without a numeric value are listed as "Not reported", never as zero',
 	const table = page.getByRole('table', { name: 'Evidence rows' });
 	await expect(table).toHaveAttribute('aria-rowcount', String(all - plottable + 1));
 	const cells = table.locator('.c-pct_change');
-	for (const text of await cells.allTextContents()) expect(text.trim()).toBe('Not reported');
+	// an absolute change with its unit, "stated in words", or "Not reported" where the source states nothing
+	for (const text of await cells.allTextContents()) {
+		expect(text.trim()).toMatch(/^([+−]?[\d.,]+ .+|Stated in words, see the row|Not reported)$/);
+		expect(text.trim()).not.toMatch(/^[+−]?[\d.,]+ %$/);
+	}
 	await expect(table.locator('.c-verdict').first()).toHaveText('Not computable');
 });
 
@@ -191,7 +195,10 @@ test('the filtered selection downloads as CSV', async ({ page }) => {
 	const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-csv').click()]);
 	const text = fs.readFileSync((await download.path())!, 'utf8');
 	const lines = text.trimEnd().split('\r\n');
-	expect(lines[0].split(',')).toEqual(expect.arrayContaining(['row_id', 'pct_change', 'active_aps_percent', 'verdict_at_active_aps']));
+	expect(text.charCodeAt(0)).toBe(0xfeff); // spreadsheet programs then read the file as UTF-8
+	const head = lines[0].slice(1).split(',');
+	expect(head[0]).toBe('row_id');
+	expect(head).toEqual(expect.arrayContaining(['pct_change', 'active_aps_percent', 'verdict_at_active_aps', 'citation', 'full_reference', 'interferent_concentration_exact_with_units', 'baseline_analyte_concentration', 'final_analyte_concentration', 'notes', 'data_date', 'data_commit', 'page_url']));
 	expect(text.match(/(^|\r\n)[a-z0-9]+\.[^,\r\n]+\.\d{4},/g)?.length).toBe(n);
 });
 
@@ -282,7 +289,7 @@ test('the site requests nothing outside the web deploy set, and nothing from thi
 	await expect(page.getByTestId('group-rows').locator('.hit').first()).toBeVisible({ timeout: 45_000 });
 
 	const root = new URL(baseURL!);
-	const allowedData = [/^data\/parquet\/manifest\.json$/, /^data\/parquet\/slim_all\.parquet$/, /^data\/parquet\/(slim|detail)\/[^/]+\.parquet$/, /^data\/(analytes|interferents|stats|data_dictionary)\.json$/];
+	const allowedData = [/^data\/parquet\/manifest\.json$/, /^data\/parquet\/(slim_all|sources)\.parquet$/, /^data\/parquet\/(slim|detail)\/[^/]+\.parquet$/, /^data\/(analytes|interferents|stats|data_dictionary)\.json$/];
 	const offenders: string[] = [];
 	let parquet = 0;
 	for (const u of urls) {
