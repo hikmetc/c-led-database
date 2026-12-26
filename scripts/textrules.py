@@ -338,3 +338,82 @@ def result_key(source, baseline, final, pct_text):
     if not source or None in nums or any(_NOT_STATED.match(t) for t in texts):
         return None
     return (source,) + nums
+
+
+def same_result_groups(entries):
+    """Rows of one analyte that state the same result of the same source, whatever cause or table
+    they stand under: possible repeats, for a person to judge. Each entry is (item, analyte,
+    source, baseline, final, pct_text); the return value lists the groups of items that agree
+    in result_key(). The content report and the note "also listed under" of the website both
+    read this function, so they name the same rows."""
+    groups = {}
+    for item, analyte, source, baseline, final, pct_text in entries:
+        key = result_key(source, baseline, final, pct_text)
+        if key:
+            groups.setdefault((analyte,) + key, []).append(item)
+    return list(groups.values())
+
+
+def result_source(doi, reference_full):
+    """The source of a row as the comparison of results names it."""
+    return (doi or "").lower() or plain(reference_full)[:160]
+
+
+# ------------------------------------------------------------------------------ a change stated in words
+_NO_STATEMENT = re.compile(r"(?i)^\s*(?:(?:not|none|no) (?:reported|stated|specified|given|comput\w*|calcul\w*|applicable|available)\b.*|n/?a\.?|[-\u2013\u2014.]*)\s*$", re.S)
+
+
+def states_something(*cells):
+    """True when at least one of the cells holds a statement of the source, not a note that the
+    source reports nothing. "None of the samples changed" is a statement."""
+    return any(not _NO_STATEMENT.match(c or "") for c in cells)
+
+
+# ------------------------------------------------------------------------------ what exactly was measured
+def measurand_variant(rule, cells):
+    """The form of the analyte a row names (troponin I or T, an INR or a time in seconds), by the
+    rule of the analyte in registry.VARIANTS, or "not_specified". The columns of the rule are read
+    in order and the first that names a form decides; nothing is inferred from other fields."""
+    for column in rule["columns"]:
+        text = re.sub(r"\s+", " ", cells.get(column) or "")
+        for label, rx in rule["forms"]:
+            if re.search(rx, text, re.I):
+                return label
+    return "not_specified"
+
+
+# ------------------------------------------------------------------------------ one source, one key
+def source_keys(rows):
+    """A key per row that names its source, so that rows of one article count as one source even
+    when one of them carries its DOI and another only its PubMed ID or its reference text.
+    `rows` are (doi, pmid, reference_full, citation). The link is made only from identifiers the
+    rows themselves carry, and only where it is unambiguous: a PubMed ID that stands with exactly
+    one DOI, or a reference text that is the same word for word and stands with exactly one
+    identifier. Keys: the DOI in lower case, "pmid:<id>", or "ref:<hash of the reference text>"."""
+    import hashlib
+    by_pmid, by_text = {}, {}
+    for doi, pmid, ref, _ in rows:
+        if doi and pmid:
+            by_pmid.setdefault(pmid, set()).add(doi.lower())
+    def own(doi, pmid):
+        if doi:
+            return doi.lower()
+        if pmid:
+            dois = by_pmid.get(pmid, ())
+            return next(iter(dois)) if len(dois) == 1 else "pmid:" + pmid
+        return None
+    for doi, pmid, ref, _ in rows:
+        k, text = own(doi, pmid), plain(ref)
+        if k and len(text) >= 60:
+            by_text.setdefault(text, set()).add(k)
+    out = []
+    for doi, pmid, ref, cit in rows:
+        k, text = own(doi, pmid), plain(ref)
+        if k is None and text:
+            linked = by_text.get(text, ())
+            k = next(iter(linked)) if len(linked) == 1 else None
+        if k is None:
+            text = text or plain(cit)
+            k = "ref:" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:12] if text else None
+        out.append(k)
+    return out

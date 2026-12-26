@@ -50,12 +50,14 @@ w("---")
 w("")
 w("## 1. What this database is")
 w("")
-w("One row of the database is one piece of published evidence that a named interferent changed the "
+w("One row of the database is one published result on whether, and how much, a named interferent changes the "
   "measurement of a named analyte, recorded with the direction and size of the error, the "
-  "measurement platform it was observed on, an appraisal of the study, and a citation.")
+  "measurement platform it was observed on, an appraisal of the study, and a citation. A finding of "
+  "no effect is evidence too and is recorded in the same way.")
 w("")
 w("Each analyte carries one **analytical performance specification (APS)**: a relative "
-  "allowable bias. Every row is judged against it. The APS is data, not prose, so a "
+  "allowable bias, or an absolute value in the analyte's unit. Every row that states a numeric change is judged against it; "
+  "a row without one cannot be judged and is counted as such. The APS is data, not prose, so a "
   "website can show it and can re-judge every row against a user-supplied APS instead.")
 w("")
 w("The scope is **analytical interference and pre-analytical error**: things that make the "
@@ -232,7 +234,8 @@ w("build/parquet/")
 w("|-- manifest.json                 schema version, every file, row counts, byte sizes, columns")
 w("|-- slim_all.parquet              every row, slim columns, sorted by analyte_id, interferent_id")
 w("|-- slim/<analyte_id>.parquet     slim columns for one analyte, sorted by interferent_id")
-w("`-- detail/<analyte_id>.parquet   row_id + every source column, sorted by row_id")
+w("|-- detail/<analyte_id>.parquet   row_id + every source column, sorted by row_id")
+w("`-- sources.parquet               one row per distinct source, sorted by source_id")
 w("```")
 w("")
 w("Why Parquet: the evidence text is highly repetitive (the same citations, platforms and "
@@ -247,6 +250,7 @@ w("| File | Sorted by | Row group | Read by |")
 w("|---|---|---|---|")
 w("| `slim_all.parquet` | `analyte_id`, `interferent_id`, `row_id` | 8,192 rows | overview, search, cross-analyte (concept) views; analyte filters skip whole row groups |")
 w("| `slim/<id>.parquet` | `interferent_id`, `row_id` | 10,000 rows | an analyte page: table, facets, charts, custom APS |")
+w("| `sources.parquet` | `source_id` | 10,000 rows | the list of sources on analyte, interferent and concept pages, and its RIS export |")
 w("| `detail/<id>.parquet` | `row_id` | 2,000 rows | the row drawer and row permalinks; one row reads one row group, not the file |")
 w("")
 if pqman:
@@ -260,6 +264,11 @@ if pqman:
         w(f"| `{aid}` | {_f['slim'][aid]['rows']:,} | {_f['slim'][aid]['bytes']/1e3:.0f} KB | "
           f"{_f['detail'][aid]['bytes']/1e3:.0f} KB |")
     w("")
+    w("`manifest.json` also carries `data_version`: the last commit that changed the data (the evidence tables, the "
+      "registry, the identifier files or the scripts that derive the fields), its commit date and the number of rows. "
+      "The date is the date of that commit and never the time of a build, so the same commit always gives the same files "
+      "(`scripts/dataversion.py`); outside a git checkout commit and date are null.")
+    w("")
     w("Slim columns and types:")
     w("")
     w("| Column | Type |")
@@ -267,8 +276,8 @@ if pqman:
     for c in pqman["slim_columns"]:
         w(f"| `{c['name']}` | {c['type']} |")
     w("")
-    w(f"Detail columns: `row_id`, `analyte_id`, `interferent_id`, `reference_full_resolved`, then "
-      f"all {len(pqman['detail_columns']) - 4} source columns under their `parquet_column` names "
+    w("Detail columns: " + ", ".join(f"`{n}`" for n, _ in PX.DETAIL_DERIVED) + ", then "
+      f"all {len(pqman['detail_columns']) - len(PX.DETAIL_DERIVED)} source columns under their `parquet_column` names "
       "(section 5). Three names are made explicit so they cannot be confused with a normalised "
       "slim field: `analyte_verbatim`, `interferent_verbatim`, `doi_as_printed`.")
 else:
@@ -313,6 +322,12 @@ w("| `abs_unit` | its unit in one spelling per unit (`pH`, `%`, `mmHg`, `kPa`, `
 w("| `abs_change_source` | `calculated` or `as_reported` |")
 w("| `abs_change_std` | `abs_change` in the analyte's reporting unit (the first recognised unit in the registry record's `unit`), or null. Only exact conversions: kPa and mmHg, ng/mL and ng/L, and nmol/L where the record gives `molar_mass` |")
 w("| `abs_unit_std` | that reporting unit, where `abs_change_std` is not null |")
+w("| `sign_conflict` | true when the stated direction and the sign of `pct_change` contradict each other. Neither is changed; the rule is that of `check_content.py` |")
+w("| `change_in_words` | true when the row has no change the build can read as a number, but the source does state something about it |")
+w("| `measurand_variant` | the form of the analyte the row names (troponin I or T; an INR or a prothrombin time in seconds), by the rules of `VARIANTS` in `registry.py`; `not_specified` when it names none; null for an analyte without forms |")
+w("| `also_listed_under`, `also_listed_rows` | causes, and in the detail files the row ids, of other tables of the analyte that hold the same numbers of the same source: possible repeats, for a person to judge. No row is removed and no total changes |")
+w("| `source_id` | one key per source: its DOI in lower case, else `pmid:<id>`, else `ref:<hash of the reference text>`. A row that carries only a PubMed ID or a reference text joins the source whose rows carry that same identifier or text together with a DOI, when there is exactly one. A grouping key, not a permanent identifier |")
+w("| `doi_printed`, `identifier_note` | in the detail files: the DOI as printed when the registered one differs, and how the identifier of the row was established |")
 w("| `has_effect_data` | false when the row carries no direction, magnitude or percent change |")
 w("| `doi`, `pmid`, `reference_status`, `reference_origin` | see section 11 |")
 w("| `pdf_path` | relative path to the local full text, null in a distributed checkout |")
@@ -540,8 +555,10 @@ w("Criterion 21 reads only the sample type and rejects only when that text says 
   "vessel or matrix is not a mismatch, and where the interferent is itself about the specimen the "
   "row is only pointed out.")
 w("")
-w("The numbers are those of the criteria list the maintainer works from; 11 to 16 and 18 to 20 "
-  "are flags, not rejections, and are not applied. Criteria 4, 5 and 10 cannot be decided from a "
+w("The numbers are those of the criteria list the maintainer works from; number 20 is not in use. "
+  "Criteria 11 to 15, 18 and 19 are only pointed out: such a row is rejected when the maintainer "
+  "decides so, never automatically. Criterion 16 (a retracted article) is applied automatically "
+  "when the online check has been asked for. Criteria 4, 5 and 10 cannot be decided from a "
   "row alone: the screening only points at rows worth reading (an analyte wording that matches "
   "none of the analyte's names; text that mentions a problem with the source file). Criterion 17 "
   "compares the verdict written during extraction with `abs(percent change) > APS`; where an "

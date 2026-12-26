@@ -119,6 +119,24 @@ if os.path.exists(db):
             fail.append(f"{len(bad)} row ids do not have the form <prefix>.<table stem>.<NNNN>, e.g. {bad[0]}")
     if noref:  warn.append(f"{noref} rows carry no DOI, PMID, full reference or author/year citation"
                            " (listed in meta/known_gaps.csv)")
+    # derived notes: the flag for direction against sign is exactly the rule of the content report,
+    # and a note "also listed under" always names rows that exist
+    import textrules as _T
+    _wrong = [r[0] for r in con.execute("SELECT row_id, direction, pct_change, sign_conflict FROM evidence")
+              if bool(r[3]) != _T.direction_conflict(r[1], r[2])]
+    if _wrong:
+        fail.append(f"{len(_wrong)} rows have a sign_conflict that does not follow from their direction and percent change, e.g. {_wrong[0]}")
+    _nosource, = con.execute("SELECT count(*) FROM evidence WHERE source_id IS NULL OR source_id NOT IN (SELECT reference_key FROM reference_)").fetchone()
+    if _nosource:
+        fail.append(f"{_nosource} rows name no source of the reference table (source_id)")
+    _report = os.path.join(ROOT, "build", "content_report.csv")
+    if os.path.exists(_report):
+        _rep = list(csv.DictReader(open(_report, encoding="utf-8", newline="")))
+        for _check, _where in (("sign_vs_direction", "sign_conflict=1"), ("same_result_two_tables", "also_listed_under IS NOT NULL")):
+            _a = {r["row_id"] for r in _rep if r["check"] == _check}
+            _b = {r[0] for r in con.execute(f"SELECT row_id FROM evidence WHERE {_where}")}
+            if _a != _b:
+                warn.append(f"the content report and the build disagree about {_check}: {len(_a)} and {len(_b)} rows")
     csv_rows = 0
     for f in tables:
         with open(f, newline="", encoding="utf-8-sig") as fh:
@@ -189,6 +207,17 @@ if os.path.exists(man_path):
                             columns=["row_id"]).column("row_id").to_pylist()
         if len(ids) != len(set(ids)):
             fail.append("row_id is not unique in parquet/slim_all.parquet")
+        _src = files.get("sources") or {}
+        _sp = os.path.join(build_dir, _src.get("path") or "parquet/sources.parquet")
+        if not os.path.exists(_sp):
+            fail.append("parquet/sources.parquet is missing")
+        else:
+            _known = pq.read_table(_sp, columns=["source_id", "rows"]).to_pylist()
+            _used = {}
+            for _i in pq.read_table(os.path.join(build_dir, "parquet", "slim_all.parquet"), columns=["source_id"]).column("source_id").to_pylist():
+                _used[_i] = _used.get(_i, 0) + 1
+            if len(_known) != len({x["source_id"] for x in _known}) or {x["source_id"]: x["rows"] for x in _known} != _used:
+                fail.append("parquet/sources.parquet does not list exactly the sources of the evidence rows with their row counts")
         for group in ("slim", "detail"):
             for aid, meta_ in files.get(group, {}).items():
                 real = pq.read_metadata(os.path.join(build_dir, meta_["path"])).num_rows

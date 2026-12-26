@@ -531,3 +531,32 @@ OVERRIDES = {
 "oxygen_saturation_blood": {},
 "lactate_blood_plasma": {},
 }
+
+
+# Analytes whose rows measure more than one form of the analyte under one heading. The rows stay
+# together and keep their verdicts; each only carries the form it names (measurand_variant), so a
+# reader can filter on it. `columns` are read in order, and the first that names a form decides;
+# within a column the first matching pattern wins. A row that names no form, or names one only to
+# say it is not reported, is "not_specified": nothing is inferred. An analyte without an entry
+# here has no forms.
+VARIANTS = {
+"troponin_serum": dict(
+ label="Troponin form",
+ columns=["Analyte", "Platform/Brand/Method"],
+ forms=[
+  ("Troponin I and T", r"c?tn ?i\b.*c?tn ?t\b|c?tn ?t\b.*c?tn ?i\b|troponin i\b.*\b(?:troponin |(?:hs-?)?c?tn-?)t\b|troponin i ?(?:and|/) ?t\b"),
+  ("Troponin I", r"troponin \(?i\b|\b(?:hs-?)?c?tn-?i\b|\baccu-?tni\b"),
+  ("Troponin T", r"troponin \(?t\b|\b(?:hs-?)?c?tn-?t\b"),
+ ]),
+"inr_plasma": dict(
+ label="Reported as",
+ columns=["Analyte"],
+ forms=[
+  # a time of another test, or a constituent of the reagent, is not a form of the prothrombin time
+  ("not_specified", r"^partial thromboplastin|^ca2\+|seconds\)? and (?:pt|prothrombin time) ratio"),
+  ("Prothrombin time in seconds", r"\b(?:seconds?|sec)\b|\(s\)|, s\b"),
+  ("Prothrombin time ratio", r"\b(?:pt|prothrombin time) (?:prolongation )?\(?ratio\b|\bexpressed as (?:a )?(?:pt )?ratio\b"),
+  ("Prothrombin time in percent", r"percentage\b|\(%\)|% of normal|reported in %"),
+  ("INR", r"^(?!.*\b(?:not|no)\b)(?!pt ?(?:/|,) ?inr\b).*(?:\binr\b|international normali[sz]ed ratio)"),
+ ]),
+}

@@ -5,6 +5,7 @@
     |-- manifest.json                 schema version, files, row counts, byte sizes, columns
     |-- slim_all.parquet              every row, slim columns, sorted by analyte_id, interferent_id
     |-- slim/<analyte_id>.parquet     slim columns, one file per analyte
+    |-- sources.parquet               one row per distinct source: identifiers and reference text
     `-- detail/<analyte_id>.parquet   row_id + every source column (snake_case), one file per analyte
 
 Why Parquet: the evidence text is highly repetitive, so a columnar, dictionary-encoded,
@@ -16,7 +17,10 @@ to record the Parquet column name of every source column in the data dictionary)
 """
 import json, os, re, shutil
 
-SCHEMA_VERSION = "1.2"          # 1.1: abs_change, abs_unit, abs_change_source; 1.2: abs_change_std, abs_unit_std
+# 1.1: abs_change, abs_unit, abs_change_source; 1.2: abs_change_std, abs_unit_std;
+# 1.3: sign_conflict, change_in_words, measurand_variant, also_listed_under, source_id; in detail
+#      also_listed_rows, doi_printed, identifier_note; sources.parquet; data_version in the manifest
+SCHEMA_VERSION = "1.3"
 ZSTD_LEVEL = 19                 # decompression speed does not depend on the level
 ROW_GROUP_ANALYTE = 10_000      # rows per row group in per-analyte files
 ROW_GROUP_ALL = 8_192           # rows per row group in slim_all (sorted, so filters prune)
@@ -158,6 +162,11 @@ SLIM_FIELDS = [
     ("reference_status", "string"),
     ("reference_origin", "string"),
     ("has_effect_data", "bool"),
+    ("sign_conflict", "bool"),
+    ("change_in_words", "bool"),
+    ("measurand_variant", "string"),
+    ("also_listed_under", "string"),
+    ("source_id", "string"),
     ("source_file", "string"),
     ("source_row", "int32"),
 ]
@@ -168,6 +177,19 @@ DETAIL_DERIVED = [
     ("analyte_id", "string"),
     ("interferent_id", "string"),
     ("reference_full_resolved", "string"),
+    ("also_listed_rows", "string"),
+    ("doi_printed", "string"),
+    ("identifier_note", "string"),
+]
+
+# one row per distinct source (slim.source_id)
+SOURCE_FIELDS = [
+    ("source_id", "string"),
+    ("doi", "string"),
+    ("pmid", "string"),
+    ("reference_full", "string"),
+    ("citation", "string"),
+    ("rows", "int32"),
 ]
 
 
@@ -183,9 +205,10 @@ def _table(pa, fields, rows):
     return pa.table(cols)
 
 
-def write(rows_out, analytes, build_dir, header):
+def write(rows_out, analytes, build_dir, header, sources=(), data_version=None):
     """rows_out: {analyte_folder: [record, ...]} as produced by build_dataset.py
     analytes: registry.ANALYTES; header: the 29 source column names in order.
+    sources: one record per distinct source; data_version: see dataversion.py.
     Returns the manifest dict, or None when pyarrow is not installed."""
     try:
         import pyarrow as pa
@@ -227,9 +250,10 @@ def write(rows_out, analytes, build_dir, header):
         "schema_version": SCHEMA_VERSION,
         "compression": f"zstd-{ZSTD_LEVEL}",
         "row_count": 0,
+        "data_version": data_version,
         "slim_columns": [{"name": n, "type": t} for n, t in SLIM_FIELDS],
         "detail_columns": [{"name": n, "type": t} for n, t in detail_fields],
-        "files": {"slim_all": None, "slim": {}, "detail": {}},
+        "files": {"slim_all": None, "slim": {}, "detail": {}, "sources": None},
     }
     every = []
     for folder in sorted(rows_out):
@@ -247,7 +271,10 @@ def write(rows_out, analytes, build_dir, header):
         for r in sorted(rows, key=lambda r: r["row_id"]):
             d = {"row_id": r["row_id"], "analyte_id": r["analyte_id"],
                  "interferent_id": r["interferent_id"],
-                 "reference_full_resolved": r.get("reference_full")}
+                 "reference_full_resolved": r.get("reference_full"),
+                 "also_listed_rows": r.get("also_listed_rows"),
+                 "doi_printed": r.get("doi_printed"),
+                 "identifier_note": r.get("identifier_note")}
             for c in header:
                 d[parquet_name(c)] = r["verbatim"].get(c, "")
             drows.append(d)
@@ -263,6 +290,11 @@ def write(rows_out, analytes, build_dir, header):
     manifest["files"]["slim_all"] = {"path": "parquet/slim_all.parquet", "rows": len(every),
                                      "bytes": b, "sorted_by": ["analyte_id", "interferent_id", "row_id"]}
     manifest["row_count"] = len(every)
+
+    src = sorted(sources, key=lambda x: x["source_id"])
+    b = write_file(_table(pa, SOURCE_FIELDS, src), os.path.join(tmp, "sources.parquet"), ROW_GROUP_ANALYTE)
+    manifest["files"]["sources"] = {"path": "parquet/sources.parquet", "rows": len(src), "bytes": b,
+                                    "sorted_by": ["source_id"]}
 
     with open(os.path.join(tmp, "manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2, ensure_ascii=False)

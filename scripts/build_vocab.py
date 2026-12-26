@@ -62,6 +62,18 @@ def _check_registry():
                                  f"(regex, interferent key) pair")
                 elif r_[1] not in R.CANON.get(a, {}):
                     probs.append(f"OVERRIDES['{a}']['{t}'] points to unknown key '{r_[1]}'")
+    # forms of an analyte (troponin I and T): an entry for an analyte that is no longer registered is ignored
+    for a, v in getattr(R, "VARIANTS", {}).items():
+        if a not in R.ANALYTES: continue
+        if not (isinstance(v, dict) and v.get("label") and v.get("columns") and v.get("forms")):
+            probs.append(f"VARIANTS['{a}'] must have 'label', 'columns' and 'forms'")
+            continue
+        for f_ in v["forms"]:
+            try:
+                assert isinstance(f_, tuple) and len(f_) == 2 and f_[0]
+                re.compile(f_[1])
+            except (AssertionError, TypeError, re.error):
+                probs.append(f"VARIANTS['{a}'] contains {f_!r}, which is not a (name, regex) pair")
     if probs:
         raise SystemExit("\nBUILD STOPPED: scripts/registry.py is not consistent:\n"
                          + "".join(f"  - {p}\n" for p in probs))

@@ -13,7 +13,7 @@
 | Evidence tables (CSV) | 159 |
 | Evidence rows | 12,470 |
 | Rows with a numeric effect size | 7,074 |
-| Distinct references | 899 |
+| Distinct references | 896 |
 | Rows with a DOI or PubMed ID | 7,937 |
 
 ## Analytes
@@ -57,7 +57,8 @@ c-led-database/
     |   |-- manifest.json        schema version, files, row counts, byte sizes, columns
     |   |-- slim_all.parquet     every row, slim columns, sorted by analyte and interferent
     |   |-- slim/<analyte_id>.parquet    table, filter and chart columns, per analyte
-    |   `-- detail/<analyte_id>.parquet  every source column, sorted by row_id, per analyte
+    |   |-- detail/<analyte_id>.parquet  every source column, sorted by row_id, per analyte
+    |   `-- sources.parquet      one row per distinct source: identifiers and reference text
     |-- analytes.json interferents.json stats.json   small registries, also published
     |-- cled.sqlite              internal: feeds the docs and the checks, never published
     `-- slim/, evidence/, evidence_slim.json   legacy JSON, never published
@@ -115,8 +116,10 @@ The site publishes only the **web deploy set**: `build/parquet/` plus `analytes.
 
 - **Engine.** Any Parquet reader works. This site uses hyparquet, a small JavaScript reader, because DuckDB-WASM is a download of about 8 MB before the first query; DuckDB-WASM remains a good choice for ad-hoc SQL over the same files. Parquet is columnar and zstd-compressed, so a query fetches only the columns and row groups it needs over HTTP range requests: a row count reads only the file footer, and opening one evidence row reads one row group of the detail file.
 - **Which file.** Overview and cross-analyte views: `slim_all.parquet`. An analyte page: `slim/<analyte_id>.parquet`. The row drawer or a row permalink: `detail/<analyte_id>.parquet` joined on `row_id`. `manifest.json` lists every file, so the site never hard-codes analyte ids.
-- **Facets.** Filter on `analyte_id`, `interferent_id`, `concept`, `direction`, and the four appraisal fields. Never filter on the verbatim `Analyte` or `Interferent` text: the same cause is worded many different ways across papers, which is exactly what `interferent_synonyms.csv` resolves.
+- **Facets.** Filter on `analyte_id`, `interferent_id`, `concept`, `direction`, `measurand_variant` (troponin I or T, an INR or a time in seconds) and the four appraisal fields. Never filter on the verbatim `Analyte` or `Interferent` text: the same cause is worded many different ways across papers, which is exactly what `interferent_synonyms.csv` resolves.
 - **Cross-analyte view.** `concept` is shared across analytes, so "show every analyte affected by hemolysis" is one query on `concept='hemolysis'`.
+- **Independent sources.** `source_id` is one key per article, whichever identifier a row carries; count its distinct values before you call a finding consistent. `also_listed_under` names the causes under which the same numbers of the same source stand in another table: possible repeats, not removed and not excluded from any count.
+- **Direction against sign.** `sign_conflict` is true where the stated direction and the sign of the percent change contradict each other. Neither is corrected; leave those rows out of anything that reads the sign or the direction, and say how many you left out.
 - **Search.** Match the user's words against `interferent_canonical`, `interferent_verbatim`, `platform`, `analyzer` and `sample_type` in `slim_all.parquet`; search the long verbatim text in `detail/` only for the analyte in view.
 - **Custom APS.** Each row carries `pct_change` (percent, signed) and the analyte's `aps_percent`, plus `exceeds_aps` precomputed for the selected APS. To honour a user-supplied APS, recompute `abs(pct_change) > user_aps` client-side. A row whose `pct_change` is null cannot be judged against any APS; do not substitute the `aps_verdict` string, which is the wording of the extraction and not a calculation. For an absolute APS, compare `abs(abs_change_std)` with it: that column holds the change in the analyte's reporting unit (`abs_unit_std`), converted where the conversion is exact; `abs_change` and `abs_unit` keep the value as read from the source.
 - **Charts.** Only 7,074 of 12,470 rows (56%) carry a numeric effect size, because many sources report an effect only in words or only in absolute units. Use the `plottable` flag to decide whether to draw: render a chart from the plottable subset and show the remainder as an evidence list. Never treat a missing value as zero.

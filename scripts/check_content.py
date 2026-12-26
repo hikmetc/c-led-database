@@ -39,7 +39,7 @@ import collections, csv, json, os, re, sqlite3, sys, traceback, unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from textrules import (author_missing, change_conflict, cited_author, comparator_arm, direction_conflict,  # noqa: E402
-                       modelled_value, percent as number, plain, result_key, secondary_source, squash)
+                       modelled_value, percent as number, plain, result_source, same_result_groups, secondary_source, squash)
 # the same rules as criteria 11 to 15, 18 and 19 of the inclusion screening (screening.py)
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 DB = os.path.join(ROOT, "build", "cled.sqlite")
@@ -82,7 +82,7 @@ def main():
         if r["doi"] and r["reference_full"]:
             by_ref[plain(r["reference_full"])[:160]].add(r["doi"].lower())
 
-    results = collections.defaultdict(list)          # one result of one source -> the rows that state it
+    results = []                                     # every row with its source and its numbers
     for r in rows:
         c = raw(r)
         doi_cell = (c.get("doi") or "").strip()
@@ -124,14 +124,11 @@ def main():
             add("modelled_value", r, f"the row's text says \"{hit}\"")
 
         base, final, pc = (squash(c.get(k)) for k in ("Baseline analyte concentration", "Final analyte concentration", "Percentage change (calculated)"))
-        source = (r["doi"] or "").lower() or plain(r["reference_full"])[:160]
         # the same measurement is worded differently from table to table, so it is recognised by
         # its numbers: the first number of the baseline, of the final value, and the change
-        key = result_key(source, base, final, pc)
-        if key:
-            results[(r["analyte_folder"],) + key].append((r, base, final, pc))
+        results.append(((r, base, final, pc), r["analyte_folder"], result_source(r["doi"], r["reference_full"]), base, final, pc))
 
-    for group in results.values():
+    for group in same_result_groups(results):
         tables = sorted({g["source_file"] for g, *_ in group})
         if len(tables) > 1:
             for g, base, final, pc in group:

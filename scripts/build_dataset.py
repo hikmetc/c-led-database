@@ -12,6 +12,7 @@ import parquet_export as PX
 import textrules
 from textrules import find_doi, aps_verdict, absolute_change
 import rowids as RID
+from dataversion import data_version
 
 DST   = ROOT
 META  = os.path.join(DST, "meta")
@@ -85,6 +86,10 @@ if os.path.exists(_ep):
     for _r in csv.DictReader(open(_ep, encoding="utf-8")):
         ENRICH[norm_pdf(_r["source_pdf"])] = _r
 
+CHANGE_COLUMNS = ["Percentage change (calculated)", "Percentage change (as reported)", "Absolute change (calculated)",
+                  "Absolute change (as reported)", "Magnitude of change (verbatim from source)"]
+VARIANT = getattr(R, "VARIANTS", {})
+
 HDR = None
 rows_out = collections.defaultdict(list)
 refs = {}
@@ -135,6 +140,7 @@ for a in sorted(R.TABLE_MAP):
                 cit_ident = bool(re.search(r"\b(18|19|20)\d{2}\b", cit)) and bool(
                     re.search(r"[A-Za-z]{4,}", re.sub(r"(?i)\b(file|pdf|project)\b", " ", cit)))
                 origin = "source_table"
+                doi_printed = id_note = None
                 if not doi and not pmid and pdfs:
                     _k = norm_pdf(pdfs[0])
                     _e = ENRICH.get(_k) or next(
@@ -146,10 +152,13 @@ for a in sorted(R.TABLE_MAP):
                         pmid = _e["pmid"] or None
                         ref_full = ref_full or (_e["reference_full"] or None)
                         origin = "enriched"
+                        id_note = (_e.get("resolution_method") or "").strip() or None
                 # identifiers the public record corrects (meta/identifier_corrections.csv): the cell
                 # of the table stays as printed; the derived DOI and PubMed ID are the registered ones
                 _c = textrules.correction_for(CORRECT, doi, blob)
                 if _c:
+                    if (_c["doi"] and _c["doi"] != doi) or (_c["pmid"] and _c["pmid"] != pmid):
+                        doi_printed, id_note = _c["printed_doi"].strip(), (_c["resolution_method"] or "").strip() or None
                     if _c["doi"] and _c["doi"] != doi:
                         doi, origin = _c["doi"], "corrected"
                     if _c["pmid"] and _c["pmid"] != pmid:
@@ -204,7 +213,14 @@ for a in sorted(R.TABLE_MAP):
                  "clinically_significant": appraisal(raw.get("Clinically significant effect?")),
                  "real_world": appraisal(raw.get("Real-world conditions reflected?")),
                  "doi": doi, "pmid": pmid, "reference_status": rstat,
-                 "reference_origin": origin,
+                 "reference_origin": origin, "doi_printed": doi_printed, "identifier_note": id_note,
+                 # direction and sign contradict each other: which of the two is right only the
+                 # source can say, so neither is changed (the rule is that of check_content.py)
+                 "sign_conflict": textrules.direction_conflict(rec_dir, pct),
+                 # no number the build can read, but the source does say something about the change
+                 "change_in_words": pct is None and abs_change is None and textrules.states_something(*(raw.get(c) for c in CHANGE_COLUMNS)),
+                 "measurand_variant": textrules.measurand_variant(VARIANT[a], raw) if a in VARIANT else None,
+                 "also_listed_under": None, "also_listed_rows": None, "source_id": None,      # set below, from all rows
                  "has_effect_data": bool(
                      rec_dir != "not_reported" or pct is not None or (
                          (raw.get("Magnitude of change (verbatim from source)") or "")
@@ -220,12 +236,34 @@ for a in sorted(R.TABLE_MAP):
                 stats[("verdict", verdict)] += 1
                 stats[("concept", rec["concept"])] += 1
                 if pct is not None: stats[("plottable", a)] += 1
-                rk = doi or (("pmid:" + pmid) if pmid else (ref_full or cit)[:200])
-                if rk and rk not in refs:
-                    refs[rk] = dict(reference_key=rk, doi=doi, pmid=pmid,
-                                    reference_full=ref_full, citation_example=cit,
-                                    pdf_path=pdf_rel, analytes=set())
-                if rk: refs[rk]["analytes"].add(a)
+
+# ---- one key per source, and the rows that state the same result --------------
+_all = [r for a in sorted(rows_out) for r in rows_out[a]]
+for r, key in zip(_all, textrules.source_keys([(r["doi"], r["pmid"], r["reference_full"], r["citation"]) for r in _all])):
+    r["source_id"] = key
+    if not key: continue
+    s = refs.setdefault(key, dict(source_id=key, doi=None, pmid=None, reference_full=None, citation=r["citation"],
+                                  pdf_path=None, analytes=set(), rows=0))
+    # the first row that carries an identifier or a reference text gives it to the source
+    s["doi"] = s["doi"] or r["doi"]
+    s["pmid"] = s["pmid"] or r["pmid"]
+    s["reference_full"] = s["reference_full"] or r["reference_full"]
+    s["pdf_path"] = s["pdf_path"] or r["pdf_path"]
+    s["analytes"].add(r["analyte_folder"]); s["rows"] += 1
+
+# Possible repeats: the numbers of one result of one source in two tables of an analyte. The rows
+# stay where they are and are counted as before; each only names the others.
+possible_repeats = 0
+for group in textrules.same_result_groups(
+        (r, r["analyte_folder"], textrules.result_source(r["doi"], r["reference_full"]),
+         r["verbatim"].get("Baseline analyte concentration"), r["verbatim"].get("Final analyte concentration"),
+         r["verbatim"].get("Percentage change (calculated)")) for r in _all):
+    if len({r["source_file"] for r in group}) < 2: continue
+    for r in group:
+        others = [o for o in group if o["source_file"] != r["source_file"]]
+        r["also_listed_under"] = "; ".join(sorted({o["interferent_id"] for o in others}))
+        r["also_listed_rows"] = "; ".join(sorted(o["row_id"] for o in others))
+        possible_repeats += 1
 
 for r in refs.values(): r["analytes"] = ";".join(sorted(r["analytes"]))
 
@@ -296,17 +334,24 @@ st = dict(
  references=len(refs),
  by_reference_status=dict(collections.Counter(
      r["reference_status"] for a in rows_out for r in rows_out[a])),
+ # rows with a derived note, so the methods page can state the numbers
+ possible_repeats=possible_repeats,
+ sign_conflicts=sum(1 for r in _all if r["sign_conflict"]),
+ change_in_words=sum(1 for r in _all if r["change_in_words"]),
+ corrected_identifiers=sum(1 for r in _all if r["reference_origin"] == "corrected"),
+ measurand_variants={a: dict(collections.Counter(r["measurand_variant"] for r in rows_out[a]).most_common())
+                     for a in sorted(VARIANT) if a in rows_out},
 )
 json.dump(st, open(os.path.join(BUILD, "stats.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 
 with open(os.path.join(META, "references.csv"), "w", newline="", encoding="utf-8") as fh:
-    w = csv.DictWriter(fh, fieldnames=["reference_key","doi","pmid","reference_full",
-                                       "citation_example","pdf_path","analytes"])
-    w.writeheader()
-    for r in sorted(refs.values(), key=lambda r: r["reference_key"]): w.writerow(r)
+    w = csv.writer(fh)
+    w.writerow(["reference_key", "doi", "pmid", "reference_full", "citation_example", "pdf_path", "analytes"])
+    for r in sorted(refs.values(), key=lambda r: r["source_id"]):
+        w.writerow([r[k] for k in ("source_id", "doi", "pmid", "reference_full", "citation", "pdf_path", "analytes")])
 
 # ---- Parquet web layer ------------------------------------------------------
-_manifest = PX.write(rows_out, R.ANALYTES, BUILD, HDR)
+_manifest = PX.write(rows_out, R.ANALYTES, BUILD, HDR, sources=refs.values(), data_version=data_version(ROOT, len(_all)))
 if _manifest:
     _pq = _manifest["files"]
     _tot = _pq["slim_all"]["bytes"] + sum(v["bytes"] for v in _pq["slim"].values()) \
@@ -334,7 +379,8 @@ CREATE TABLE evidence(
   realistic_concentration TEXT, design_appropriate TEXT, clinically_significant TEXT, real_world TEXT,
   doi TEXT, pmid TEXT, reference_status TEXT, reference_origin TEXT, has_effect_data INT,
   reference_full TEXT, citation TEXT,
-  source_pdf TEXT, pdf_path TEXT, source_file TEXT, source_row INT);
+  source_pdf TEXT, pdf_path TEXT, source_file TEXT, source_row INT,
+  sign_conflict INT, change_in_words INT, measurand_variant TEXT, also_listed_under TEXT, source_id TEXT);
 CREATE INDEX ix_ev_analyte ON evidence(analyte_id);
 CREATE INDEX ix_ev_inter ON evidence(interferent_id);
 CREATE INDEX ix_ev_concept ON evidence(concept);
@@ -360,7 +406,8 @@ EV = ["row_id","analyte_id","analyte_folder","interferent_id","concept","interfe
  "realistic_concentration","design_appropriate","clinically_significant","real_world",
  "doi","pmid","reference_status","reference_origin","has_effect_data",
  "reference_full","citation","source_pdf","pdf_path",
- "source_file","source_row"]
+ "source_file","source_row",
+ "sign_conflict","change_in_words","measurand_variant","also_listed_under","source_id"]
 batch, fts = [], []
 for a, rs in rows_out.items():
     for r in rs:
@@ -374,7 +421,7 @@ for a, rs in rows_out.items():
 cur.executemany(f"INSERT INTO evidence VALUES({','.join('?'*len(EV))})", batch)
 cur.executemany("INSERT INTO evidence_fts VALUES(?,?)", fts)
 cur.executemany("INSERT INTO reference_ VALUES(?,?,?,?,?,?,?)",
-  [(r["reference_key"],r["doi"],r["pmid"],r["reference_full"],r["citation_example"],
+  [(r["source_id"],r["doi"],r["pmid"],r["reference_full"],r["citation"],
     r["pdf_path"],r["analytes"]) for r in refs.values()])
 con.commit()
 cur.execute("VACUUM")

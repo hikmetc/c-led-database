@@ -31,6 +31,7 @@ for a in sorted(R.ANALYTES):
         aps_absolute_unit=default_aps(d)[2] or "",
         abs_unit=reporting_unit(d) or "",
         aps_note=d["aps_note"], synonyms=d["synonyms"],
+        variant_label=(getattr(R, "VARIANTS", {}).get(a) or {}).get("label", ""),
         interferent_count=len(ints), evidence_tables=len(tables), evidence_rows=rows)
     ana_rows.append(rec)
     # per-analyte analyte record

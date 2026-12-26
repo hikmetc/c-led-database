@@ -140,7 +140,8 @@ def gen(root, distributed):
      "    |   |-- manifest.json        schema version, files, row counts, byte sizes, columns",
      "    |   |-- slim_all.parquet     every row, slim columns, sorted by analyte and interferent",
      "    |   |-- slim/<analyte_id>.parquet    table, filter and chart columns, per analyte",
-     "    |   `-- detail/<analyte_id>.parquet  every source column, sorted by row_id, per analyte",
+     "    |   |-- detail/<analyte_id>.parquet  every source column, sorted by row_id, per analyte",
+     "    |   `-- sources.parquet      one row per distinct source: identifiers and reference text",
      "    |-- analytes.json interferents.json stats.json   small registries, also published",
      "    |-- cled.sqlite              internal: feeds the docs and the checks, never published",
      "    `-- slim/, evidence/, evidence_slim.json   legacy JSON, never published",
@@ -216,11 +217,17 @@ def gen(root, distributed):
      "`detail/<analyte_id>.parquet` joined on `row_id`. `manifest.json` lists every file, so the "
      "site never hard-codes analyte ids.",
      "- **Facets.** Filter on `analyte_id`, `interferent_id`, `concept`, `direction`, "
-     "and the four appraisal fields. Never filter on the verbatim `Analyte` or "
+     "`measurand_variant` (troponin I or T, an INR or a time in seconds) and the four appraisal fields. Never filter on the verbatim `Analyte` or "
      "`Interferent` text: the same cause is worded many different ways across papers, which is "
      "exactly what `interferent_synonyms.csv` resolves.",
      "- **Cross-analyte view.** `concept` is shared across analytes, so \"show every analyte "
      "affected by hemolysis\" is one query on `concept='hemolysis'`.",
+     "- **Independent sources.** `source_id` is one key per article, whichever identifier a row carries; count its "
+     "distinct values before you call a finding consistent. `also_listed_under` names the causes under which the same "
+     "numbers of the same source stand in another table: possible repeats, not removed and not excluded from any count.",
+     "- **Direction against sign.** `sign_conflict` is true where the stated direction and the sign of the percent change "
+     "contradict each other. Neither is corrected; leave those rows out of anything that reads the sign or the direction, "
+     "and say how many you left out.",
      "- **Search.** Match the user's words against `interferent_canonical`, "
      "`interferent_verbatim`, `platform`, `analyzer` and `sample_type` in `slim_all.parquet`; "
      "search the long verbatim text in `detail/` only for the analyte in view.",

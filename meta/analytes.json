@@ -14,6 +14,7 @@
     "abs_unit": "%",
     "aps_note": "1% is read as 1 percentage point of COHb saturation in several source studies.",
     "synonyms": "Carboxyhaemoglobin; COHb; COHb%; carboxyhemoglobin saturation",
+    "variant_label": "",
     "interferent_count": 27,
     "evidence_tables": 20,
     "evidence_rows": 1941
@@ -33,6 +34,7 @@
     "abs_unit": "ng/mL",
     "aps_note": "",
     "synonyms": "Digoxin, total; apparent digoxin",
+    "variant_label": "",
     "interferent_count": 28,
     "evidence_tables": 24,
     "evidence_rows": 4161
@@ -52,6 +54,7 @@
     "abs_unit": "INR",
     "aps_note": "",
     "synonyms": "INR; International Normalised Ratio; prothrombin time, PT",
+    "variant_label": "Reported as",
     "interferent_count": 24,
     "evidence_tables": 19,
     "evidence_rows": 3669
@@ -71,6 +74,7 @@
     "abs_unit": "mmol/L",
     "aps_note": "https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     "synonyms": "",
+    "variant_label": "",
     "interferent_count": 19,
     "evidence_tables": 20,
     "evidence_rows": 629
@@ -90,6 +94,7 @@
     "abs_unit": "%",
     "aps_note": "",
     "synonyms": "",
+    "variant_label": "",
     "interferent_count": 23,
     "evidence_tables": 23,
     "evidence_rows": 268
@@ -109,6 +114,7 @@
     "abs_unit": "mmHg",
     "aps_note": "",
     "synonyms": "pCO2; PCO2; pCO₂; paCO2",
+    "variant_label": "",
     "interferent_count": 9,
     "evidence_tables": 8,
     "evidence_rows": 135
@@ -128,6 +134,7 @@
     "abs_unit": "pH",
     "aps_note": "pH is measured in absolute units; several source studies use an allowable difference of 0.02-0.04 pH units instead of a percentage.",
     "synonyms": "blood pH; arterial pH",
+    "variant_label": "",
     "interferent_count": 11,
     "evidence_tables": 10,
     "evidence_rows": 172
@@ -147,6 +154,7 @@
     "abs_unit": "mmHg",
     "aps_note": "",
     "synonyms": "pO2; PO2; paO2; PaO2",
+    "variant_label": "",
     "interferent_count": 13,
     "evidence_tables": 13,
     "evidence_rows": 512
@@ -166,6 +174,7 @@
     "abs_unit": "mmol/L",
     "aps_note": "",
     "synonyms": "Potassium; K+; serum potassium; plasma potassium (comparison arms)",
+    "variant_label": "",
     "interferent_count": 12,
     "evidence_tables": 12,
     "evidence_rows": 304
@@ -185,6 +194,7 @@
     "abs_unit": "ng/L",
     "aps_note": "",
     "synonyms": "cTnI; cTnT; hs-cTnI; hs-cTnT; high-sensitivity cardiac troponin",
+    "variant_label": "Troponin form",
     "interferent_count": 11,
     "evidence_tables": 10,
     "evidence_rows": 679
