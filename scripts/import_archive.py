@@ -37,6 +37,8 @@ Options
   --screen                apply the automatic rejection criteria (scripts/screening.py): rows that
                           fail are left out and archived, with the reason, in meta/rejected_rows.csv
   --reject-json FILE      leave out exactly the rows listed in FILE (written by the manager app)
+  --correct-json FILE     cells the build could not read, with the values to write instead:
+                          [{"row", "column", "value"}] (written by the manager app)
 """
 import argparse, csv, datetime, difflib, glob, importlib.util, io, json, os, re, shutil, subprocess, sys
 
@@ -44,10 +46,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 REGISTRY = os.path.join(HERE, "registry.py")
 csv.field_size_limit(10 ** 7)
+sys.path.insert(0, HERE)
+import textrules as TR  # noqa: E402  (which cells the build can read)
 
 
 class Stop(Exception):
     """A problem the user has to resolve. Nothing has been changed when it is raised early."""
+
+
+class NoRows(Stop):
+    """An extraction table that holds its header only: the search found no evidence."""
 
 
 def say(msg=""):
@@ -75,6 +83,26 @@ def changed_files():
     return [n for n in names if n.strip()]
 
 
+# what the build writes: meta/, the two top-level documents, and the per-analyte documents beside
+# the database folders. An evidence table, a script or any other file is never one of these.
+GENERATED = re.compile(r"^(?:meta/(?:analytes\.(?:csv|json)|data_dictionary\.(?:csv|json)|file_index\.csv|interferent_synonyms\.csv|"
+                       r"interferents\.(?:csv|json)|known_gaps\.csv|references\.csv|table_index\.csv)"
+                       r"|README\.md|STRUCTURE\.md|(?P<a>[^/]+)/(?P=a)(?:\.md|_analyte\.csv|_interferent_list\.csv))$")
+# Not in that list on purpose: meta/row_ids.csv (the ledger of permanent ids is data, committed with
+# the tables), meta/rejected_rows.csv, removed_rows.csv, references_enriched.csv,
+# identifier_corrections.csv, pdf_issues.csv, rename_map.csv, zenodo.json (kept by hand or by the manager).
+
+
+def import_files(folder, dest_name):
+    """The files an import of this table changes itself; everything else it changes is generated."""
+    return {"scripts/registry.py", f"{folder}/database/{dest_name}", "meta/rejected_rows.csv", "meta/removed_rows.csv", "meta/row_ids.csv"}
+
+
+def foreign_files(own):
+    """Changed files that are neither in `own` nor written by the build: somebody else's work."""
+    return sorted(f for f in changed_files() if f not in own and not GENERATED.match(f))
+
+
 def norm(s):
     return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
 
@@ -100,6 +128,11 @@ def load_registry(path=REGISTRY):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def decimal(text):
+    """A number as people write it: "2.5" or "2,5"."""
+    return float(str(text).strip().replace(",", ".").rstrip("% "))
 
 
 def ask(prompt, default=None, interactive=True):
@@ -146,10 +179,39 @@ def resolve_source(path, table=None):
     table = os.path.abspath(os.path.expanduser(table))
     if not os.path.isfile(table):
         raise Stop(f"extraction table not found: {table}")
-    params = {}
-    if run_dir and os.path.exists(os.path.join(run_dir, "00_parameters.json")):
-        params = json.load(open(os.path.join(run_dir, "00_parameters.json"), encoding="utf-8"))
-    return run_dir, table, params
+    return run_dir, table, read_params(run_dir) if run_dir else clean_params({})
+
+
+def clean_params(params):
+    """The record of a run (00_parameters.json) in the shape the callers expect: whatever is
+    missing, null or of another type is an empty entry, so one odd file breaks nothing."""
+    params = dict(params) if isinstance(params, dict) else {}
+    for k in ("aps", "scope", "folder", "stages"):
+        if not isinstance(params.get(k), dict):
+            params[k] = {}
+    for k in ("analyte", "interferent", "run_id", "created"):
+        if params.get(k) is not None and not isinstance(params[k], str):
+            params[k] = None
+    for k in ("analyte_original", "interferent_original"):
+        if params["scope"].get(k) is not None and not isinstance(params["scope"][k], str):
+            params["scope"][k] = None
+    if not isinstance(params["folder"].get("topic"), str):
+        params["folder"].pop("topic", None)
+    aps = params["aps"].get("percent")
+    if isinstance(aps, bool) or not isinstance(aps, (int, float)):
+        try:
+            params["aps"]["percent"] = decimal(aps) if isinstance(aps, str) else None
+        except ValueError:
+            params["aps"]["percent"] = None
+    return params
+
+
+def read_params(run_dir):
+    """The record of a run folder, always usable; {} entries when it is missing or damaged."""
+    try:
+        return clean_params(json.load(open(os.path.join(run_dir, "00_parameters.json"), encoding="utf-8")))
+    except (OSError, ValueError):
+        return clean_params({})
 
 
 def read_table(path, header):
@@ -158,7 +220,7 @@ def read_table(path, header):
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as e:
         raise Stop(f"{os.path.basename(path)} is not valid UTF-8: {e}")
-    rows = list(csv.reader(text.splitlines(keepends=True)))
+    rows = [r for r in csv.reader(io.StringIO(text, newline="")) if r]        # a blank line is not a row
     if not rows:
         raise Stop(f"{os.path.basename(path)} is empty")
     if rows[0] != header:
@@ -169,8 +231,35 @@ def read_table(path, header):
                    "  (same columns in a different order also count as different)")
     data = [r for r in rows[1:] if any((v or "").strip() for v in r)]
     if not data:
-        raise Stop(f"{os.path.basename(path)} has a header but no rows")
+        raise NoRows(f"{os.path.basename(path)} has a header but no rows")
+    # a cell too many or too few puts every value after it into the wrong column
+    uneven = [p for p in TR.table_problems(header, rows[1:]) if p["column"] is None]
+    if uneven:
+        raise Stop(f"{os.path.basename(path)}: " + "; ".join(TR.problem_lines(uneven, 5)) + ". The values of "
+                   f"{'this row' if len(uneven) == 1 else 'these rows'} would stand in the wrong columns. Correct the table in the archive "
+                   "(or let a research session write it again), then import it.")
     return text, len(data)
+
+
+def cell_problems(text, header, skip=()):
+    """Cells of a table (its text) that the build would read wrongly; `skip`: rows that are not taken."""
+    rows = [r for r in csv.reader(io.StringIO(text, newline="")) if r]
+    return [p for p in TR.table_problems(header, rows[1:]) if p["row"] not in skip]
+
+
+def corrected_text(text, header, corrections):
+    """The table with the given cells replaced. Only a cell the build cannot read may be replaced."""
+    if not corrections:
+        return text
+    rows = [r for r in csv.reader(io.StringIO(text, newline="")) if r]
+    allowed = {(p["row"], p["column"]) for p in TR.table_problems(header, rows[1:])}
+    for c in corrections:
+        if (int(c["row"]), c["column"]) not in allowed:
+            raise Stop("a correction points to a cell that needs none; open the run again")
+        rows[int(c["row"])][header.index(c["column"])] = str(c["value"]).strip()
+    buf = io.StringIO(newline="")
+    csv.writer(buf).writerows(rows)
+    return buf.getvalue()
 
 
 # ----------------------------------------------------------------------------- registry edits
@@ -244,7 +333,7 @@ def decide_analyte(R, args, params, table_name, interactive):
         system=need(args.system, "System / specimen (e.g. Serum)"),
         kind_of_property=need(args.kind_of_property, "Kind of property (e.g. Substance concentration)"),
         unit=need(args.unit, "Unit (e.g. mmol/L)"),
-        aps_percent=float(aps if aps is not None else ask("APS in percent (e.g. 1.8)", interactive=interactive)),
+        aps_percent=decimal(aps if aps is not None else ask("APS in percent (e.g. 1.8)", interactive=interactive)),
         aps_note="",
         synonyms=args.synonyms if args.synonyms is not None else ask("Synonyms, separated by ';' (may be empty)", "", interactive),
     )
@@ -310,15 +399,18 @@ def main():
     ap.add_argument("--concept")
     for f in ("prefix", "component", "system", "kind-of-property", "unit", "synonyms"):
         ap.add_argument("--" + f)
-    ap.add_argument("--aps", type=float)
+    ap.add_argument("--aps", type=decimal)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--no-push", action="store_true")
     ap.add_argument("--commit-only", action="store_true",
                     help="commit locally without asking, but do not push (used by the manager app)")
+    ap.add_argument("--write-only", action="store_true",
+                    help="write the table and its registry entries and stop there: no build, no commit, no undo (the manager app does these once for several runs)")
     ap.add_argument("--allow-duplicate-cause", action="store_true")
     ap.add_argument("--screen", action="store_true")
     ap.add_argument("--reject-json")
+    ap.add_argument("--correct-json")
     ap.add_argument("--add-only", action="store_true",
                     help="only add rows: a table that is there keeps every row it has, and the rows of this run are added to it")
     ap.add_argument("--leave-out-json", help="with --add-only: numbers of rows that are not taken because their article is in the database already")
@@ -336,6 +428,8 @@ def main():
     run_dir, table, params = resolve_source(args.path, args.table)
     text, n_rows = read_table(table, header)
     src_name = os.path.basename(table)
+    corrections = json.load(open(args.correct_json, encoding="utf-8")) if args.correct_json else []
+    text = corrected_text(text, header, corrections)
 
     # One table per run: versions (_v2, _v3) replace each other under one stable file name, so
     # the row ids of a run do not change when a newer version of its table is imported.
@@ -353,7 +447,6 @@ def main():
     if args.reject_json:
         rejected = json.load(open(args.reject_json, encoding="utf-8"))
     elif args.screen:
-        sys.path.insert(0, HERE)
         import screening
         src_rows = list(csv.DictReader(io.StringIO(text, newline="")))
         info = dict(new_analyte or R.ANALYTES[folder], folder=folder)
@@ -375,6 +468,9 @@ def main():
         added = sum(1 for i in range(1, len(all_rows)) if i not in gone and any((v or "").strip() for v in all_rows[i]))
         if not added:
             raise Stop("no row of this run is new, so there is nothing to add")
+    unread = cell_problems(text, header, {int(r["row"]) for r in rejected} | {int(i) for i in leave_out})
+    if unread:
+        raise Stop(f"{src_name} has {len(unread)} cell(s) the database cannot read:\n  " + "\n  ".join(TR.problem_lines(unread)))
     if rejected or leave_out:
         # numbered as the screening numbers them (csv.DictReader): a blank line is not a row
         all_rows = [row for row in csv.reader(io.StringIO(text, newline="")) if row]
@@ -408,7 +504,7 @@ def main():
         if old_text.replace("\r\n", "\n") == text.replace("\r\n", "\n"):
             say(f"Nothing to do: {folder}/database/{dest_name} already holds exactly this table.")
             return 0
-        old_rows = sum(1 for r in list(csv.reader(old_text.splitlines(keepends=True)))[1:] if any((v or "").strip() for v in r))
+        old_rows = sum(1 for r in list(csv.reader(io.StringIO(old_text, newline="")))[1:] if any((v or "").strip() for v in r))
 
     same_cause = [] if new_analyte else [t for t, k in R.TABLE_MAP[folder].items() if k == key and t != dest_name]
     run_aps = params.get("aps", {}).get("percent")
@@ -423,6 +519,10 @@ def main():
         say(f"  left out         : {len(leave_out)} rows whose article or result is in the database already")
     else:
         say(f"  rows             : {n_rows}" + (f"   (replaces {old_rows} rows of the current version)" if updating else ""))
+    if corrections:
+        say(f"  corrected cells  : {len(corrections)} (the archive keeps its own text)")
+        for c in corrections[:20]:
+            say(f"      row {int(c['row']):4d}: {c['column']} = \"{str(c['value'])[:60]}\"")
     if rejected_entries:
         by = {}
         for e in rejected_entries:
@@ -468,18 +568,32 @@ def main():
         return 0
 
     # ---- from here on files change; a clean tree makes a failed import fully reversible
-    if changed_files():
+    if changed_files() and not args.write_only:
         raise Stop("the repository has uncommitted changes. Commit or discard them first, so that a failed import can be undone cleanly.")
     before = json.load(open(os.path.join(ROOT, "build", "stats.json"), encoding="utf-8")) if os.path.exists(os.path.join(ROOT, "build", "stats.json")) else {}
 
+    own = import_files(folder, dest_name)
+
     def undo(reason):
+        # only what this import changed: a file somebody else changed meanwhile stays as it is
         say(f"\n{reason}\nUndoing every change of this import ...")
-        git("reset", "-q", "--hard", "HEAD")              # staged changes too
-        for name in git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
-            if name:
-                os.remove(os.path.join(ROOT, name))
+        kept = foreign_files(own)
+        git("reset", "-q")                                # staged changes too
+        tracked = set(git("ls-files", "-z").split("\0"))
+        for name in changed_files():
+            if name in kept:
+                continue
+            if name in tracked:
+                git("checkout", "HEAD", "--", name)
+            else:
+                path = os.path.join(ROOT, name)
+                os.remove(path)
+                d = os.path.dirname(path)
+                while d != ROOT and os.path.isdir(d) and not os.listdir(d):      # folders this import created
+                    os.rmdir(d)
+                    d = os.path.dirname(d)
         run([sys.executable, os.path.join(HERE, "build_all.py")], env=build_env, capture_output=True)
-        say("The repository is back to its last commit.")
+        say("The files of this import are back to the last commit." + (" Left as they are, changed by something else meanwhile: " + ", ".join(kept[:6]) if kept else ""))
 
     build_env = dict(os.environ, CLED_ROOT=ROOT, CLED_REQUIRE_PARQUET="1", CLED_DISTRIBUTION="1")
     try:
@@ -517,7 +631,6 @@ def main():
         with open(dest, "w", encoding="utf-8", newline="") as fh:      # UTF-8 without BOM
             fh.write(text)
         if rejected_entries:
-            sys.path.insert(0, HERE)
             import screening
             screening.archive_rejected(ROOT, header, rejected_entries)
 
@@ -529,6 +642,10 @@ def main():
         if not os.path.exists(dest):
             raise Stop("no row of this table carries any evidence (all 11 data fields are empty in every row), so there is nothing to import")
 
+        if args.write_only:
+            imported = sum(1 for r in csv.reader(open(dest, encoding="utf-8", newline="")) if any((v or "").strip() for v in r)) - 1
+            say(f"WRITTEN {folder}/database/{dest_name}: {imported} rows")
+            return 0
         say("Rebuilding the data layer and validating it (about half a minute) ...")
         r = run([sys.executable, os.path.join(HERE, "build_all.py")], env=build_env, capture_output=True)
         if r.returncode != 0 or "all checks passed" not in r.stdout:
@@ -542,10 +659,13 @@ def main():
         for line in r.stdout.splitlines()[:6]:
             say("  " + line.strip())
     except Stop as e:
+        if args.write_only:
+            raise                                            # who asked for this undoes it
         undo(f"IMPORT FAILED: {e}")
         return 1
     except Exception as e:                                   # never leave a half-finished import
-        undo(f"IMPORT FAILED with an unexpected error: {e!r}")
+        if not args.write_only:
+            undo(f"IMPORT FAILED with an unexpected error: {e!r}")
         raise
 
     after = json.load(open(os.path.join(ROOT, "build", "stats.json"), encoding="utf-8"))
@@ -557,7 +677,11 @@ def main():
     say(f"  evidence rows in the database: {before.get('generated_rows', '?')} -> {after['generated_rows']}")
     say(f"  analytes: {len(before.get('by_analyte', {})) or '?'} -> {len(after['by_analyte'])}")
     say("\nChanged files:")
-    git("add", "-A")
+    other = foreign_files(own)
+    if other:
+        undo(f"IMPORT FAILED: a file that is not part of the import changed while it ran (for example {other[0]}).")
+        return 1
+    git("add", "-A", "--", *changed_files())
     say("  " + git("diff", "--cached", "--stat").strip().replace("\n", "\n  "))
     bad = [f for f in git("diff", "--cached", "--name-only").splitlines()
            if re.search(r"\.(pdf|xlsx|numbers|sqlite|parquet)$", f, re.I) or f.startswith("build/")]

@@ -51,7 +51,7 @@ Nothing here changes a file. `screen()` returns a verdict per row; the importer 
 app apply it after the user has confirmed, and archive every rejected row with its reasons in
 meta/rejected_rows.csv.
 """
-import csv, json, os, re, urllib.error, urllib.parse, urllib.request
+import collections, concurrent.futures, csv, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import textrules as TR  # noqa: E402
@@ -255,18 +255,35 @@ def duplicate_key(row):
                                                                  re.sub(r"\s+", " ", row.get("Citation") or "").strip())
 
 
+_TABLES = {}                 # {path: (stamp, [(row number, duplicate key, result key, PMID, DOI)])}
+
+
+def _table_index(path):
+    """What the comparison with other tables needs of one table. A table is read once and kept
+    until its file changes, so screening every table of an analyte does not read them all again
+    for each one."""
+    st = os.stat(path)
+    stamp = (st.st_mtime_ns, st.st_size)
+    if _TABLES.get(path, (None,))[0] != stamp:
+        with open(path, encoding="utf-8-sig", newline="") as fh:
+            _TABLES[path] = (stamp, [(i, duplicate_key(r), row_result_key(r), row_pmid(r), row_doi(r)) for i, r in enumerate(csv.DictReader(fh), 1)])
+    return _TABLES[path][1]
+
+
+def _other_tables(root, analyte_folder, exclude_file):
+    base = os.path.join(root, analyte_folder, "database")
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(base)):
+            if name.endswith(".csv") and name != exclude_file:
+                yield name, _table_index(os.path.join(base, name))
+
+
 def existing_keys(root, analyte_folder, exclude_file=None):
     """Duplicate keys of every row already in the analyte's tables -> where it is."""
     out = {}
-    base = os.path.join(root, analyte_folder, "database")
-    if not os.path.isdir(base):
-        return out
-    for name in sorted(os.listdir(base)):
-        if not name.endswith(".csv") or name == exclude_file:
-            continue
-        with open(os.path.join(base, name), encoding="utf-8-sig", newline="") as fh:
-            for i, r in enumerate(csv.DictReader(fh), 1):
-                out.setdefault(duplicate_key(r), f"{name}, row {i}")
+    for name, rows in _other_tables(root, analyte_folder, exclude_file):
+        for i, key, _, _, _ in rows:
+            out.setdefault(key, f"{name}, row {i}")
     return out
 
 
@@ -306,58 +323,93 @@ def row_result_key(row):
 def existing_results(root, analyte_folder, exclude_file=None):
     """For the analyte's other tables: {result key: "table, row n"} and {PMID: {DOI, ...}}."""
     results, pmids = {}, {}
-    base = os.path.join(root, analyte_folder, "database")
-    if not os.path.isdir(base):
-        return results, pmids
-    for name in sorted(os.listdir(base)):
-        if not name.endswith(".csv") or name == exclude_file:
-            continue
-        with open(os.path.join(base, name), encoding="utf-8-sig", newline="") as fh:
-            for i, r in enumerate(csv.DictReader(fh), 1):
-                k = row_result_key(r)
-                if k:
-                    results.setdefault(k, f"{name}, row {i}")
-                pm, doi = row_pmid(r), row_doi(r)
-                if pm and doi:
-                    pmids.setdefault(pm, set()).add(doi.lower())
+    for name, rows in _other_tables(root, analyte_folder, exclude_file):
+        for i, _, k, pm, doi in rows:
+            if k:
+                results.setdefault(k, f"{name}, row {i}")
+            if pm and doi:
+                pmids.setdefault(pm, set()).add(doi.lower())
     return results, pmids
 
 
-def check_retractions(dois, cache_path=None, timeout=10):
-    """Ask Crossref whether each article has been retracted. Returns {doi: True | False | None
-    (could not be checked)}. Only the DOI itself is sent. Results are cached; a recorded
-    retraction is final, "not retracted" is asked again after 30 days."""
-    import time
-    cache = {}
-    if cache_path and os.path.exists(cache_path):
-        try:
-            cache = json.load(open(cache_path, encoding="utf-8"))
-        except (ValueError, OSError):
-            cache = {}
-    if not isinstance(cache, dict):
+def _load_cache(path):
+    try:
+        cache = json.load(open(path, encoding="utf-8")) if path else {}
+    except (ValueError, OSError):
         cache = {}
-    out, now = {}, time.time()
+    return cache if isinstance(cache, dict) else {}
+
+
+def _save_cache(path, cache):
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        json.dump(cache, open(tmp, "w", encoding="utf-8"))
+        os.replace(tmp, path)
+    except OSError:
+        pass                                     # a cache that cannot be written is no reason to fail
+
+
+GIVE_UP = 3                  # after so many requests in a row without an answer, the rest is not asked
+
+
+def check_retractions(dois, cache_path=None, timeout=60, tell=None):
+    """Ask Crossref whether each article has been retracted. Returns {doi: True | False | None
+    (could not be checked, or Crossref does not know the DOI)}. Only the DOIs are sent, fifty in
+    one request, one request after the other (Crossref allows one list request a second). Results
+    are cached; a recorded retraction is final, "not retracted" is asked again after 30 days.
+    `tell(done, total)` is called as the answers arrive."""
+    cache, now = _load_cache(cache_path), time.time()
+    out, ask = {}, []
     for doi in sorted(set(dois)):
         c = cache.get(doi)
         if isinstance(c, dict) and (c.get("retracted") or now - c.get("at", 0) < 30 * 86400):
             out[doi] = bool(c.get("retracted"))
-            continue
+        else:
+            out[doi] = None
+            ask.append(doi)
+    total, failed = len(out), 0
+    # a comma separates the filters of a list request, so a DOI with a comma is asked by itself
+    single = [d for d in ask if "," in d]
+    listed = [d for d in ask if "," not in d]
+    groups = [listed[i:i + 50] for i in range(0, len(listed), 50)] + [[d] for d in single]
+    done = total - len(ask)
+    for n, group in enumerate(groups):
+        if tell:
+            tell(done, total)
+        if n:
+            time.sleep(1.05)
+        quote = lambda d: urllib.parse.quote(d, safe="/")
+        url = ("https://api.crossref.org/works/" + quote(group[0]) if "," in group[0] else
+               f"https://api.crossref.org/works?rows={len(group)}&select=DOI,updated-by&filter=" + ",".join("doi:" + quote(d) for d in group))
         try:
-            req = urllib.request.Request("https://api.crossref.org/works/" + urllib.parse.quote(doi, safe="/"),
-                                         headers={"User-Agent": "cled-screening/1.0"})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "cled-screening/1.0"}), timeout=timeout) as r:
                 msg = json.load(r).get("message", {})
-            notices = msg.get("updated-by") if isinstance(msg.get("updated-by"), list) else []
-            out[doi] = any(isinstance(u, dict) and str(u.get("type", "")).lower() in ("retraction", "withdrawal", "removal") for u in notices)
-            cache[doi] = {"retracted": out[doi], "at": now}
+        except urllib.error.HTTPError as e:
+            done += len(group)
+            if e.code != 404:
+                failed += 1
         except Exception:
-            out[doi] = None                      # Crossref does not know the DOI, or could not be reached
-    if cache_path:
-        try:
-            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-            json.dump(cache, open(cache_path, "w", encoding="utf-8"))
-        except OSError:
-            pass                                 # a cache that cannot be written is no reason to fail
+            done += len(group)
+            failed += 1
+        else:
+            failed = 0
+            done += len(group)
+            by = {d.lower(): d for d in group}
+            for item in msg.get("items", [msg]) if isinstance(msg, dict) else []:
+                doi = by.get(str(item.get("DOI", "")).lower())
+                if doi is None:
+                    continue
+                notices = item.get("updated-by") if isinstance(item.get("updated-by"), list) else []
+                out[doi] = any(isinstance(u, dict) and str(u.get("type", "")).lower() in ("retraction", "withdrawal", "removal") for u in notices)
+                cache[doi] = {"retracted": out[doi], "at": now}
+            _save_cache(cache_path, cache)
+        if failed >= GIVE_UP:
+            break
+    if tell:
+        tell(done, total)
     return out
 
 
@@ -395,32 +447,42 @@ def _enriched(root):
     return out
 
 
-def check_dois(dois, cache_path=None, timeout=8):
+def check_dois(dois, cache_path=None, timeout=8, workers=6):
     """Ask doi.org whether each DOI exists. Returns {doi: True | False | None (could not be checked)}.
-    Only the DOI itself is sent. Results are cached."""
-    cache = {}
-    if cache_path and os.path.exists(cache_path):
-        try:
-            cache = json.load(open(cache_path, encoding="utf-8"))
-        except ValueError:
-            cache = {}
-    out = {}
+    Only the DOI itself is sent. That a DOI exists is remembered for good; that doi.org does not
+    know one is asked again after a week (a new DOI can take some days to be registered). When
+    several requests in a row get no answer, the rest is not asked."""
+    cache, now = _load_cache(cache_path), time.time()
+    out, ask = {}, []
     for doi in sorted(set(dois)):
-        if doi in cache:
-            out[doi] = cache[doi]
-            continue
+        c = cache.get(doi)
+        if c is True or (isinstance(c, dict) and now - c.get("unknown_at", 0) < 7 * 86400):
+            out[doi] = c is True
+        else:
+            ask.append(doi)
+    silent, lock = [0], threading.Lock()
+
+    def one(doi):
+        if silent[0] >= GIVE_UP * 2:
+            return doi, None
         try:
             with urllib.request.urlopen("https://doi.org/api/handles/" + urllib.parse.quote(doi, safe="/"), timeout=timeout) as r:
-                out[doi] = json.load(r).get("responseCode") == 1
+                answer = json.load(r).get("responseCode") == 1
         except urllib.error.HTTPError as e:
-            out[doi] = False if e.code == 404 else None
+            answer = False if e.code == 404 else None
         except Exception:
-            out[doi] = None
-        if out[doi] is not None:
-            cache[doi] = out[doi]
-    if cache_path:
-        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-        json.dump(cache, open(cache_path, "w", encoding="utf-8"))
+            answer = None
+        with lock:
+            silent[0] = silent[0] + 1 if answer is None else 0
+        return doi, answer
+
+    if ask:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for doi, answer in pool.map(one, ask):
+                out[doi] = answer
+                if answer is not None:
+                    cache[doi] = True if answer else {"unknown_at": now}
+        _save_cache(cache_path, cache)
     return out
 
 
@@ -615,6 +677,17 @@ def archive_rejected(root, header, entries):
     old = []
     if os.path.exists(path):
         old = list(csv.DictReader(open(path, encoding="utf-8", newline="")))
+    # the same row rejected again (its run was imported once more) is recorded once
+    key = lambda src, values: (src, tuple(values.get(c) or "" for c in header))
+    known = collections.Counter(key(r.get("source_file"), r) for r in old)
+    fresh = []
+    for e in entries:
+        k = key(e["source_file"], e["values"])
+        if known[k] > 0:
+            known[k] -= 1
+        else:
+            fresh.append(e)
+    entries = fresh
     with open(path, "w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=REJECTED_FIELDS + list(header), extrasaction="ignore")
         w.writeheader()

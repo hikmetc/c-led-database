@@ -340,6 +340,62 @@ def result_key(source, baseline, final, pct_text):
     return (source,) + nums
 
 
+# ----------------------------------------------------------------------------- cells a table must get right
+DIRECTIONS = ("↑", "↓", "↔")
+DIRECTION_COLUMNS = ("Direction of effect", "Direction (study criterion)", "Direction (user APS)")
+APPRAISALS = ("appropriate", "partially appropriate", "inappropriate", "unclear")
+APPRAISAL_COLUMN = "Study design appropriate?"
+PERCENT_COLUMNS = ("Percentage change (as reported)", "Percentage change (calculated)")
+_PLAIN_NUMBER = re.compile(r"[<>~≈±+\-−–]?\s*\d[\d.,\s]*%?")
+
+
+def ambiguous_number(v):
+    """Whether a percent cell is a number that can be read in two ways: the build takes a comma as
+    the decimal mark, so "14,100 %" would become 14.1. One comma that is not followed by exactly
+    three digits ("2,5 %") is plainly a decimal comma."""
+    v = (v or "").strip()
+    if "," not in v or not _PLAIN_NUMBER.fullmatch(v):
+        return False
+    digits = v.strip("<>~≈±+-−– %\t")
+    return not re.fullmatch(r"\d+,(?:\d{1,2}|\d{4,})", digits)
+
+
+def table_problems(header, rows):
+    """What would make a table be read wrongly without anybody noticing: a row with too many or
+    too few cells (its values stand in the wrong columns), a direction or an appraisal that is not
+    one of the words the build knows, a percentage with a thousands separator.
+    `rows`: the data rows (lists of cells), numbered from 1; blank rows are skipped but counted.
+    Returns [{"row", "column" (None: the row as a whole), "value", "text"}]."""
+    out, at = [], {c: i for i, c in enumerate(header)}
+
+    def note(n, column, value, text):
+        out.append({"row": n, "column": column, "value": value, "text": text})
+
+    for n, r in enumerate(rows, 1):
+        if not any((v or "").strip() for v in r):
+            continue
+        if len(r) != len(header):
+            note(n, None, None, f"has {len(r)} cells instead of {len(header)}")
+            continue
+        for c in DIRECTION_COLUMNS:
+            v = r[at[c]].strip() if c in at else ""
+            if v and v not in DIRECTIONS and not v.lower().startswith("not reported"):
+                note(n, c, r[at[c]], f"\"{c}\" is \"{v[:60]}\"; it must be ↑, ↓, ↔ or not reported")
+        v = re.sub(r"\s+", " ", r[at[APPRAISAL_COLUMN]]).strip() if APPRAISAL_COLUMN in at else ""
+        if v and v.lower() not in APPRAISALS and not v.lower().startswith("not reported"):
+            note(n, APPRAISAL_COLUMN, r[at[APPRAISAL_COLUMN]], f"\"{APPRAISAL_COLUMN}\" is \"{v[:60]}\"; it must be Appropriate, Partially appropriate, Inappropriate, Unclear or not reported")
+        for c in PERCENT_COLUMNS:
+            if c in at and ambiguous_number(r[at[c]]):
+                note(n, c, r[at[c]], f"\"{c}\" is \"{r[at[c]].strip()[:40]}\"; write the number without a thousands separator and with a decimal point")
+    return out
+
+
+def problem_lines(problems, limit=8):
+    """The problems as text, one line per row, the first `limit` of them."""
+    lines = [f"row {p['row']} {p['text']}" if p["column"] is None else f"row {p['row']}: {p['text']}" for p in problems[:limit]]
+    return lines + ([f"... and {len(problems) - limit} more"] if len(problems) > limit else [])
+
+
 def same_result_groups(entries):
     """Rows of one analyte that state the same result of the same source, whatever cause or table
     they stand under: possible repeats, for a person to judge. Each entry is (item, analyte,

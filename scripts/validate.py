@@ -5,6 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("CLED_ROOT") or os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import registry as R
+import textrules as TR
 
 csv.field_size_limit(10 ** 7)
 fail, warn = [], []
@@ -31,7 +32,15 @@ for f in tables:
     if open(f, "rb").read(3) == b"\xef\xbb\xbf":
         warn.append(f"UTF-8 BOM in {os.path.relpath(f, ROOT)} - strip it, it breaks the first column name for CSV readers")
     with open(f, newline="", encoding="utf-8-sig") as fh:
-        heads.add(tuple(next(csv.reader(fh))))
+        rows = list(csv.reader(fh))
+    if not rows:
+        fail.append(f"{os.path.relpath(f, ROOT)} is empty")
+        continue
+    heads.add(tuple(rows[0]))
+    # a row with a cell too many or too few, or a value the build would misread, must not pass unseen
+    problems = TR.table_problems(rows[0], rows[1:])
+    if problems:
+        fail.append(f"{os.path.relpath(f, ROOT)}: {len(problems)} cell problem(s): " + "; ".join(TR.problem_lines(problems, 5)))
 if len(heads) != 1:
     fail.append(f"evidence tables use {len(heads)} different headers")
 dict_cols = [r["column"] for r in csv.DictReader(
