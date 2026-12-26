@@ -9,9 +9,11 @@
 	import { quantile } from '$lib/scales';
 	import { drawerRow } from '$lib/stores';
 	import * as f from '$lib/format';
+	import { CONFLICT_SHORT, countSources, isThin, sourcesText, THIN_TEXT } from '$lib/evidence';
 	import Seo from '$lib/components/Seo.svelte';
 	import ChartFrame from '$lib/components/ChartFrame.svelte';
 	import EffectStrip, { type StripPoint } from '$lib/components/EffectStrip.svelte';
+	import Sources from '$lib/components/Sources.svelte';
 	import StateBlock from '$lib/components/StateBlock.svelte';
 	import NotFound from '$lib/components/NotFound.svelte';
 
@@ -57,8 +59,11 @@
 				// each analyte is judged against its own default APS, a percentage or an absolute value
 				const d = defaultSpec(a);
 				const s = summarizeValues(mine.map((r) => measuredValue(r, d.kind, d.unit)), d.value);
-				const v = mine.filter((r) => r.pct_change !== null).map((r) => r.pct_change!).sort((x, y) => x - y);
-				return { analyte: a, interferents: concept.byAnalyte.get(a.analyte_id)!, s, v };
+				const sources = countSources(mine.filter((r) => measuredValue(r, d.kind, d.unit) !== null));
+				const numeric = mine.filter((r) => r.pct_change !== null);
+				// the sign of a conflicting row is not reliable, so it is no part of a signed summary
+				const v = numeric.filter((r) => !r.sign_conflict).map((r) => r.pct_change!).sort((x, y) => x - y);
+				return { analyte: a, interferents: concept.byAnalyte.get(a.analyte_id)!, s, v, sources, thin: s.plottable > 0 && isThin(s.plottable, sources), conflicts: numeric.length - v.length };
 			});
 	});
 	// The chart has a percent axis, so it shows the analytes whose default APS is a percentage.
@@ -72,14 +77,16 @@
 		return { plottable, notPlottable: mine.length - plottable };
 	});
 	const exceeds = $derived(drawn.reduce((n, p) => n + p.s.exceeds, 0));
-	const groups = $derived(drawn.filter((p) => p.s.plottable > 0).map((p) => ({ key: p.analyte.analyte_id, label: `${p.analyte.component}  ·  APS ${f.apsSpec(defaultSpec(p.analyte))}  ·  ${p.s.exceeds}/${p.s.plottable}`, aps: p.analyte.aps_percent })));
+	const conflicts = $derived(drawn.reduce((n, p) => n + p.conflicts, 0));
+	const groups = $derived(drawn.filter((p) => p.s.plottable > 0).map((p) => ({ key: p.analyte.analyte_id, label: `${p.analyte.component}  ·  APS ${f.apsSpec(defaultSpec(p.analyte))}  ·  ${p.s.exceeds}/${p.s.plottable}${p.sources === null ? '' : `  ·  ${sourcesText(p.sources)}`}`, aps: p.analyte.aps_percent })));
 	const cut = (s: string | null, n = 70) => (f.isNotReported(s) ? f.NOT_REPORTED : s!.length > n ? s!.slice(0, n - 1) + '…' : s!);
 	const points: StripPoint[] = $derived(
 		rows.filter((r) => r.pct_change !== null && drawnIds.has(r.analyte_id)).map((r) => ({
 			id: r.row_id,
 			group: r.analyte_id,
 			pct: r.pct_change!,
-			tip: `${f.pct(r.pct_change)} · ${f.directionLabel(r.direction)}\n${cut(r.interferent_canonical)}\nAnalyzer: ${cut(r.analyzer)}\n${r.doi ? `DOI ${r.doi}` : r.pmid ? `PMID ${r.pmid}` : 'Full reference only'}`
+			apart: r.sign_conflict === true,
+			tip: `${f.pct(r.pct_change)} · ${f.directionLabel(r.direction)}${r.sign_conflict ? `\n${CONFLICT_SHORT}` : ''}\n${cut(r.interferent_canonical)}\nAnalyzer: ${cut(r.analyzer)}\n${r.doi ? `DOI ${r.doi}` : r.pmid ? `PMID ${r.pmid}` : 'Full reference only'}`
 		}))
 	);
 </script>
@@ -105,8 +112,8 @@
 					title="{f.int(exceeds)} of {f.int(total.plottable)} numeric {concept.label.toLowerCase()} results exceed their analyte's APS"
 					alt="Strip charts of percent change for {concept.label}, one row per analyte on a shared axis, each with its own APS band. Use View as table for the numbers."
 					caption="n = {f.int(total.plottable)} results with a numeric change; {f.int(total.notPlottable)} rows have no numeric value and are not drawn. One row per analyte, shared x axis; each shaded band is ± that analyte's default APS. ◆ outside the band, ○ inside.{apart.length ? ` Not drawn on this percent axis, because the default APS is an absolute value: ${apart.map((p) => p.analyte.component).join(', ')}; see the list below.` : ''}"
-					columns={['Analyte', 'Default APS', 'Rows', 'Numeric results', 'Exceed APS', 'Share', 'Minimum', 'Median', 'Maximum']}
-					rows={drawn.map((p) => [p.analyte.component, f.apsSpec(defaultSpec(p.analyte)), p.s.rows, p.s.plottable, p.s.exceeds, f.share(p.s.share), p.v.length ? f.pct(p.v[0]) : 'n/a', p.v.length ? f.pct(quantile(p.v, 0.5)) : 'n/a', p.v.length ? f.pct(p.v[p.v.length - 1]) : 'n/a'])}
+					columns={['Analyte', 'Default APS', 'Rows', 'Numeric results', 'Sources', 'Exceed APS', 'Share', 'Minimum', 'Median', 'Maximum', CONFLICT_SHORT]}
+					rows={drawn.map((p) => [p.analyte.component, f.apsSpec(defaultSpec(p.analyte)), p.s.rows, p.s.plottable, p.sources ?? 'n/a', p.s.exceeds, f.share(p.s.share), p.v.length ? f.pct(p.v[0]) : 'n/a', p.v.length ? f.pct(quantile(p.v, 0.5)) : 'n/a', p.v.length ? f.pct(p.v[p.v.length - 1]) : 'n/a', p.conflicts])}
 				>
 					{#snippet controls()}
 						<div class="scale" role="group" aria-label="Axis scale">
@@ -116,6 +123,7 @@
 					{/snippet}
 					<EffectStrip {points} {groups} {scale} bind:beyond onselect={(id) => drawerRow.set({ id })} />
 					{#snippet extra()}
+						{#if conflicts}<strong>{f.int(conflicts)} {conflicts === 1 ? 'result is' : 'results are'} drawn as × because the stated direction and the sign disagree; the side of zero is not reliable.</strong>{/if}
 						{#if scale === 'linear' && beyond > 0}<strong>{f.int(beyond)} {beyond === 1 ? 'value' : 'values'} beyond axis, drawn as ▶ at the edge.</strong>{/if}
 					{/snippet}
 				</ChartFrame>
@@ -131,7 +139,7 @@
 				<li id={p.analyte.analyte_id} class="card">
 					<h3><a href="{base}/analyte/{p.analyte.analyte_id}/?concept={concept.concept}">{p.analyte.component}</a></h3>
 					<p class="caption">
-						{f.int(p.interferents.reduce((n, i) => n + i.evidence_rows, 0))} rows{#if status === 'ready'} · {p.s.plottable ? `${f.int(p.s.exceeds)} of ${f.int(p.s.plottable)} numeric results exceed the ${f.apsSpec(defaultSpec(p.analyte))} APS` : 'no numeric results'}{/if}
+						{f.int(p.interferents.reduce((n, i) => n + i.evidence_rows, 0))} rows{#if status === 'ready'} · {p.s.plottable ? `${f.int(p.s.exceeds)} of ${f.int(p.s.plottable)} numeric results${p.sources === null ? '' : ` from ${sourcesText(p.sources)}`} exceed the ${f.apsSpec(defaultSpec(p.analyte))} APS${p.thin ? ' (thin evidence)' : ''}` : 'no numeric results'}{/if}
 					</p>
 					<ul>
 						{#each p.interferents as i (i.interferent_id)}
@@ -141,6 +149,8 @@
 				</li>
 			{/each}
 		</ul>
+		{#if perAnalyte.some((p) => p.thin)}<p class="caption thin">Thin evidence: {THIN_TEXT}.</p>{/if}
+		{#if status === 'ready'}<Sources {rows} name="concept_{conceptPath(concept.concept)}" label="{concept.label} across analytes" />{/if}
 	</div>
 {:else}
 	<NotFound what="concept" />
@@ -182,6 +192,9 @@
 	}
 	.list h3 {
 		margin-bottom: 4px;
+	}
+	.thin {
+		margin-top: 16px;
 	}
 	.card ul {
 		margin: 12px 0 0;

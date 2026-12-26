@@ -9,6 +9,8 @@
 		tip: string;
 		/** set when the row is judged by something other than this plotted value against the band */
 		exceeds?: boolean;
+		/** the side of zero is not reliable (direction and sign disagree): drawn apart, in neither colour */
+		apart?: boolean;
 	}
 	export interface StripGroup {
 		key: string;
@@ -66,10 +68,12 @@
 		const rowH = single ? 150 : 56;
 		const maxChars = Math.max(18, Math.floor(width / 6.6));
 		const short = (s: string) => (s.length > maxChars ? s.slice(0, maxChars - 1) + '…' : s);
-		const within = data.filter((d) => d.judged && !d.exceeds && !d.clipped);
+		const plain = data.filter((d) => !d.apart && !d.clipped);
+		const within = plain.filter((d) => d.judged && !d.exceeds);
 		// no APS entered: the marks are drawn, but in neither the "within" nor the "exceeds" colour
-		const unjudged = data.filter((d) => !d.judged && !d.clipped);
-		const exceeds = data.filter((d) => d.judged && d.exceeds && !d.clipped);
+		const unjudged = plain.filter((d) => !d.judged);
+		const exceeds = plain.filter((d) => d.judged && d.exceeds);
+		const apart = data.filter((d) => d.apart && !d.clipped);
 		const clipped = data.filter((d) => d.clipped);
 		return {
 			width,
@@ -96,7 +100,8 @@
 				Plot.dot(within, { x: 'x', y: 'y', fy: 'group', r: 2.4, fill: 'none', stroke: 'var(--within)', strokeWidth: 1.1 }),
 				Plot.dot(unjudged, { x: 'x', y: 'y', fy: 'group', r: 2.4, fill: 'none', stroke: 'var(--control)', strokeWidth: 1.1 }),
 				Plot.dot(exceeds, { x: 'x', y: 'y', fy: 'group', r: 3, symbol: 'diamond', fill: 'var(--exceeds)', fillOpacity: 0.85 }),
-				Plot.dot(clipped, { x: 'x', y: 'y', fy: 'group', r: 4.5, symbol: 'triangle', rotate: (d: any) => (d.clipped > 0 ? 90 : -90), fill: (d: any) => (d.judged ? 'var(--exceeds)' : 'var(--control)'), stroke: 'var(--text)', strokeWidth: 1 }),
+				Plot.dot(apart, { x: 'x', y: 'y', fy: 'group', r: 3.4, symbol: 'times', stroke: 'var(--text)', strokeWidth: 1.4 }),
+				Plot.dot(clipped, { x: 'x', y: 'y', fy: 'group', r: 4.5, symbol: 'triangle', rotate: (d: any) => (d.clipped > 0 ? 90 : -90), fill: (d: any) => (d.judged && !d.apart ? 'var(--exceeds)' : 'var(--control)'), stroke: 'var(--text)', strokeWidth: 1 }),
 				Plot.text(groups, { fy: 'key', text: (g: any) => short(g.label), frameAnchor: 'top-left', dy: -13, dx: -2, fontSize: 12.5, fill: 'var(--text)', textAnchor: 'start' }),
 				Plot.tip(data, Plot.pointer({ x: 'x', y: 'y', fy: 'group', title: 'tip', maxRadius: 28, fill: 'var(--bg)', stroke: 'var(--control)', textPadding: 10, lineWidth: 24 }))
 			]

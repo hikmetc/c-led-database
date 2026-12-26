@@ -6,21 +6,37 @@
 		label: string;
 		n: number;
 	}
-	let { label, options, selected, onchange }: { label: string; options: Option[]; selected: string[]; onchange: (values: string[]) => void } = $props();
+	export interface Group {
+		key: string;
+		label: string;
+		options: Option[];
+		selected: string[];
+	}
+	/** One menu holds one list of values, or several related ones (the fields of the study appraisal). */
+	let { label, groups, onchange }: { label: string; groups: Group[]; onchange: (key: string, values: string[]) => void } = $props();
+	const chosenN = $derived(groups.reduce((n, g) => n + g.selected.length, 0));
+	const searchable = $derived(groups.length === 1 && groups[0].options.length > 8);
 	const LIMIT = 80;
 	let root = $state<HTMLDetailsElement | undefined>();
 	let q = $state('');
-	const matches = $derived.by(() => {
+	function matches({ options, selected }: Group) {
 		const needle = q.trim().toLowerCase();
-		const list = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+		const list = needle && searchable ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
 		// chosen values stay visible so they can always be unticked
 		const chosen = list.filter((o) => selected.includes(o.value));
 		const rest = list.filter((o) => !selected.includes(o.value));
 		return { shown: [...chosen, ...rest].slice(0, LIMIT), total: list.length };
-	});
-
-	function toggle(v: string) {
-		onchange(selected.includes(v) ? selected.filter((s) => s !== v) : [...selected, v]);
+	}
+	function toggle(g: Group, v: string) {
+		onchange(g.key, g.selected.includes(v) ? g.selected.filter((s) => s !== v) : [...g.selected, v]);
+	}
+	/** Moves the panel left as far as it needs to stay on the screen, whatever place the menu has in the row. */
+	let shift = $state(0);
+	function place() {
+		const pop = root?.querySelector<HTMLElement>('.pop');
+		if (!root?.open || !pop) return;
+		const left = root.getBoundingClientRect().left;
+		shift = Math.min(0, Math.max(16 - left, document.documentElement.clientWidth - 16 - pop.offsetWidth - left));
 	}
 	function onKey(e: KeyboardEvent) {
 		if (e.key === 'Escape' && root?.open) {
@@ -37,27 +53,30 @@
 <svelte:document onclick={onDocClick} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<details bind:this={root} onkeydown={onKey} class:on={selected.length > 0} data-testid="filter-{label.toLowerCase().replace(/\W+/g, '-')}">
-	<summary>{label}{#if selected.length}<span class="count">{selected.length}</span>{/if}</summary>
-	<div class="pop">
-		{#if options.length > 8}
+<details bind:this={root} onkeydown={onKey} ontoggle={place} class:on={chosenN > 0} data-testid="filter-{label.toLowerCase().replace(/\W+/g, '-')}">
+	<summary>{label}{#if chosenN}<span class="count">{chosenN}</span>{/if}</summary>
+	<div class="pop" style:left="{shift}px">
+		{#if searchable}
 			<input type="search" bind:value={q} placeholder="Find in {label.toLowerCase()}" aria-label="Find in {label.toLowerCase()}" />
 		{/if}
-		<fieldset>
-			<legend class="visually-hidden">{label}</legend>
-			{#each matches.shown as o (o.value)}
-				<label title={o.label}>
-					<input type="checkbox" checked={selected.includes(o.value)} onchange={() => toggle(o.value)} />
-					<span class="l">{o.label}</span>
-					<span class="muted">{f.int(o.n)}</span>
-				</label>
-			{:else}
-				<p class="caption">No value matches.</p>
-			{/each}
-		</fieldset>
-		{#if matches.total > matches.shown.length}
-			<p class="caption more">Showing {matches.shown.length} of {f.int(matches.total)} values. Type to narrow the list.</p>
-		{/if}
+		{#each groups as g (g.key)}
+			{@const m = matches(g)}
+			<fieldset>
+				<legend class={groups.length > 1 ? 'glabel' : 'visually-hidden'}>{g.label}</legend>
+				{#each m.shown as o (o.value)}
+					<label title={o.label}>
+						<input type="checkbox" checked={g.selected.includes(o.value)} onchange={() => toggle(g, o.value)} />
+						<span class="l">{o.label}</span>
+						<span class="muted">{f.int(o.n)}</span>
+					</label>
+				{:else}
+					<p class="caption">No value matches.</p>
+				{/each}
+			</fieldset>
+			{#if m.total > m.shown.length}
+				<p class="caption more">Showing {m.shown.length} of {f.int(m.total)} values. Type to narrow the list.</p>
+			{/if}
+		{/each}
 	</div>
 </details>
 
@@ -127,6 +146,12 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
+	}
+	.glabel {
+		padding: 10px 6px 2px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--text-2);
 	}
 	label {
 		display: grid;

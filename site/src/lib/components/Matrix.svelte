@@ -5,6 +5,7 @@
 	import { getSite } from '$lib/context';
 	import { matrixCells, type MatrixCell } from '$lib/data/queries';
 	import * as f from '$lib/format';
+	import { isThin, sourcesText, THIN_TEXT } from '$lib/evidence';
 
 	const site = getSite();
 	const index = $derived(site.index);
@@ -37,11 +38,12 @@
 		const share = q && q.plottable > 0 ? q.exceeds / q.plottable : null;
 		const bin = share === null ? null : Math.min(4, Math.floor(share * 5));
 		const href = list.length === 1 ? `${base}/interferent/${list[0].interferent_id}/` : `${base}/concept/${conceptPath(concept)}/#${analyteId}`;
-		return { n, q, share, bin, href, causes: list.length };
+		const thin = !!q && share !== null && isThin(q.plottable, q.sources);
+		return { n, q, share, bin, href, thin, causes: list.length };
 	}
 	function describe(conceptLabel: string, analyte: string, c: NonNullable<ReturnType<typeof cell>>) {
 		let s = `${conceptLabel} on ${analyte}: ${f.int(c.n)} evidence ${c.n === 1 ? 'row' : 'rows'}`;
-		if (c.q) s += c.share === null ? '; no numeric results' : `; ${f.int(c.q.exceeds)} of ${f.int(c.q.plottable)} numeric results exceed the default APS (${f.share(c.share)})`;
+		if (c.q) s += c.share === null ? '; no numeric results' : `; ${f.int(c.q.exceeds)} of ${f.int(c.q.plottable)} numeric results exceed the default APS (${f.share(c.share)})${c.q.sources !== null ? `, from ${sourcesText(c.q.sources)}` : ''}${c.thin ? '. Thin evidence' : ''}`;
 		return s;
 	}
 
@@ -86,6 +88,7 @@
 		<span class="scale">
 			{#each [0, 1, 2, 3, 4] as b (b)}<span class="sw b{b}">{b * 20}–{b * 20 + 20}</span>{/each}
 			<span class="sw nb">no numeric results</span>
+			<span class="sw thin">thin evidence</span>
 		</span>
 	</div>
 	<div class="scroll" tabindex="-1">
@@ -113,6 +116,7 @@
 									<a
 										href={x.href}
 										class="cell {x.bin === null ? (x.q ? 'nb' : 'pending') : `b${x.bin}`}"
+										class:thin={x.thin}
 										data-pos="{r}:{ci}"
 										tabindex={current === `${r}:${ci}` ? 0 : -1}
 									>
@@ -135,7 +139,7 @@
 		{#if status === 'error'}
 			The shares could not be computed. <button type="button" class="retry" onclick={() => { attempt += 1; void load(); }}>Try again</button>
 		{:else}
-			Each cell shows the number of evidence rows and, below it, the share of rows with a numeric change that exceed the analyte's default APS. Empty cells have no evidence. Select a cell to open the evidence.
+			Each cell shows the number of evidence rows and, below it, the share of rows with a numeric change that exceed the analyte's default APS. A dashed cell is thin evidence: {THIN_TEXT}. Empty cells have no evidence. Select a cell to open the evidence.
 		{/if}
 	</p>
 {/if}
@@ -248,6 +252,10 @@
 	.b2 { background: var(--m2); color: var(--m2-t); }
 	.b3 { background: var(--m3); color: var(--m3-t); }
 	.b4 { background: var(--m4); color: var(--m4-t); }
+	.thin {
+		outline: 1.5px dashed currentColor;
+		outline-offset: -3px;
+	}
 	.empty {
 		display: block;
 		width: 4px;

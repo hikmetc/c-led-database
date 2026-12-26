@@ -4,8 +4,16 @@
 	import { judge, measuredValue, type ApsSpec } from '$lib/aps';
 	import { drawerRow } from '$lib/stores';
 	import * as f from '$lib/format';
+	import { CONFLICT_LONG, statedChange } from '$lib/evidence';
+	import { NOTES } from '$lib/data/filter';
 
-	let { rows, spec, showInterferent = true }: { rows: SlimRow[]; spec: ApsSpec; showInterferent?: boolean } = $props();
+	let { rows, spec, showInterferent = true, variantLabel = '' }: {
+		rows: SlimRow[];
+		spec: ApsSpec;
+		showInterferent?: boolean;
+		/** what the forms of the analyte are called; empty where the analyte has none */
+		variantLabel?: string;
+	} = $props();
 	const valueOf = (r: SlimRow) => measuredValue(r, spec.kind, spec.unit);
 
 	interface Column {
@@ -16,19 +24,31 @@
 		num?: boolean;
 		sort: (r: SlimRow) => string | number | null;
 	}
-	const text = (v: string | null) => (f.isNotReported(v) ? null : v!.toLowerCase());
+	const text = (v: string | null | undefined) => (f.isNotReported(v) ? null : v!.toLowerCase());
+	const notesOf = (r: SlimRow) => Object.values(NOTES).filter((n) => n.label !== NOTES.in_words.label && n.test(r as unknown as Record<string, unknown>)).map((n) => n.label);
+	const noteTitle = (r: SlimRow) => [r.sign_conflict ? CONFLICT_LONG : '', r.also_listed_under ? 'The same numbers from the same source also stand in another table of this analyte. Open the row to see where.' : '', r.reference_origin === 'corrected' ? 'The identifier printed in the source is not the registered one. Open the row to see both.' : ''].filter(Boolean).join(' ');
+	const anyNote = $derived(rows.some((r) => notesOf(r).length > 0));
+	const APPRAISAL = { realistic_concentration: 'Realistic concentration', design_appropriate: 'Study design appropriate', clinically_significant: 'Clinically significant', real_world: 'Real-world practice' } as const;
+	type AppraisalKey = keyof typeof APPRAISAL;
+	const appraisalKeys = Object.keys(APPRAISAL) as AppraisalKey[];
 	let columns = $state<Column[]>([
-		{ key: 'row_id', label: 'Row', track: '170px', on: true, sort: (r) => r.row_id },
+		{ key: 'row_id', label: 'Row', track: '104px', on: true, sort: (r) => r.row_id },
 		{ key: 'interferent', label: 'Interferent', track: 'minmax(190px, 1.3fr)', on: true, sort: (r) => r.interferent_canonical.toLowerCase() },
 		{ key: 'platform', label: 'Platform / method', track: 'minmax(190px, 1.4fr)', on: true, sort: (r) => text(r.platform) },
 		{ key: 'analyzer', label: 'Analyzer', track: 'minmax(150px, 1fr)', on: true, sort: (r) => text(r.analyzer) },
 		{ key: 'sample_type', label: 'Sample type', track: 'minmax(170px, 1.2fr)', on: false, sort: (r) => text(r.sample_type) },
-		{ key: 'pct_change', label: 'Change', track: '104px', on: true, num: true, sort: (r) => valueOf(r) },
+		{ key: 'pct_change', label: 'Change', track: '124px', on: true, num: true, sort: (r) => valueOf(r) },
 		{ key: 'direction', label: 'Direction', track: '108px', on: true, sort: (r) => r.direction },
 		{ key: 'verdict', label: 'APS verdict', track: '132px', on: true, sort: (r) => ({ exceeds: 0, within: 1, not_computable: null })[judge(valueOf(r), spec.value)] },
-		{ key: 'reference', label: 'Reference', track: '150px', on: true, sort: (r) => r.doi ?? r.pmid ?? null }
+		{ key: 'reference', label: 'Reference', track: '150px', on: true, sort: (r) => r.doi ?? r.pmid ?? null },
+		{ key: 'note', label: 'Notes', track: '190px', on: true, sort: (r) => notesOf(r).join() || null },
+		{ key: 'variant', label: 'Form', track: '170px', on: false, sort: (r) => (r.measurand_variant === 'not_specified' ? null : (r.measurand_variant ?? null)) },
+		...appraisalKeys.map((k) => ({ key: k, label: APPRAISAL[k], track: '150px', on: false, sort: (r: SlimRow) => text(r[k]) }))
 	]);
-	const visible = $derived(columns.filter((c) => c.on && (showInterferent || c.key !== 'interferent')));
+	/** a column that would be empty here is not offered */
+	const offered = (c: Column) => (c.key === 'interferent' ? showInterferent : c.key === 'variant' ? variantLabel !== '' : c.key === 'note' ? anyNote : true);
+	const labelOf = (c: Column) => (c.key === 'variant' ? variantLabel : c.label);
+	const visible = $derived(columns.filter((c) => c.on && offered(c)));
 	const template = $derived(visible.map((c) => c.track).join(' '));
 	const minWidth = $derived(visible.reduce((w, c) => w + (parseInt(c.track.replace(/\D+/, ' ').trim()) || 150), 0) + 48);
 
@@ -62,7 +82,9 @@
 	let scroller = $state<HTMLDivElement | undefined>();
 	let scrollTop = $state(0);
 	let viewH = $state(600);
-	const rowH = $derived(cards ? 144 : 48);
+	// a card holds the usual columns in 144 px; each further column adds a line
+	const EXTRA = ['sample_type', 'note', 'variant', ...appraisalKeys];
+	const rowH = $derived(cards ? 144 + 22 * visible.filter((c) => EXTRA.includes(c.key)).length : 48);
 	const start = $derived(Math.max(0, Math.floor(scrollTop / rowH) - 6));
 	const end = $derived(Math.min(sorted.length, Math.ceil((scrollTop + viewH) / rowH) + 6));
 	const slice = $derived(sorted.slice(start, end));
@@ -94,8 +116,8 @@
 		<fieldset class="pop">
 			<legend class="visually-hidden">Columns to show</legend>
 			{#each columns as c (c.key)}
-				{#if showInterferent || c.key !== 'interferent'}
-					<label><input type="checkbox" bind:checked={c.on} disabled={c.key === 'row_id'} /> {c.label}</label>
+				{#if offered(c)}
+					<label><input type="checkbox" bind:checked={c.on} disabled={c.key === 'row_id'} /> {labelOf(c)}</label>
 				{/if}
 			{/each}
 		</fieldset>
@@ -104,7 +126,7 @@
 		<label class="sortsel caption">Sort by
 			<select onchange={(e) => { sortKey = e.currentTarget.value || null; sortDir = 1; }}>
 				<option value="">Source order</option>
-				{#each visible as c (c.key)}<option value={c.key} selected={sortKey === c.key}>{c.label}</option>{/each}
+				{#each visible as c (c.key)}<option value={c.key} selected={sortKey === c.key}>{labelOf(c)}</option>{/each}
 			</select>
 		</label>
 	{/if}
@@ -128,7 +150,7 @@
 				<div role="row" class="tr head" aria-rowindex="1">
 					{#each visible as c (c.key)}
 						<div role="columnheader" class:num={c.num} aria-sort={sortKey === c.key ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'}>
-							<button type="button" onclick={() => sortBy(c.key)}>{c.label}<span aria-hidden="true">{sortKey === c.key ? (sortDir === 1 ? ' ↑' : ' ↓') : ''}</span></button>
+							<button type="button" onclick={() => sortBy(c.key)}>{labelOf(c)}<span aria-hidden="true">{sortKey === c.key ? (sortDir === 1 ? ' ↑' : ' ↓') : ''}</span></button>
 						</div>
 					{/each}
 				</div>
@@ -153,7 +175,8 @@
 									<span class="clip" class:muted={f.isNotReported(r.sample_type)} title={r.sample_type}>{f.isNotReported(r.sample_type) ? f.NOT_REPORTED : r.sample_type}</span>
 								{:else if c.key === 'pct_change'}
 									{#if spec.kind === 'percent'}
-										<span class:muted={change === null}>{f.change(change, spec)}</span>
+										{@const said = statedChange(r)}
+										<span class="said" class:muted={said.kind === 'none' || said.kind === 'words'} title={said.kind === 'absolute' ? 'An absolute change; the source gives no percent change, so the row is not judged against a percent APS.' : undefined}>{said.text}</span>
 									{:else if change !== null}
 										{#if r.abs_unit && r.abs_unit !== spec.unit}
 											<span title="In the source: {f.absChange(r.abs_change, r.abs_unit)}, converted to {spec.unit}">{f.change(change, spec)}<span class="conv" aria-hidden="true"> *</span><span class="visually-hidden"> (converted from {f.absChange(r.abs_change, r.abs_unit)})</span></span>
@@ -162,11 +185,20 @@
 										{/if}
 									{:else if typeof r.abs_change === 'number'}
 										<span class="muted" title={!r.abs_unit ? 'The unit of this absolute change is not recognised.' : r.abs_unit === spec.unit || typeof r.abs_change_std === 'number' ? `Reported in ${r.abs_unit}; it is not judged against an APS in ${spec.unit ?? 'another unit'}.` : `Reported in ${r.abs_unit}, which cannot be converted to ${spec.unit ?? 'the unit of the APS'}.`}>{f.absChange(r.abs_change, r.abs_unit)}{r.abs_unit ? '' : ' (unit?)'}</span>
+									{:else if typeof r.pct_change === 'number'}
+										<span class="muted said" title="In percent: {f.pct(r.pct_change)}">No absolute change</span>
 									{:else}
-										<span class="muted">No absolute change</span>
+										<span class="muted said">{statedChange(r).text}</span>
 									{/if}
 								{:else if c.key === 'direction'}
 									<span class:muted={f.isNotReported(r.direction)}>{f.directionLabel(r.direction)}</span>
+								{:else if c.key === 'note'}
+									<span class="note" title={noteTitle(r)}>{notesOf(r).join('; ')}</span>
+								{:else if c.key === 'variant'}
+									<span class="clip" class:muted={r.measurand_variant === 'not_specified'} title={f.variantLabel(r.measurand_variant)}>{f.variantLabel(r.measurand_variant)}</span>
+								{:else if (appraisalKeys as string[]).includes(c.key)}
+									{@const a = r[c.key as AppraisalKey]}
+									<span class="clip" class:muted={f.isNotReported(a)} title={f.appraisalLabel(a)}><span class="ck">{c.label}: </span>{f.appraisalLabel(a)}</span>
 								{:else if c.key === 'verdict'}
 									{#if v === 'exceeds'}<span class="tag exceeds">◆ Exceeds</span>
 									{:else if v === 'within'}<span class="tag">○ Within</span>
@@ -300,6 +332,26 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.said,
+	.note {
+		min-width: 0;
+		white-space: normal;
+		line-height: 1.25;
+	}
+	.note {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		font-size: 0.8125rem;
+	}
+	.ck {
+		display: none; /* the column header says it; a card has no header */
+	}
+	.cards .ck {
+		display: inline;
+	}
 	.idbtn {
 		border: 0;
 		background: none;
@@ -330,7 +382,20 @@
 		order: 2;
 		color: var(--text-2);
 	}
+	.cards .c-note {
+		order: 9;
+		font-size: 0.8125rem;
+	}
+	.cards .note {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
+	}
 	.cards .c-analyzer,
+	.cards .c-variant,
+	.cards .c-realistic_concentration,
+	.cards .c-design_appropriate,
+	.cards .c-clinically_significant,
+	.cards .c-real_world,
 	.cards .c-sample_type {
 		order: 3;
 		color: var(--text-2);

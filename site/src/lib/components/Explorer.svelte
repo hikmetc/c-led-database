@@ -6,28 +6,52 @@
 	import type { AnalyteView } from '$lib/site';
 	import type { Interferent, SlimRow } from '$lib/types';
 	import { analyteFacets, analyteRows, exportRows, warmAnalyte, type FacetOption } from '$lib/data/queries';
-	import { decodeState, defaultState, encodeState, activeFilterCount, emptyFilters, FILTER_KEYS, type FilterKey, type ViewState } from '$lib/urlstate';
+	import { decodeState, defaultState, encodeState, activeFilterCount, emptyFilters, APPRAISAL_KEYS, FILTER_KEYS, type FilterKey, type ViewState } from '$lib/urlstate';
+	import { NOTES } from '$lib/data/filter';
+	import { CONFLICT_LONG, CONFLICT_SHORT, countSources, isThin, sourcesText, THIN_TEXT } from '$lib/evidence';
+	import { saveText } from '$lib/download';
 	import { measuredValue, sliderMax, summarizeValues, clampAps, cleanAbsolute, unitCounts, defaultSpec, sameSpec, type ApsSpec } from '$lib/aps';
 	import { quantile } from '$lib/scales';
 	import { drawerRow } from '$lib/stores';
 	import * as f from '$lib/format';
 	import ApsControl from './ApsControl.svelte';
-	import FilterMenu from './FilterMenu.svelte';
+	import FilterMenu, { type Group as MenuGroup } from './FilterMenu.svelte';
 	import ChartFrame from './ChartFrame.svelte';
 	import RankedBars, { type Ranked } from './RankedBars.svelte';
 	import DirectionBars, { type DirectionRow } from './DirectionBars.svelte';
 	import EffectStrip, { type StripPoint } from './EffectStrip.svelte';
 	import EvidenceTable from './EvidenceTable.svelte';
+	import Sources from './Sources.svelte';
 	import StateBlock from './StateBlock.svelte';
 
 	let { analyte, interferent }: { analyte: AnalyteView; interferent?: Interferent } = $props();
 	const site = getSite();
 	const fixed = $derived(interferent ? { interferent_id: interferent.interferent_id } : ({} as Record<string, string>));
 	const facetKeys = $derived(FILTER_KEYS.filter((k) => !(interferent && (k === 'interferent' || k === 'concept'))));
-	const FACET_LABELS: Record<FilterKey, string> = {
-		interferent: 'Interferent', concept: 'Concept', platform: 'Platform', analyzer: 'Analyzer',
-		sample: 'Sample type', direction: 'Direction', ref: 'Reference'
-	};
+	const FACET_LABELS: Record<FilterKey, string> = $derived({
+		interferent: 'Interferent', concept: 'Concept', variant: analyte.variant_label || 'Form', platform: 'Platform', analyzer: 'Analyzer',
+		sample: 'Sample type', direction: 'Direction', realistic: 'Realistic concentration', design: 'Study design appropriate',
+		clinical: 'Clinically significant', realworld: 'Real-world practice', ref: 'Reference', note: 'Notes'
+	});
+	/** The menus of the bar: one per filter, the four appraisal fields together in one. */
+	const menus = $derived.by(() => {
+		const group = (key: FilterKey): MenuGroup => ({
+			key,
+			label: FACET_LABELS[key],
+			options: (facets[key] ?? []).map((o) => ({ value: o.value, label: labelOf(key, o.value), n: o.n })),
+			selected: view.filters[key]
+		});
+		const appraisal: readonly FilterKey[] = APPRAISAL_KEYS;
+		const out: { label: string; groups: MenuGroup[] }[] = [];
+		for (const key of facetKeys) {
+			if (key === 'variant' && !analyte.variant_label) continue;
+			if (key === appraisal[0]) out.push({ label: 'Study appraisal', groups: appraisal.map(group) });
+			else if (!appraisal.includes(key)) out.push({ label: FACET_LABELS[key], groups: [group(key)] });
+		}
+		// a menu without a single value is not offered (before the values are known, all are)
+		const known = Object.keys(facets).length > 0;
+		return out.filter((m) => !known || m.groups.some((g) => g.options.length || g.selected.length));
+	});
 
 	let view = $state<ViewState>(defaultState());
 	let hydrated = $state(false);
@@ -42,6 +66,8 @@
 	let downloading = $state(false);
 	let tableEl = $state<HTMLElement | undefined>();
 	let filtersEl = $state<HTMLDetailsElement | undefined>();
+	/** on a narrow screen the APS control is folded away until asked for */
+	let apsOpen = $state(false);
 
 	onMount(() => {
 		// data and chart library start downloading at once, in parallel
@@ -169,6 +195,8 @@
 		if (key === 'concept') return f.humanize(value);
 		if (key === 'direction') return f.directionLabel(value);
 		if (key === 'ref') return f.refStatusLabel(value);
+		if (key === 'variant') return f.variantLabel(value);
+		if (key === 'note') return NOTES[value]?.label ?? value;
 		return f.isNotReported(value) ? f.NOT_REPORTED : value;
 	}
 	function setFilter(key: FilterKey, values: string[]) {
@@ -201,20 +229,25 @@
 		groups
 			.map((g) => {
 				const s = summarizeValues(g.rows.map((r) => r.value), aps);
-				return { key: g.key, label: g.label, href: interferent ? undefined : `${base}/interferent/${g.key}/`, rows: s.rows, plottable: s.plottable, exceeds: s.exceeds, share: s.share };
+				const sources = countSources(g.rows.filter((r) => r.value !== null));
+				return { key: g.key, label: g.label, href: interferent ? undefined : `${base}/interferent/${g.key}/`, rows: s.rows, plottable: s.plottable, exceeds: s.exceeds, share: s.share, sources, thin: s.plottable > 0 && isThin(s.plottable, sources) };
 			})
-			.sort((a, b) => (b.share ?? -1) - (a.share ?? -1) || b.plottable - a.plottable || a.label.localeCompare(b.label))
+			.sort((a, b) => rank(a) - rank(b) || (b.share ?? -1) - (a.share ?? -1) || b.plottable - a.plottable || a.label.localeCompare(b.label))
 	);
+	/** well supported causes first, then thin evidence, then causes without a share */
+	const rank = (r: Pick<Ranked, 'share' | 'thin'>) => (r.share === null ? 2 : r.thin ? 1 : 0);
 	const rankedWithValues = $derived(ranked.filter((r) => r.share !== null));
-	const majority = $derived(rankedWithValues.filter((r) => (r.share ?? 0) >= 0.5).length);
-
+	const solid = $derived(rankedWithValues.filter((r) => !r.thin));
+	const thinCount = $derived(rankedWithValues.length - solid.length);
+	const majority = $derived(solid.filter((r) => (r.share ?? 0) >= 0.5).length);
 	const stripGroups = $derived.by(() => {
 		const a = Number.isFinite(chartAps) ? chartAps : aps;
 		return groups
 			.map((g) => ({ g, s: summarizeValues(g.rows.map((r) => r.value), a), n: g.rows.filter((r) => r.value !== null).length }))
 			.filter((x) => x.n > 0)
-			.sort((x, y) => (y.s.share ?? 0) - (x.s.share ?? 0) || y.s.plottable - x.s.plottable || x.g.label.localeCompare(y.g.label))
-			.map(({ g, s, n }) => ({ key: g.key, label: Number.isFinite(a) ? `${g.label}  ·  ${s.exceeds}/${s.plottable}` : `${g.label}  ·  ${n}`, aps: a }));
+			.map((x) => ({ ...x, sources: countSources(x.g.rows.filter((r) => r.value !== null)) }))
+			.sort((x, y) => Number(isThin(x.n, x.sources)) - Number(isThin(y.n, y.sources)) || (y.s.share ?? 0) - (x.s.share ?? 0) || y.s.plottable - x.s.plottable || x.g.label.localeCompare(y.g.label))
+			.map(({ g, s, n, sources }) => ({ key: g.key, label: `${g.label}  ·  ${Number.isFinite(a) ? `${s.exceeds}/${s.plottable}` : n}${sources === null ? '' : `  ·  ${sourcesText(sources)}`}`, aps: a }));
 	});
 	const cut = (s: string | null, n = 70) => (f.isNotReported(s) ? f.NOT_REPORTED : s!.length > n ? s!.slice(0, n - 1) + '…' : s!);
 	const stripPoints: StripPoint[] = $derived(
@@ -222,19 +255,28 @@
 			id: r.row_id,
 			group: r.interferent_id,
 			pct: r.value!,
-			tip: `${f.change(r.value, spec)} · ${f.directionLabel(r.direction)}\nAnalyzer: ${cut(r.analyzer)}\nPlatform: ${cut(r.platform)}\n${r.doi ? `DOI ${r.doi}` : r.pmid ? `PMID ${r.pmid}` : 'Full reference only'}`
+			apart: r.sign_conflict === true,
+			tip: `${f.change(r.value, spec)} · ${f.directionLabel(r.direction)}${r.sign_conflict ? `\n${CONFLICT_SHORT}` : ''}\nAnalyzer: ${cut(r.analyzer)}\nPlatform: ${cut(r.platform)}\n${r.doi ? `DOI ${r.doi}` : r.pmid ? `PMID ${r.pmid}` : 'Full reference only'}`
 		}))
 	);
 	const stripTable = $derived(
 		rankedWithValues.map((r) => {
-			const v = groups.find((g) => g.key === r.key)!.rows.filter((x) => x.value !== null).map((x) => x.value!).sort((a, b) => a - b);
-			return [r.label, r.plottable, r.exceeds, f.share(r.share), f.change(v[0], spec), f.change(quantile(v, 0.5), spec), f.change(v[v.length - 1], spec)];
+			const own = groups.find((g) => g.key === r.key)!.rows.filter((x) => x.value !== null);
+			// the sign of a conflicting row is not reliable, so it is no part of a signed summary
+			const v = own.filter((x) => !x.sign_conflict).map((x) => x.value!).sort((a, b) => a - b);
+			const signed = (x: number) => (v.length ? f.change(x, spec) : 'n/a');
+			return [r.label, r.plottable, r.sources ?? 'n/a', r.exceeds, f.share(r.share), signed(v[0]), signed(quantile(v, 0.5)), signed(v[v.length - 1]), own.length - v.length];
 		})
 	);
 
 	const KNOWN_DIRECTIONS = ['up', 'down', 'none', 'not_reported'];
+	/** The direction a row is counted under; a row whose sign contradicts it is counted apart. */
+	const countedAs = (r: SlimRow) => (r.sign_conflict ? 'sign_conflict' : (r.direction ?? 'not_reported'));
+	const conflicts = $derived(rows.filter((r) => r.sign_conflict).length);
+	const conflictsDrawn = $derived(plottable.filter((r) => r.sign_conflict).length);
+	const directionLabel = (d: string) => (d === 'sign_conflict' ? CONFLICT_SHORT : f.directionLabel(d));
 	const directionOrder = $derived.by(() => {
-		const seen = new Set(rows.map((r) => r.direction ?? 'not_reported'));
+		const seen = new Set(rows.map(countedAs));
 		return [...KNOWN_DIRECTIONS.filter((d) => seen.has(d)), ...[...seen].filter((d) => !KNOWN_DIRECTIONS.includes(d)).sort()];
 	});
 	const directionRows: DirectionRow[] = $derived(
@@ -242,13 +284,13 @@
 			.sort((a, b) => b.rows.length - a.rows.length)
 			.map((g) => {
 				const counts: Record<string, number> = {};
-				for (const r of g.rows) counts[r.direction ?? 'not_reported'] = (counts[r.direction ?? 'not_reported'] ?? 0) + 1;
+				for (const r of g.rows) counts[countedAs(r)] = (counts[countedAs(r)] ?? 0) + 1;
 				return { key: g.key, label: g.label, total: g.rows.length, counts };
 			})
 	);
 	const topDirection = $derived.by(() => {
 		const totals: Record<string, number> = {};
-		for (const r of rows) totals[r.direction ?? 'not_reported'] = (totals[r.direction ?? 'not_reported'] ?? 0) + 1;
+		for (const r of rows) if (!r.sign_conflict) totals[countedAs(r)] = (totals[countedAs(r)] ?? 0) + 1;
 		return Object.entries(totals).sort((a, b) => b[1] - a[1])[0] ?? null;
 	});
 
@@ -260,14 +302,33 @@
 	const live = $derived(
 		status !== 'ready' ? '' : unset ? `${f.int(rows.length)} evidence ${rows.length === 1 ? 'row' : 'rows'}. Enter an absolute APS to judge them.` : `${f.int(rows.length)} evidence ${rows.length === 1 ? 'row' : 'rows'}. ${f.int(summary.exceeds)} of ${f.int(summary.plottable)} numeric results exceed the ${apsText}.`
 	);
+	const plottableSources = $derived(countSources(plottable));
 	const chartCaption = $derived(
 		unset
 			? `No absolute APS has been entered, so no row is judged yet. ${f.int(plottable.length)} of ${f.int(rows.length)} rows report ${needs}.`
-			: `n = ${f.int(summary.plottable)} results with ${needs}, judged against the ${apsText}. ${f.int(summary.notPlottable)} ${summary.notPlottable === 1 ? 'row has' : 'rows have'} none and ${summary.notPlottable === 1 ? 'is' : 'are'} not drawn.`
+			: `n = ${f.int(summary.plottable)} results with ${needs}${plottableSources === null ? '' : `, from ${sourcesText(plottableSources)}`}, judged against the ${apsText}. ${f.int(summary.notPlottable)} ${summary.notPlottable === 1 ? 'row has' : 'rows have'} none and ${summary.notPlottable === 1 ? 'is' : 'are'} not drawn.`
+	);
+
+	const rankTitle = $derived(
+		unset
+			? 'Enter an absolute APS to rank the interferents'
+			: solid.length
+				? `${majority} of ${solid.length} interferents${thinCount ? ' with enough evidence' : ''} exceed the ${f.apsSpec(spec)} APS in at least half of their numeric results`
+				: rankedWithValues.length
+					? 'No interferent has enough numeric results from independent sources for a ranking'
+					: `No interferent has ${needs}`
+	);
+	const rankCaption = $derived(
+		`${chartCaption}${thinCount && !unset ? ` ${f.int(thinCount)} ${thinCount === 1 ? 'interferent rests' : 'interferents rest'} on thin evidence (${THIN_TEXT}) and ${thinCount === 1 ? 'is' : 'are'} listed apart.` : ''}`
 	);
 
 	function listNotPlottable() {
 		numeric = 'without';
+		tableEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+	function listConflicts() {
+		numeric = 'all';
+		view.filters = { ...emptyFilters(), note: ['sign_conflict'] };
 		tableEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 	async function download() {
@@ -275,17 +336,11 @@
 		if (!manifest || downloading) return;
 		downloading = true;
 		try {
-			let out = await exportRows(manifest, analyte.analyte_id, view.filters, fixed, spec);
+			let out = await exportRows(manifest, analyte.analyte_id, view.filters, fixed, spec, location.href);
 			if (numeric !== 'all') out = out.filter((r) => (measuredValue(r as unknown as SlimRow, kind, unit) !== null) === (numeric === 'with'));
 			const cols = out.length ? Object.keys(out[0]) : [];
-			const blob = new Blob([f.toCsv(cols, out)], { type: 'text/csv;charset=utf-8' });
-			const a = document.createElement('a');
-			a.href = URL.createObjectURL(blob);
-			a.download = `cled_${interferent?.interferent_id ?? analyte.analyte_id}_${out.length}_rows.csv`;
-			document.body.append(a);
-			a.click();
-			a.remove();
-			setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+			// the byte order mark makes spreadsheet programs read the file as UTF-8 (µ, ±, accents)
+			saveText(`cled_${interferent?.interferent_id ?? analyte.analyte_id}_${out.length}_rows.csv`, 'text/csv;charset=utf-8', ['\ufeff', f.toCsv(cols, out)]);
 		} catch (e: any) {
 			error = e?.message ?? String(e);
 		} finally {
@@ -296,17 +351,15 @@
 
 <div class="toolbar">
 	<div class="wrap bar">
-		<ApsControl {spec} {fallback} max={apsCeiling || 20} units={allUnits} unitsReady={unitsReady} onchange={setAps} />
+		<button type="button" class="btn apsbtn" aria-expanded={apsOpen} aria-controls="aps-box" onclick={() => (apsOpen = !apsOpen)} data-testid="aps-toggle">APS {Number.isFinite(aps) ? f.apsSpec(spec) : 'not set'}</button>
+		<div id="aps-box" class="apsbox" class:open={apsOpen}>
+			<ApsControl {spec} {fallback} max={apsCeiling || 20} units={allUnits} unitsReady={unitsReady} onchange={setAps} />
+		</div>
 		<details class="filters" open bind:this={filtersEl}>
 			<summary class="btn">Filters{#if activeFilterCount(view.filters)}<span class="n">{activeFilterCount(view.filters)}</span>{/if}</summary>
 			<div class="menus">
-				{#each facetKeys as key (key)}
-					<FilterMenu
-						label={FACET_LABELS[key]}
-						options={(facets[key] ?? []).map((o) => ({ value: o.value, label: labelOf(key, o.value), n: o.n }))}
-						selected={view.filters[key]}
-						onchange={(v) => setFilter(key, v)}
-					/>
+				{#each menus as m (m.label)}
+					<FilterMenu label={m.label} groups={m.groups} onchange={(key, v) => setFilter(key as FilterKey, v)} />
 				{/each}
 			</div>
 		</details>
@@ -337,10 +390,10 @@
 	{:else}
 		{#if !interferent}
 			<ChartFrame
-				title={unset ? 'Enter an absolute APS to rank the interferents' : `${majority} of ${rankedWithValues.length} interferents exceed the ${f.apsSpec(spec)} APS in at least half of their numeric results`}
-				caption={chartCaption}
-				columns={['Interferent', 'Rows', 'Numeric results', 'Exceed APS', 'Share']}
-				rows={ranked.map((r) => [r.label, r.rows, r.plottable, r.exceeds, f.share(r.share)])}
+				title={rankTitle}
+				caption={rankCaption}
+				columns={['Interferent', 'Rows', 'Numeric results', 'Sources', 'Exceed APS', 'Share', 'Evidence']}
+				rows={ranked.map((r) => [r.label, r.rows, r.plottable, r.sources ?? 'n/a', r.exceeds, f.share(r.share), r.share === null ? 'n/a' : r.thin ? 'thin' : 'enough to rank'])}
 			>
 				<RankedBars items={ranked} />
 			</ChartFrame>
@@ -351,8 +404,8 @@
 				image
 				title={unset ? `${f.int(plottable.length)} rows report an absolute change in ${unit ?? 'the chosen unit'}` : `${f.int(summary.exceeds)} of ${f.int(summary.plottable)} numeric results exceed the ${f.apsSpec(spec)} APS`}
 				alt="Strip chart of {kind === 'absolute' ? 'absolute' : 'percent'} change per interferent. {unset ? 'No APS band is drawn.' : `${f.int(summary.exceeds)} of ${f.int(summary.plottable)} numeric results lie outside the band of plus or minus ${f.apsSpec(spec)}.`} Use View as table for the numbers."
-				caption="{chartCaption} Each mark is one evidence row{unset ? '' : `; the shaded band is ±${f.apsSpec(spec)}. ◆ outside the band, ○ inside`}."
-				columns={['Interferent', 'Numeric results', 'Exceed APS', 'Share', 'Minimum', 'Median', 'Maximum']}
+				caption="{chartCaption} Each mark is one evidence row{unset ? '' : `; the shaded band is ±${f.apsSpec(spec)}. ◆ outside the band, ○ inside`}.{conflictsDrawn ? ` × direction and sign disagree.` : ''}"
+				columns={['Interferent', 'Numeric results', 'Sources', 'Exceed APS', 'Share', 'Minimum', 'Median', 'Maximum', CONFLICT_SHORT]}
 				rows={stripTable}
 			>
 				{#snippet controls()}
@@ -366,8 +419,9 @@
 				<!-- absolute changes are small numbers of one unit: a linear axis, never the percent-tuned log axis -->
 				<EffectStrip points={stripPoints} groups={stripGroups} scale={kind === 'absolute' ? 'linear' : view.scale} unit={changeUnit} unitText={kind === 'absolute' ? f.absUnit(unit) : '%'} least={kind === 'absolute' ? 0 : 1} bind:beyond onselect={(id) => drawerRow.set({ id, spec })} />
 				{#snippet extra()}
+					{#if conflictsDrawn > 0}<span data-testid="conflict-note"><strong>{f.int(conflictsDrawn)} {conflictsDrawn === 1 ? 'result is' : 'results are'} drawn as × because the stated direction and the sign disagree.</strong> The side of zero is not reliable; {conflictsDrawn === 1 ? 'it is' : 'they are'} judged against the APS by the size as recorded. {#if view.filters.note.join() !== 'sign_conflict'}<button type="button" class="linkbtn" onclick={listConflicts}>List {conflictsDrawn === 1 ? 'this row' : 'these rows'}</button>.{/if}</span>{/if}
 					{#if (view.scale === 'linear' || kind === 'absolute') && beyond > 0}<strong data-testid="beyond-note">{f.int(beyond)} {beyond === 1 ? 'value' : 'values'} beyond axis, drawn as ▶ at the edge.</strong>{/if}
-					{#if rows.length - plottable.length > 0}<button type="button" class="linkbtn" onclick={listNotPlottable}>List the {f.int(rows.length - plottable.length)} rows without {kind === 'absolute' ? `an absolute change in ${unit ?? 'the chosen unit'}` : 'a numeric value'}</button>{/if}
+					{#if rows.length - plottable.length > 0}<button type="button" class="linkbtn" onclick={listNotPlottable}>List the {f.int(rows.length - plottable.length)} rows without {kind === 'absolute' ? `an absolute change in ${unit ?? 'the chosen unit'}` : 'a numeric value'}</button>.{/if}
 				{/snippet}
 			</ChartFrame>
 		{:else}
@@ -378,8 +432,8 @@
 
 		<ChartFrame
 			title={topDirection ? `${f.directionLabel(topDirection[0])} is the most common reported direction (${f.int(topDirection[1])} of ${f.int(rows.length)} rows)` : 'Reported direction of effect'}
-			caption="n = {f.int(rows.length)} rows, all rows of the selection (direction does not depend on the APS)."
-			columns={['Interferent', ...directionOrder.map((d) => f.directionLabel(d)), 'Rows']}
+			caption="n = {f.int(rows.length)} rows, all rows of the selection (direction does not depend on the APS).{conflicts ? ` ${f.int(conflicts)} ${conflicts === 1 ? 'row is' : 'rows are'} counted under no direction: ${CONFLICT_LONG}` : ''}"
+			columns={['Interferent', ...directionOrder.map(directionLabel), 'Rows']}
 			rows={directionRows.map((r) => [r.label, ...directionOrder.map((d) => r.counts[d] ?? 0), r.total])}
 		>
 			<DirectionBars items={directionRows} order={directionOrder} />
@@ -398,11 +452,12 @@
 				</div>
 			</div>
 			{#if tableRows.length}
-				<EvidenceTable rows={tableRows} {spec} showInterferent={!interferent} />
+				<EvidenceTable rows={tableRows} {spec} showInterferent={!interferent} variantLabel={analyte.variant_label} />
 			{:else}
 				<StateBlock kind="empty" message="No row of this kind in the selection." />
 			{/if}
 		</section>
+		<Sources {rows} name={interferent?.interferent_id ?? analyte.analyte_id} label={interferent ? `${interferent.interferent_canonical} on ${analyte.component}` : analyte.component} />
 	{/if}
 </div>
 
@@ -438,15 +493,41 @@
 		flex-wrap: wrap;
 		gap: 8px;
 	}
+	.apsbtn {
+		display: none;
+	}
+	/* narrow screens: one row with two buttons; each opens its controls below */
 	@media (max-width: 760px) {
+		.toolbar {
+			padding: 8px 0;
+		}
+		.bar {
+			gap: 8px;
+		}
+		.apsbtn {
+			display: inline-flex;
+		}
+		.apsbtn[aria-expanded='true'] {
+			border-color: var(--accent);
+		}
+		.apsbox {
+			display: none;
+		}
+		.apsbox.open {
+			display: block;
+			order: 3;
+			width: 100%;
+		}
 		.filters > summary {
 			display: inline-flex;
+			width: max-content;
 		}
 		.filters[open] > summary {
 			margin-bottom: 10px;
 		}
-		.filters {
+		.filters[open] {
 			width: 100%;
+			order: 4;
 		}
 	}
 	.body {
