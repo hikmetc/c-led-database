@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Changed
+- Website: this page shows entries about the data and the website only. An entry about a tool of the
+  maintainers opens with its name and a colon (Manager, Sessions, Importer, Tools) and is read in
+  the repository's `CHANGELOG.md`.
+- Web data layer, schema 1.3: the slim files carry `sign_conflict`, `change_in_words`,
+  `measurand_variant`, `also_listed_under` and `source_id`; the detail files `also_listed_rows`,
+  `doi_printed` and `identifier_note`.
 - Manager: up to ten research sessions can run at the same time. Each is tied to one run that the
   manager opens for it: the sandbox and the archive guard let it write into that run only, and it has
   its own skills, server list and scratch folder. All sessions share one pace towards PubMed and
@@ -90,6 +96,23 @@
   is not a sandbox. Sessions are started with `--strict-mcp-config`.
 
 ### Fixed
+- Website: the search looks for every word by itself, in the analyte's name and synonyms too, and
+  takes British and American spellings as the same word ("troponin biotin", "haemolysis"). Row
+  identifiers are no longer searched as text; a whole identifier finds its row.
+- Website: a permalink is now `/row/?id=<row id>`, which answers HTTP 200. The older form
+  `/row/<row id>/`, answered by the 404 page of the host, keeps working.
+- Website: a row whose identifier was corrected says which DOI the source prints and why another is
+  used; a copied citation holds only the registered DOI.
+- Website: the filtered CSV has the citation, the full reference, the concentrations, baseline and
+  final values and the notes, and opens with the right characters in spreadsheet programs.
+- Website: How to cite no longer names the latest changelog version as the version shown; About and
+  Methods no longer say that every row shows a change or is judged against the APS.
+- Website: on narrow screens the header is one row with a menu that holds every page, the APS
+  control folds away, and column definitions open with a tap.
+- "Distinct references" counts one article once when some of its rows carry the DOI and others only
+  the PubMed ID.
+- Build: pyarrow is pinned to one version. Structure document: the sentence on which screening
+  criteria are applied agrees with its table.
 - Build: the reporting unit of an analyte is read with the same spellings as the evidence cells
   ("mm Hg", "pg/mL", "µg/L"), and is not taken from brackets when the first unit of the Unit text
   is one the build does not read ("mg/L (ng/mL)").
@@ -99,7 +122,7 @@
   manager works on the repository, plans say so instead of asking to commit or discard.
 - Website: a link that names a unit other than the analyte's reporting unit is read in the
   reporting unit, without its number; the reporting unit is no longer written into links.
-- Tests for the rules that read cells, units and conversions (`manager/tests/test_rules.py`).
+- Tools: tests for the rules that read cells, units and conversions (`manager/tests/test_rules.py`).
 - Manager: a session is recognised by process id and start time, so a reused process id is not
   taken for a running session; Stop waits for the session to end and forces it if needed.
 - Manager: a plan made on another commit is refused; one manager per repository at a time; the
@@ -140,6 +163,34 @@
 - Manager: a research run whose download closed with missing papers counts as complete.
 
 ### Added
+- Website and data: rows whose stated direction contradicts the sign of their percent change (26 today,
+  most of them macrotroponin on troponin, where a removal experiment is recorded as baseline and
+  final) carry a derived flag, `sign_conflict`. They are drawn with their own mark, counted under
+  no direction and left out of minimum, median and maximum, each time with a visible count. No
+  sign is changed.
+- Website: shares show the number of numeric results and of distinct sources behind them, in the
+  rankings, the matrix, the strip chart and every table view. A cause with fewer than five numeric
+  results or a single source is marked as thin evidence and listed after the others.
+- Website: a row without a percent change shows its absolute change and unit, or that the change is
+  stated in words; "Not reported" is left for rows that state nothing (`change_in_words`).
+- Website and data: a label and a filter for the form of an analyte, read from the wording of the
+  row by a rule in the registry (`VARIANTS`): troponin I and T; INR, prothrombin time in seconds,
+  ratio or percent. Wordings that name none are "not specified". Rows, verdicts and APS are
+  unchanged (`measurand_variant`).
+- Website: the four fields of the study appraisal are filters and optional columns; a further
+  filter finds rows by their notes.
+- Website and data: rows whose numbers also stand in another table of the same analyte, from the
+  same source, say so and name those rows (`also_listed_under`, `also_listed_rows`). They are possible
+  repeats, not proven ones; no total changes. Methods states how many there are.
+- Website: a list of the distinct sources of every analyte, interferent and concept, with row
+  counts and an RIS export; `parquet/sources.parquet` holds one row per source.
+- Website and data: the date and commit of the last change to the data, and the row count, in the
+  footer, on How to cite, on analyte pages and on every line of a downloaded CSV (`data_version`
+  in the manifest). The date is the commit date, so a commit always builds the same files.
+- Website: "Report a problem with this row" opens a GitHub form with the row filled in; a schema.org
+  description of the data set for search engines.
+- Build: `build/content_report.csv` is kept as an artifact of the build workflow, and
+  `scripts/audit_evidence.py` fails when a row has no citation or no data.
 - Inclusion screening: eight criteria. Seven point a row out for the maintainer and never reject
   by themselves: 11 comparator or control arm written as the interferent, 12 the same
   measurement under another cause, 13 identifiers of the source that disagree, 14 sign against
