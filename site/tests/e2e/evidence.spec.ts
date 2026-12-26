@@ -144,6 +144,15 @@ test('a row permalink answers 200, and both forms of the address show the same r
 	await expect(page.getByTestId('row-view').getByTestId('row-id')).toHaveText(id);
 });
 
+test('a row page with a long identifier does not widen a narrow screen', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await firstWithNote(page, 'corrected');
+	const row = (await page.locator('.idbtn').first().getAttribute('title'))!;
+	await page.goto(`row/?id=${row}`);
+	await expect(page.getByTestId('row-view').locator('dl')).toBeVisible({ timeout: 45_000 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('column definitions open by a tap', async ({ page }) => {
 	await page.goto(`analyte/${ids[0]}/`);
 	await explorerReady(page);

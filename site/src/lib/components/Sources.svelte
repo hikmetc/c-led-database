@@ -54,7 +54,7 @@
 		const list = counts.map((c) => index!.get(c.id)).filter((s): s is SourceRecord => !!s);
 		const state = v?.date ? `, data of ${v.date}${v.commit ? `, commit ${v.commit.slice(0, 7)}` : ''}` : '';
 		saveText(`cled_${name}_${list.length}_sources.ris`, 'application/x-research-info-systems;charset=utf-8', [
-			toRis(list, (s) => `EFLM Laboratory Error Database: ${n.get(s.source_id)} evidence row(s) on ${label}${state}. The database holds the reference as one text; it stands whole in the title field.`)
+			toRis(list, (s) => `EFLM Laboratory Error Database: ${n.get(s.source_id)} evidence row(s) on ${label}${state}. The database holds the reference as one text; it stands in the title field, without its DOI, which has a field of its own.`)
 		]);
 	}
 </script>

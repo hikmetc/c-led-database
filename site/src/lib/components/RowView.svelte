@@ -270,8 +270,16 @@
 		gap: 8px;
 		margin-bottom: 12px;
 	}
-	.actions .mono {
-		overflow-wrap: anywhere;
+	/* a long DOI breaks inside its button instead of widening the page */
+	.actions .btn {
+		max-width: 100%;
+		height: auto;
+		min-height: 36px;
+		white-space: normal;
+		text-align: left;
+	}
+	.row .mono {
+		overflow-wrap: anywhere; /* identifiers and file names have no place to break */
 	}
 	.links {
 		margin-bottom: 28px;
