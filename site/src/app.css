@@ -101,11 +101,6 @@
 	}
 }
 
-@media (max-width: 760px) {
-	:root {
-		--nav-h: 89px;
-	}
-}
 *,
 *::before,
 *::after {

@@ -14,6 +14,11 @@
 		{ href: '/downloads/', label: 'Downloads' },
 		{ href: '/about/', label: 'About' }
 	];
+	let height = $state(0);
+	$effect(() => {
+		// what sticks below the header sits exactly under it, whatever its height is
+		if (height) document.documentElement.style.setProperty('--nav-h', `${height}px`);
+	});
 	const path = $derived(sitePath(page.url.pathname, base));
 	afterNavigate(() => {
 		if (menu) menu.open = false;
@@ -31,15 +36,22 @@
 
 <svelte:document onclick={onDocClick} />
 
-<header class="nav">
+<header class="nav" bind:offsetHeight={height}>
 	<nav class="wrap inner" aria-label="Main">
 		<a class="brand" href="{base}/"><span class="name">{SITE_NAME}</span><span class="stage">{SITE_STAGE}</span></a>
 		<ul>
 			<li>
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<details bind:this={menu} onkeydown={onKey}>
-					<summary>Analytes</summary>
+					<summary><span class="wide">Analytes</span><span class="narrow">Menu</span></summary>
 					<div class="menu" data-testid="analyte-menu">
+						<!-- on a narrow screen the page links move into the menu, so none is out of sight -->
+						<div class="narrow pages">
+							{#each links as l (l.href)}
+								<a href="{base}{l.href}" aria-current={path === l.href ? 'page' : undefined}>{l.label}</a>
+							{/each}
+						</div>
+						<span class="narrow mhead caption">Analytes</span>
 						{#each site.index?.analytes ?? [] as a (a.analyte_id)}
 							<a href="{base}/analyte/{a.analyte_id}/" aria-current={path === `/analyte/${a.analyte_id}/` ? 'page' : undefined}>
 								<span>{a.component}</span>
@@ -50,7 +62,7 @@
 				</details>
 			</li>
 			{#each links as l (l.href)}
-				<li><a href="{base}{l.href}" aria-current={path === l.href ? 'page' : undefined}>{l.label}</a></li>
+				<li class="wide"><a href="{base}{l.href}" aria-current={path === l.href ? 'page' : undefined}>{l.label}</a></li>
 			{/each}
 		</ul>
 		<div class="tools">
@@ -105,23 +117,6 @@
 	}
 	.tools {
 		margin-left: auto;
-	}
-	/* narrow screens: name and tools on the first row, the links on a second, scrollable row */
-	@media (max-width: 760px) {
-		.inner {
-			flex-wrap: wrap;
-			row-gap: 0;
-		}
-		.brand {
-			flex: 0 0 100%;
-			font-size: 0.9375rem;
-			min-height: 44px;
-			margin-right: 0;
-		}
-		ul {
-			flex: 1 1 0;
-			margin-left: -10px;
-		}
 	}
 	ul {
 		display: flex;
@@ -206,6 +201,59 @@
 	}
 	.inner {
 		position: relative;
+	}
+	.narrow {
+		display: none;
+	}
+	/* narrow screens: one row; the links are in the menu */
+	@media (max-width: 760px) {
+		.inner {
+			gap: 4px;
+		}
+		.brand {
+			flex: 0 1 auto;
+			gap: 6px;
+			margin-right: 0;
+			font-size: 0.8125rem;
+		}
+		.brand .name {
+			flex: 1 0 6.9rem;
+			max-width: 14rem;
+			text-wrap: balance;
+		}
+		.stage {
+			padding: 1px 6px;
+			font-size: 0.625rem;
+		}
+		.tools,
+		.tools :global(button) {
+			gap: 0;
+		}
+		.wide {
+			display: none;
+		}
+		span.narrow {
+			display: inline;
+		}
+		div.narrow {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 2px;
+			padding-bottom: 8px;
+			border-bottom: 1px solid var(--hairline);
+		}
+		.mhead {
+			padding: 8px 10px 2px;
+		}
+		ul {
+			order: 2;
+			flex: 0 0 auto;
+			overflow: visible;
+		}
+		.menu {
+			right: var(--pad);
+			max-height: calc(100dvh - 80px);
+		}
 	}
 	.tools {
 		display: flex;
