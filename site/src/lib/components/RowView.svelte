@@ -5,6 +5,11 @@
 	import { rowDetail, type RowDetail } from '$lib/data/queries';
 	import { defaultSpec, judgeRow, percentSpec, sameSpec, standardChange, type ApsSpec } from '$lib/aps';
 	import { analyteIdOfRow } from '$lib/rowid';
+	import { rowHref } from '$lib/permalink';
+	import { reportUrl } from '$lib/report';
+	import { citationText } from '$lib/reference';
+	import { CONFLICT_LONG, CONFLICT_SHORT, IN_WORDS } from '$lib/evidence';
+	import { PUBLIC_SITE_URL, REPO_URL } from '$lib/env';
 	import * as f from '$lib/format';
 	import StateBlock from './StateBlock.svelte';
 
@@ -55,19 +60,29 @@
 	const verdict = $derived(judgeRow({ pct_change: pctChange, abs_change: slim?.abs_change as number | null | undefined, abs_unit: slim?.abs_unit as string | null | undefined, abs_change_std: slim?.abs_change_std as number | null | undefined, abs_unit_std: slim?.abs_unit_std as string | null | undefined }, active));
 	const doi = $derived(slim?.doi ? String(slim.doi) : null);
 	const pmid = $derived(slim?.pmid ? String(slim.pmid) : null);
-	const permalink = $derived(`${base}/row/${rowId}/`);
+	const permalink = $derived(rowHref(rowId));
+	const conflict = $derived(slim?.sign_conflict === true);
+	const inWords = $derived(pctChange === null && absChange === null && slim?.change_in_words === true);
+	const variant = $derived(analyte?.variant_label && slim?.measurand_variant ? f.variantLabel(String(slim.measurand_variant)) : null);
+	const list = (v: unknown) => (typeof v === 'string' && v ? v.split('; ') : []);
+	const repeats = $derived(list(detail?.also_listed_rows));
+	const repeatCauses = $derived(list(slim?.also_listed_under).map((id) => site.index?.interferentById.get(id)).filter((i) => !!i));
+	const REPEATS_SHOWN = 6;
+	const origin = $derived(slim?.reference_origin as string | undefined);
+	const printedDoi = $derived(detail?.doi_printed ? String(detail.doi_printed) : null);
+	const identifierNote = $derived(detail?.identifier_note ? String(detail.identifier_note) : '');
+	let defined = $state<string | null>(null);
+	/** Absolute address of the row, for a citation or a report; the browser's own where no site address is set. */
+	const absolute = () => (PUBLIC_SITE_URL ? new URL(PUBLIC_SITE_URL).origin : location.origin) + new URL(permalink, location.href).pathname + new URL(permalink, location.href).search;
+	const report = $derived(REPO_URL && status === 'ready' ? reportUrl(REPO_URL, rowId, absolute(), site.data.manifest?.data_version ?? null) : null);
 
-	function citationText(): string {
+	function citation(): string {
 		if (!detail) return '';
-		const parts: string[] = [];
 		const ref = [detail.full_reference_from_pdf, detail.reference_full_resolved, detail.citation].find((v) => !f.isNotReported(v));
-		if (ref) parts.push(String(ref));
-		if (doi) parts.push(f.doiUrl(doi));
-		else if (pmid) parts.push(`PMID ${pmid}`);
-		return parts.join(' ');
+		return citationText({ reference: ref ? String(ref) : null, doi, pmid, printed: [printedDoi] });
 	}
 	async function copy(what: 'citation' | 'permalink') {
-		const text = what === 'citation' ? citationText() : new URL(permalink, location.origin).href;
+		const text = what === 'citation' ? citation() : absolute();
 		try {
 			await navigator.clipboard.writeText(text);
 			copied = what === 'citation' ? 'Citation copied' : 'Link copied';
@@ -96,10 +111,12 @@
 		<StateBlock kind="empty" message="No evidence row has this identifier. Row identifiers are permanent and are never used again: if this one existed, its row has been removed from the database." />
 	{:else if detail}
 		<div class="facts fade-in">
-			<div>
-				<span class="caption">Change</span>
-				<strong class:muted={pctChange === null}>{f.pct(pctChange)}</strong>
-			</div>
+			{#if pctChange !== null || absChange === null}
+				<div>
+					<span class="caption">Change</span>
+					<strong class:muted={pctChange === null} class:long={inWords} data-testid="change">{inWords ? IN_WORDS.replace('see the row', 'see below') : f.pct(pctChange)}</strong>
+				</div>
+			{/if}
 			{#if absChange !== null}
 				<div>
 					<span class="caption">Absolute change</span>
@@ -112,7 +129,14 @@
 			<div>
 				<span class="caption">Direction</span>
 				<strong>{f.directionLabel(slim?.direction as string)}</strong>
+				{#if conflict}<span class="caption">{CONFLICT_SHORT}, see the note.</span>{/if}
 			</div>
+			{#if variant}
+				<div>
+					<span class="caption">{analyte?.variant_label}</span>
+					<strong class:muted={variant === 'Not specified'} class="long" data-testid="variant">{variant}</strong>
+				</div>
+			{/if}
 			<div>
 				<span class="caption">Against APS {active.kind === 'absolute' || Number.isFinite(active.value) ? f.apsSpec(active) : ''}{isCustom ? ' (custom)' : ''}</span>
 				{#if verdict === 'not_computable'}
@@ -123,6 +147,25 @@
 				{/if}
 			</div>
 		</div>
+
+		{#if conflict || repeats.length || origin === 'corrected' || origin === 'enriched'}
+			<ul class="notes" data-testid="row-notes">
+				{#if conflict}<li><strong>{CONFLICT_SHORT}.</strong> {CONFLICT_LONG} This row is left out of direction counts and signed summaries.</li>{/if}
+				{#if repeats.length}
+					<li>
+						<strong>Possible repeat.</strong> The same numbers from the same source also stand under
+						{#each repeatCauses as i, n (i.interferent_id)}{n ? ', ' : ''}<a href="{base}/interferent/{i.interferent_id}/">{i.interferent_canonical}</a>{/each}{repeatCauses.length ? '' : 'another table'}:
+						{#each repeats.slice(0, REPEATS_SHOWN) as id, n (id)}{n ? ', ' : ''}<a class="mono rid" href={rowHref(id)}>{id}</a>{/each}{repeats.length > REPEATS_SHOWN ? ` and ${f.int(repeats.length - REPEATS_SHOWN)} more` : ''}.
+						It may be one measurement recorded twice; both rows are kept and counted.
+					</li>
+				{/if}
+				{#if origin === 'corrected'}
+					<li><strong>Identifier corrected.</strong> {printedDoi && printedDoi !== doi ? `The source table holds the DOI ${printedDoi}; the registered one, ${doi}, is used for the link and the citation.` : 'The identifier used for the link is not the one read from the source table.'} {identifierNote}</li>
+				{:else if origin === 'enriched'}
+					<li><strong>Identifier added.</strong> The source table holds none; it was recovered from outside it. {identifierNote}</li>
+				{/if}
+			</ul>
+		{/if}
 
 		<div class="actions">
 			{#if doi}<a class="btn" href={f.doiUrl(doi)} rel="noopener" data-testid="doi-link">DOI <span class="mono">{doi}</span></a>{/if}
@@ -136,27 +179,30 @@
 			{#if analyte}<a href="{base}/analyte/{analyte.analyte_id}/">{analyte.component}</a>{/if}
 			{#if interferent} · <a href="{base}/interferent/{interferent.interferent_id}/">{interferent.interferent_canonical}</a> · <a href="{base}/concept/{conceptPath(interferent.concept)}/">{f.humanize(interferent.concept)} across analytes</a>{/if}
 			{#if heading === 'h2'} · <a href={permalink}>Open as a page</a>{/if}
+			{#if report} · <a href={report} rel="noopener" target="_blank" data-testid="report-link">Report a problem with this row</a> (opens a GitHub form; nothing is sent until you submit it){/if}
 		</p>
 
 		<svelte:element this={heading === 'h1' ? 'h2' : 'h3'} class="sub h3">Source columns, verbatim</svelte:element>
 		<dl>
 			{#each site.data.dictionary as d (d.parquet_column)}
 				{@const v = detail[d.parquet_column]}
+				{@const shown = defined === d.parquet_column}
 				<div>
-					<dt title={d.definition}><span>{d.column}</span></dt>
+					<dt><button type="button" aria-expanded={shown} aria-controls={shown ? `def-${d.parquet_column}` : undefined} title={d.definition} onclick={() => (defined = shown ? null : d.parquet_column)}>{d.column}</button></dt>
+					{#if shown}<dd class="def" id="def-{d.parquet_column}">{d.definition}</dd>{/if}
 					<dd class:muted={f.isNotReported(v)}>{v === null || v === undefined || v === '' ? 'not reported in the information source' : v}</dd>
 				</div>
 			{/each}
 			{#if !f.isNotReported(detail.reference_full_resolved) && detail.reference_full_resolved !== detail.full_reference_from_pdf}
 				<div>
-					<dt title="Full reference used by the build when the source table does not carry one."><span>Full reference (resolved by the build)</span></dt>
+					<dt title="Full reference used by the build when the source table does not carry one.">Full reference (resolved by the build)</dt>
 					<dd>{detail.reference_full_resolved}</dd>
 				</div>
 			{/if}
 		</dl>
 		{#if slim}
 			<p class="caption">
-				Source table <span class="mono">{slim.source_file}</span>, row {slim.source_row}. Reference status: {f.refStatusLabel(slim.reference_status as string)}{slim.reference_origin === 'enriched' ? ' (identifier recovered outside the source table)' : ''}.
+				Select a column name for its definition. Source table <span class="mono">{slim.source_file}</span>, row {slim.source_row}. Reference status: {f.refStatusLabel(slim.reference_status as string)}{origin === 'enriched' ? ' (identifier recovered outside the source table)' : origin === 'corrected' ? ' (identifier corrected)' : ''}.
 			</p>
 		{/if}
 	{/if}
@@ -193,8 +239,29 @@
 		font-size: 1.3125rem;
 		font-weight: 600;
 	}
+	.facts strong.long {
+		font-size: 1.0625rem;
+		line-height: 1.3;
+	}
 	.ex {
 		color: var(--exceeds-text);
+	}
+	.notes {
+		list-style: none;
+		margin: 0 0 20px;
+		padding: 0;
+		display: grid;
+		gap: 10px;
+	}
+	.notes li {
+		padding: 12px 16px;
+		border: 1px solid var(--control);
+		border-radius: 12px;
+		font-size: 0.9375rem;
+		overflow-wrap: anywhere;
+	}
+	.rid {
+		font-size: 0.8125rem;
 	}
 	.actions {
 		display: flex;
@@ -226,9 +293,24 @@
 	dt {
 		color: var(--text-2);
 	}
-	dt span {
+	dt button {
+		border: 0;
 		border-bottom: 1px dotted var(--control);
+		background: none;
+		padding: 0;
+		color: inherit;
+		font: inherit;
+		text-align: left;
 		cursor: help;
+	}
+	dd.def {
+		grid-column: 1 / -1;
+		order: 3;
+		padding: 8px 12px;
+		border-radius: 8px;
+		background: var(--bg-2);
+		font-size: 0.875rem;
+		color: var(--text-2);
 	}
 	dd {
 		margin: 0;
