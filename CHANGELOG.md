@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-26
+
+Two new analytes, lactate and oxygen saturation, and a website that shows how strong the evidence
+behind each number is. The database holds 12,470 evidence rows of 10 analytes in 159 tables; release
+0.4.1 held 11,949 rows of 8 analytes in 117 tables, of which 376 have been removed since. Rows
+rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_rows.csv`.
 
 ### Changed
 - Six interference causes now belong to a concept that other analytes share: the hemoglobin variants
