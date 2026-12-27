@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 24 |
 | Evidence tables | 24 |
-| Evidence rows | 684 |
+| Evidence rows | 683 |
 | Rows with a numeric percent change (plottable) | 499 |
 | Rows exceeding the 12.0% APS | 256 |
 | Rows within the 12.0% APS | 243 |
-| Rows that cannot be judged against it | 185 |
-| Rows with a DOI | 612 |
+| Rows that cannot be judged against it | 184 |
+| Rows with a DOI | 611 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -50,7 +50,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.leukocytosis` | Leukocytosis | `leukocytosis` | 8 |
 | `lac.acetaminophen` | Acetaminophen | `drug_interference` | 6 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
-| `lac.hemoglobin_based_oxygen_carriers_hbocs` | Hemoglobin-based oxygen carriers (HBOCs) | `hemoglobin_based_oxygen_carriers` | 4 |
+| `lac.hemoglobin_based_oxygen_carriers_hbocs` | Hemoglobin-based oxygen carriers (HBOCs) | `hemoglobin_based_oxygen_carriers` | 3 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
