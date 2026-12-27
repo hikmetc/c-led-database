@@ -105,6 +105,7 @@ lac.lidocaine,lactate_blood_plasma,lidocaine,Lidocaine,local_anesthetics,2,1
 lac.lipemia,lactate_blood_plasma,lipemia,Lipemia,lipemia,3,1
 lac.liquid_sodium_heparin_dilution,lactate_blood_plasma,liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3,2
 lac.mannitol,lactate_blood_plasma,mannitol,Mannitol,mannitol,3,1
+lac.method_and_platform_dependent_bias,lactate_blood_plasma,method_and_platform_dependent_bias,Method- and platform-dependent bias,method_and_platform_dependent_bias,338,1
 lac.molecular_oxygen,lactate_blood_plasma,molecular_oxygen,Molecular oxygen,molecular_oxygen,6,2
 lac.oxalate,lactate_blood_plasma,oxalate,Oxalate,oxalate,13,1
 lac.perchloric_acid,lactate_blood_plasma,perchloric_acid,Perchloric acid,perchloric_acid,3,2

@@ -24,6 +24,7 @@ lac.lidocaine,Lidocaine,local_anesthetics,2
 lac.lipemia,Lipemia,lipemia,3
 lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3
 lac.mannitol,Mannitol,mannitol,3
+lac.method_and_platform_dependent_bias,Method- and platform-dependent bias,method_and_platform_dependent_bias,338
 lac.molecular_oxygen,Molecular oxygen,molecular_oxygen,6
 lac.oxalate,Oxalate,oxalate,13
 lac.perchloric_acid,Perchloric acid,perchloric_acid,3
