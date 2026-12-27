@@ -272,6 +272,7 @@ CANON = {
  "high_humidity_poc_test_strips": ("High humidity (POC test strips)", "high_humidity"),
  "ethylene_glycol_parent_compound": ("Ethylene glycol (parent compound)", "ethylene_glycol"),
  "ethanol": ("Ethanol", "ethanol"),
+ "mannitol": ("Mannitol", "mannitol"),
 },
 }
 
@@ -478,6 +479,7 @@ TABLE_MAP = {
  "lactate_high-humidity-poc-test-strips_20261225-2204_APS12_extraction_table.csv": "high_humidity_poc_test_strips",
  "lactate_ethylene-glycol-parent-compound_20261225-2203_APS12_extraction_table.csv": "ethylene_glycol_parent_compound",
  "lactate_ethanol_20261225-2203_APS12_extraction_table.csv": "ethanol",
+ "lactate_mannitol_20261225-2058_APS12_extraction_table.csv": "mannitol",
 },
 }
 
