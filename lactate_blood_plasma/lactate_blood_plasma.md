@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 24 |
 | Evidence tables | 24 |
-| Evidence rows | 688 |
-| Rows with a numeric percent change (plottable) | 501 |
-| Rows exceeding the 12.0% APS | 258 |
+| Evidence rows | 684 |
+| Rows with a numeric percent change (plottable) | 499 |
+| Rows exceeding the 12.0% APS | 256 |
 | Rows within the 12.0% APS | 243 |
-| Rows that cannot be judged against it | 187 |
-| Rows with a DOI | 614 |
+| Rows that cannot be judged against it | 185 |
+| Rows with a DOI | 612 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -42,8 +42,8 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
 | `lac.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 17 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
-| `lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids` | Intravenous fluid contamination (lactated Ringer's and crystalloids) | `intravenous_fluid_contamination` | 14 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
+| `lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids` | Intravenous fluid contamination (lactated Ringer's and crystalloids) | `intravenous_fluid_contamination` | 10 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
 | `lac.fluoride_oxalate_tube` | Sodium fluoride / potassium oxalate tube | `collection_tube` | 9 |
 | `lac.formate` | Formate | `formate` | 8 |
