@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 29 |
-| Evidence tables | 29 |
-| Evidence rows | 718 |
-| Rows with a numeric percent change (plottable) | 500 |
-| Rows exceeding the 12.0% APS | 256 |
-| Rows within the 12.0% APS | 244 |
+| Interference causes | 30 |
+| Evidence tables | 30 |
+| Evidence rows | 728 |
+| Rows with a numeric percent change (plottable) | 510 |
+| Rows exceeding the 12.0% APS | 261 |
+| Rows within the 12.0% APS | 249 |
 | Rows that cannot be judged against it | 218 |
-| Rows with a DOI | 638 |
+| Rows with a DOI | 648 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -44,6 +44,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 17 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
+| `lac.ethylene_glycol_parent_compound` | Ethylene glycol (parent compound) | `ethylene_glycol` | 10 |
 | `lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids` | Intravenous fluid contamination (lactated Ringer's and crystalloids) | `intravenous_fluid_contamination` | 10 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
 | `lac.fluoride_oxalate_tube` | Sodium fluoride / potassium oxalate tube | `collection_tube` | 9 |
@@ -67,6 +68,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 29 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 30 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

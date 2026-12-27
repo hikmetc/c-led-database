@@ -270,6 +270,7 @@ CANON = {
  "molecular_oxygen": ("Molecular oxygen", "molecular_oxygen"),
  "lidocaine": ("Lidocaine", "local_anesthetics"),
  "high_humidity_poc_test_strips": ("High humidity (POC test strips)", "high_humidity"),
+ "ethylene_glycol_parent_compound": ("Ethylene glycol (parent compound)", "ethylene_glycol"),
 },
 }
 
@@ -474,6 +475,7 @@ TABLE_MAP = {
  "lactate_molecular-oxygen_20261226-1147_APS12_extraction_table.csv": "molecular_oxygen",
  "lactate_lidocaine_20261225-2256_APS12_extraction_table.csv": "lidocaine",
  "lactate_high-humidity-poc-test-strips_20261225-2204_APS12_extraction_table.csv": "high_humidity_poc_test_strips",
+ "lactate_ethylene-glycol-parent-compound_20261225-2203_APS12_extraction_table.csv": "ethylene_glycol_parent_compound",
 },
 }
 
