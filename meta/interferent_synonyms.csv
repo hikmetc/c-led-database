@@ -885,7 +885,7 @@ lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"O
 lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (sodium fluoride/potassium oxalate tube), cold 48 h",lac.fluoride_oxalate_tube,1
 lactate_blood_plasma,lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv,Perchloric acid (added to intact plasma),lac.perchloric_acid,1
 lactate_blood_plasma,lactate_perchloric-acid_20261222-1414_APS12_extraction_table.csv,Perchloric acid (deproteinisation of whole blood),lac.perchloric_acid,2
-lactate_blood_plasma,lactate_pyruvate_20261226-1146_APS12_extraction_table.csv,Pyruvate,lac.pyruvate,4
+lactate_blood_plasma,lactate_pyruvate_20261226-1146_APS12_extraction_table.csv,Pyruvate,lac.pyruvate,2
 lactate_blood_plasma,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,Difficult peripheral venipuncture with marked arm stiffness / sustained skeletal muscle contraction (difficult peripheral venous access),lac.squeezed_difficult_cannula_blood_draw,1
 lactate_blood_plasma,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,Difficult venous punctures (blood sampling artifact),lac.squeezed_difficult_cannula_blood_draw,1
 lactate_blood_plasma,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,"Peripheral venous blood draw without special regard for tourniquet removal, free-flowing blood, or avoidance of extremity muscle contractions",lac.squeezed_difficult_cannula_blood_draw,1

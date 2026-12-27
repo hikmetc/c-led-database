@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 33 |
 | Evidence tables | 33 |
-| Evidence rows | 768 |
+| Evidence rows | 766 |
 | Rows with a numeric percent change (plottable) | 538 |
 | Rows exceeding the 12.0% APS | 282 |
 | Rows within the 12.0% APS | 256 |
-| Rows that cannot be judged against it | 230 |
-| Rows with a DOI | 684 |
+| Rows that cannot be judged against it | 228 |
+| Rows with a DOI | 682 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -55,7 +55,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.acetaminophen` | Acetaminophen | `drug_interference` | 6 |
 | `lac.molecular_oxygen` | Molecular oxygen | `molecular_oxygen` | 6 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
-| `lac.pyruvate` | Pyruvate | `pyruvate` | 4 |
 | `lac.uric_acid` | Uric acid | `uric_acid` | 4 |
 | `lac.hemoglobin_based_oxygen_carriers_hbocs` | Hemoglobin-based oxygen carriers (HBOCs) | `hemoglobin_based_oxygen_carriers` | 3 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
@@ -64,6 +63,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `collection_technique` | 3 |
 | `lac.lidocaine` | Lidocaine | `local_anesthetics` | 2 |
+| `lac.pyruvate` | Pyruvate | `pyruvate` | 2 |
 | `lac.eltrombopag` | Eltrombopag | `drug_interference` | 1 |
 | `lac.exogenous_lipid_emulsion` | Exogenous lipid emulsion | `lipemia` | 1 |
 | `lac.glucose` | Glucose | `glucose` | 1 |
