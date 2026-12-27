@@ -267,6 +267,7 @@ CANON = {
  "intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids": ("Intravenous fluid contamination (lactated Ringer's and crystalloids)", "intravenous_fluid_contamination"),
  "uric_acid": ("Uric acid", "uric_acid"),
  "pyruvate": ("Pyruvate", "pyruvate"),
+ "molecular_oxygen": ("Molecular oxygen", "molecular_oxygen"),
 },
 }
 
@@ -468,6 +469,7 @@ TABLE_MAP = {
  "lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv": "intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids",
  "lactate_uric-acid_20261225-2254_APS12_extraction_table.csv": "uric_acid",
  "lactate_pyruvate_20261226-1146_APS12_extraction_table.csv": "pyruvate",
+ "lactate_molecular-oxygen_20261226-1147_APS12_extraction_table.csv": "molecular_oxygen",
 },
 }
 

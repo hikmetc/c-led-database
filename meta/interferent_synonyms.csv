@@ -866,6 +866,8 @@ lactate_blood_plasma,lactate_leukocytosis_20261225-0827_APS12_extraction_table.c
 lactate_blood_plasma,lactate_lipemia_20261223-2252_APS12_extraction_table.csv,Lipemia,lac.lipemia,3
 lactate_blood_plasma,lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv,"Liquid sodium heparin (self-prepared liquid heparin syringe, dilution)",lac.liquid_sodium_heparin_dilution,2
 lactate_blood_plasma,lactate_liquid-sodium-heparin-dilution_20261222-1152_APS12_extraction_table.csv,"Liquid sodium heparin (self-prepared washed syringe, dilution)",lac.liquid_sodium_heparin_dilution,1
+lactate_blood_plasma,lactate_molecular-oxygen_20261226-1147_APS12_extraction_table.csv,Molecular oxygen (ambient air bubble in the syringe),lac.molecular_oxygen,1
+lactate_blood_plasma,lactate_molecular-oxygen_20261226-1147_APS12_extraction_table.csv,Molecular oxygen (pO2),lac.molecular_oxygen,5
 lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (fluoride-oxalate tube),lac.fluoride_oxalate_tube,1
 lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,Oxalate (fluoride/oxalate tube),lac.fluoride_oxalate_tube,1
 lactate_blood_plasma,lactate_oxalate_20261224-1513_APS12_extraction_table.csv,"Oxalate (oxalic acid, ethylene glycol metabolite)",lac.oxalate,13
