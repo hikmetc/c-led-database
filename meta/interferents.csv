@@ -86,6 +86,7 @@ lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus)
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
 lac.eltrombopag,lactate_blood_plasma,eltrombopag,Eltrombopag,drug_interference,1,1
+lac.ethanol,lactate_blood_plasma,ethanol,Ethanol,ethanol,22,1
 lac.ethylene_glycol_parent_compound,lactate_blood_plasma,ethylene_glycol_parent_compound,Ethylene glycol (parent compound),ethylene_glycol,10,1
 lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1,1
 lac.fluoride_oxalate_tube,lactate_blood_plasma,fluoride_oxalate_tube,Sodium fluoride / potassium oxalate tube,collection_tube,9,8
