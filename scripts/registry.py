@@ -268,6 +268,7 @@ CANON = {
  "uric_acid": ("Uric acid", "uric_acid"),
  "pyruvate": ("Pyruvate", "pyruvate"),
  "molecular_oxygen": ("Molecular oxygen", "molecular_oxygen"),
+ "lidocaine": ("Lidocaine", "local_anesthetics"),
 },
 }
 
@@ -470,6 +471,7 @@ TABLE_MAP = {
  "lactate_uric-acid_20261225-2254_APS12_extraction_table.csv": "uric_acid",
  "lactate_pyruvate_20261226-1146_APS12_extraction_table.csv": "pyruvate",
  "lactate_molecular-oxygen_20261226-1147_APS12_extraction_table.csv": "molecular_oxygen",
+ "lactate_lidocaine_20261225-2256_APS12_extraction_table.csv": "lidocaine",
 },
 }
 

@@ -20,13 +20,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 27 |
-| Evidence tables | 27 |
-| Evidence rows | 697 |
+| Interference causes | 28 |
+| Evidence tables | 28 |
+| Evidence rows | 699 |
 | Rows with a numeric percent change (plottable) | 500 |
 | Rows exceeding the 12.0% APS | 256 |
 | Rows within the 12.0% APS | 244 |
-| Rows that cannot be judged against it | 197 |
+| Rows that cannot be judged against it | 199 |
 | Rows with a DOI | 620 |
 | Rows with a PubMed ID | 0 |
 
@@ -58,6 +58,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `collection_technique` | 3 |
+| `lac.lidocaine` | Lidocaine | `local_anesthetics` | 2 |
 | `lac.eltrombopag` | Eltrombopag | `drug_interference` | 1 |
 | `lac.exogenous_lipid_emulsion` | Exogenous lipid emulsion | `lipemia` | 1 |
 | `lac.glucose` | Glucose | `glucose` | 1 |
@@ -65,6 +66,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 27 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 28 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

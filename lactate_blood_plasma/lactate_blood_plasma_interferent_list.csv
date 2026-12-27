@@ -15,6 +15,7 @@ lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25
 lac.hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,17
 lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),intravenous_fluid_contamination,10
 lac.leukocytosis,Leukocytosis,leukocytosis,8
+lac.lidocaine,Lidocaine,local_anesthetics,2
 lac.lipemia,Lipemia,lipemia,3
 lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3
 lac.molecular_oxygen,Molecular oxygen,molecular_oxygen,6
