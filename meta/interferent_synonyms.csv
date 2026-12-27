@@ -852,6 +852,9 @@ lactate_blood_plasma,lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extrac
 lactate_blood_plasma,lactate_formate_20261224-1215_APS12_extraction_table.csv,"Formate (formic acid, methanol metabolite)",lac.formate,8
 lactate_blood_plasma,lactate_glucose_20261224-1422_APS12_extraction_table.csv,Glucose,lac.glucose,1
 lactate_blood_plasma,lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv,Hematocrit,lac.hematocrit_hemoglobin_concentration,22
+lactate_blood_plasma,lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv,"Hemoglobin glutamer-200 (bovine) (HBOC-200, Oxyglobin)",lac.hemoglobin_based_oxygen_carriers_hbocs,1
+lactate_blood_plasma,lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv,"Hemoglobin glutamer-250 (bovine) (HBOC-201, Hemopure)",lac.hemoglobin_based_oxygen_carriers_hbocs,2
+lactate_blood_plasma,lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv,"Hemoglobin raffimer (human, o-raffinose cross-linked) (Hemolink)",lac.hemoglobin_based_oxygen_carriers_hbocs,1
 lactate_blood_plasma,lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv,Hemolysis (free hemoglobin),lac.hemolysis_free_hemoglobin,23
 lactate_blood_plasma,lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv,Hemolysis (whole blood lysed before analysis),lac.hemolysis_free_hemoglobin,2
 lactate_blood_plasma,lactate_hydroxocobalamin_20261225-2057_APS12_extraction_table.csv,Hydroxocobalamin,lac.hydroxocobalamin,17

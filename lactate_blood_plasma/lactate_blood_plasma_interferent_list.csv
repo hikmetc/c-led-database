@@ -10,6 +10,7 @@ lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1
 lac.formate,Formate,formate,8
 lac.glucose,Glucose,glucose,1
 lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,hematocrit,22
+lac.hemoglobin_based_oxygen_carriers_hbocs,Hemoglobin-based oxygen carriers (HBOCs),hemoglobin_based_oxygen_carriers,4
 lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25
 lac.hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,17
 lac.leukocytosis,Leukocytosis,leukocytosis,8

@@ -263,6 +263,7 @@ CANON = {
  "eltrombopag": ("Eltrombopag", "drug_interference"),
  "ascorbic_acid_sodium_ascorbate": ("Ascorbic acid (sodium ascorbate)", "ascorbic_acid"),
  "hydroxocobalamin": ("Hydroxocobalamin", "hydroxocobalamin"),
+ "hemoglobin_based_oxygen_carriers_hbocs": ("Hemoglobin-based oxygen carriers (HBOCs)", "hemoglobin_based_oxygen_carriers"),
 },
 }
 
@@ -460,6 +461,7 @@ TABLE_MAP = {
  "lactate_eltrombopag_20261225-2055_APS12_extraction_table.csv": "eltrombopag",
  "lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv": "ascorbic_acid_sodium_ascorbate",
  "lactate_hydroxocobalamin_20261225-2057_APS12_extraction_table.csv": "hydroxocobalamin",
+ "lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv": "hemoglobin_based_oxygen_carriers_hbocs",
 },
 }
 
