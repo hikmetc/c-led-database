@@ -273,6 +273,7 @@ CANON = {
  "ethylene_glycol_parent_compound": ("Ethylene glycol (parent compound)", "ethylene_glycol"),
  "ethanol": ("Ethanol", "ethanol"),
  "mannitol": ("Mannitol", "mannitol"),
+ "glyoxylic_acid_glyoxylate": ("Glyoxylic acid (glyoxylate)", "glyoxylic_acid"),
 },
 }
 
@@ -480,6 +481,7 @@ TABLE_MAP = {
  "lactate_ethylene-glycol-parent-compound_20261225-2203_APS12_extraction_table.csv": "ethylene_glycol_parent_compound",
  "lactate_ethanol_20261225-2203_APS12_extraction_table.csv": "ethanol",
  "lactate_mannitol_20261225-2058_APS12_extraction_table.csv": "mannitol",
+ "lactate_glyoxylic-acid-glyoxylate_20261225-2202_APS12_extraction_table.csv": "glyoxylic_acid_glyoxylate",
 },
 }
 

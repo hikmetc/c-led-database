@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 32 |
-| Evidence tables | 32 |
-| Evidence rows | 753 |
-| Rows with a numeric percent change (plottable) | 529 |
-| Rows exceeding the 12.0% APS | 276 |
-| Rows within the 12.0% APS | 253 |
-| Rows that cannot be judged against it | 224 |
-| Rows with a DOI | 665 |
+| Interference causes | 33 |
+| Evidence tables | 33 |
+| Evidence rows | 777 |
+| Rows with a numeric percent change (plottable) | 546 |
+| Rows exceeding the 12.0% APS | 289 |
+| Rows within the 12.0% APS | 257 |
+| Rows that cannot be judged against it | 231 |
+| Rows with a DOI | 689 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -39,6 +39,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
 | `lac.ascorbic_acid_sodium_ascorbate` | Ascorbic acid (sodium ascorbate) | `ascorbic_acid` | 24 |
+| `lac.glyoxylic_acid_glyoxylate` | Glyoxylic acid (glyoxylate) | `glyoxylic_acid` | 24 |
 | `lac.ethanol` | Ethanol | `ethanol` | 22 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
 | `lac.high_humidity_poc_test_strips` | High humidity (POC test strips) | `high_humidity` | 19 |
@@ -70,6 +71,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 32 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 33 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
