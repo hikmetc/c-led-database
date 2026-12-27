@@ -276,7 +276,6 @@ CANON = {
  "glyoxylic_acid_glyoxylate": ("Glyoxylic acid (glyoxylate)", "glyoxylic_acid"),
  "glycolate_glycolic_acid": ("Glycolate (glycolic acid)", "glycolic_acid"),
  "sample_ph": ("Sample pH", "sample_ph"),
- "method_and_platform_dependent_bias": ("Method- and platform-dependent bias", "method_and_platform_dependent_bias"),
 },
 }
 
@@ -487,7 +486,6 @@ TABLE_MAP = {
  "lactate_glyoxylic-acid-glyoxylate_20261225-2202_APS12_extraction_table.csv": "glyoxylic_acid_glyoxylate",
  "lactate_glycolate-glycolic-acid_20261225-2201_APS12_extraction_table.csv": "glycolate_glycolic_acid",
  "lactate_sample-ph_20261225-2254_APS12_extraction_table.csv": "sample_ph",
- "lactate_method-and-platform-dependent-bias_20261225-2204_APS12_extraction_table.csv": "method_and_platform_dependent_bias",
 },
 }
 

@@ -20,22 +20,21 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 36 |
-| Evidence tables | 36 |
-| Evidence rows | 1,198 |
-| Rows with a numeric percent change (plottable) | 700 |
-| Rows exceeding the 12.0% APS | 378 |
-| Rows within the 12.0% APS | 322 |
-| Rows that cannot be judged against it | 498 |
-| Rows with a DOI | 953 |
-| Rows with a PubMed ID | 33 |
+| Interference causes | 35 |
+| Evidence tables | 35 |
+| Evidence rows | 860 |
+| Rows with a numeric percent change (plottable) | 591 |
+| Rows exceeding the 12.0% APS | 330 |
+| Rows within the 12.0% APS | 261 |
+| Rows that cannot be judged against it | 269 |
+| Rows with a DOI | 770 |
+| Rows with a PubMed ID | 1 |
 
 ## Interference causes
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
 | `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `delayed_analysis` | 399 |
-| `lac.method_and_platform_dependent_bias` | Method- and platform-dependent bias | `method_and_platform_dependent_bias` | 338 |
 | `lac.glycolate_glycolic_acid` | Glycolate (glycolic acid) | `glycolic_acid` | 92 |
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
@@ -74,6 +73,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 36 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 35 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
