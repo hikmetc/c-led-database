@@ -266,6 +266,7 @@ CANON = {
  "hemoglobin_based_oxygen_carriers_hbocs": ("Hemoglobin-based oxygen carriers (HBOCs)", "hemoglobin_based_oxygen_carriers"),
  "intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids": ("Intravenous fluid contamination (lactated Ringer's and crystalloids)", "intravenous_fluid_contamination"),
  "uric_acid": ("Uric acid", "uric_acid"),
+ "pyruvate": ("Pyruvate", "pyruvate"),
 },
 }
 
@@ -466,6 +467,7 @@ TABLE_MAP = {
  "lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv": "hemoglobin_based_oxygen_carriers_hbocs",
  "lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv": "intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids",
  "lactate_uric-acid_20261225-2254_APS12_extraction_table.csv": "uric_acid",
+ "lactate_pyruvate_20261226-1146_APS12_extraction_table.csv": "pyruvate",
 },
 }
 
