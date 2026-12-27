@@ -6,7 +6,7 @@ lac.bilirubin_icterus,Bilirubin (icterus),bilirubin,27
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
 lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399
 lac.eltrombopag,Eltrombopag,drug_interference,1
-lac.ethanol,Ethanol,ethanol,22
+lac.ethanol,Ethanol,ethanol,13
 lac.ethylene_glycol_parent_compound,Ethylene glycol (parent compound),ethylene_glycol,10
 lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1
 lac.formate,Formate,formate,8

@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 33 |
 | Evidence tables | 33 |
-| Evidence rows | 777 |
-| Rows with a numeric percent change (plottable) | 546 |
-| Rows exceeding the 12.0% APS | 289 |
-| Rows within the 12.0% APS | 257 |
-| Rows that cannot be judged against it | 231 |
-| Rows with a DOI | 689 |
+| Evidence rows | 768 |
+| Rows with a numeric percent change (plottable) | 538 |
+| Rows exceeding the 12.0% APS | 282 |
+| Rows within the 12.0% APS | 256 |
+| Rows that cannot be judged against it | 230 |
+| Rows with a DOI | 684 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -40,11 +40,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
 | `lac.ascorbic_acid_sodium_ascorbate` | Ascorbic acid (sodium ascorbate) | `ascorbic_acid` | 24 |
 | `lac.glyoxylic_acid_glyoxylate` | Glyoxylic acid (glyoxylate) | `glyoxylic_acid` | 24 |
-| `lac.ethanol` | Ethanol | `ethanol` | 22 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
 | `lac.high_humidity_poc_test_strips` | High humidity (POC test strips) | `high_humidity` | 19 |
 | `lac.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 17 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
+| `lac.ethanol` | Ethanol | `ethanol` | 13 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
 | `lac.ethylene_glycol_parent_compound` | Ethylene glycol (parent compound) | `ethylene_glycol` | 10 |
 | `lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids` | Intravenous fluid contamination (lactated Ringer's and crystalloids) | `intravenous_fluid_contamination` | 10 |
