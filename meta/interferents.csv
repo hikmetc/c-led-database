@@ -115,6 +115,7 @@ lac.underfilled_tube_low_sample_volume,lactate_blood_plasma,underfilled_tube_low
 lac.uric_acid,lactate_blood_plasma,uric_acid,Uric acid,uric_acid,3,1
 lac.venous_stasis_tourniquet,lactate_blood_plasma,venous_stasis_tourniquet,Venous stasis (tourniquet),tourniquet_stasis,10,2
 li.blood_sampling_time_after_dose,lithium_plasma_serum,blood_sampling_time_after_dose,Blood sampling time after dose,blood_sampling_time,87,1
+li.storage_of_separated_serum_or_plasma,lithium_plasma_serum,storage_of_separated_serum_or_plasma,Storage of separated serum or plasma,storage_of_separated_serum_or_plasma,67,1
 so2.air_bubbles_in_sample,oxygen_saturation_blood,air_bubbles_in_sample,Air bubbles in sample,air_contamination,10,3
 so2.bilirubin,oxygen_saturation_blood,bilirubin,bilirubin,bilirubin,9,1
 so2.carboxyhemoglobin,oxygen_saturation_blood,carboxyhemoglobin,carboxyhemoglobin,hemoglobin_derivative,1,1

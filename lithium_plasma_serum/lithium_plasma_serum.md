@@ -19,25 +19,26 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 1 |
-| Evidence tables | 1 |
-| Evidence rows | 87 |
-| Rows with a numeric percent change (plottable) | 81 |
+| Interference causes | 2 |
+| Evidence tables | 2 |
+| Evidence rows | 154 |
+| Rows with a numeric percent change (plottable) | 131 |
 | Rows exceeding the 15.0% APS | 69 |
-| Rows within the 15.0% APS | 12 |
-| Rows that cannot be judged against it | 6 |
-| Rows with a DOI | 13 |
-| Rows with a PubMed ID | 0 |
+| Rows within the 15.0% APS | 62 |
+| Rows that cannot be judged against it | 23 |
+| Rows with a DOI | 52 |
+| Rows with a PubMed ID | 8 |
 
 ## Interference causes
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
 | `li.blood_sampling_time_after_dose` | Blood sampling time after dose | `blood_sampling_time` | 87 |
+| `li.storage_of_separated_serum_or_plasma` | Storage of separated serum or plasma | `storage_of_separated_serum_or_plasma` | 67 |
 
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 1 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 2 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

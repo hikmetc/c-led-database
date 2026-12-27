@@ -95,9 +95,9 @@
     "aps_note": "",
     "synonyms": "",
     "variant_label": "",
-    "interferent_count": 1,
-    "evidence_tables": 1,
-    "evidence_rows": 87
+    "interferent_count": 2,
+    "evidence_tables": 2,
+    "evidence_rows": 154
   },
   {
     "analyte_id": "so2",
