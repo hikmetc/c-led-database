@@ -93,7 +93,7 @@ lactate_blood_plasma,Lactate,lactate_perchloric-acid_20261222-1414_APS12_extract
 lactate_blood_plasma,Lactate,lactate_pyruvate_20261226-1146_APS12_extraction_table.csv,lac.pyruvate,Pyruvate,2
 lactate_blood_plasma,Lactate,lactate_squeezed-difficult-cannula-blood-draw_20261221-1035_APS12_extraction_table.csv,lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,3
 lactate_blood_plasma,Lactate,lactate_underfilled-tube-low-sample-volume_20261220-1102_APS12_extraction_table.csv,lac.underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,15
-lactate_blood_plasma,Lactate,lactate_uric-acid_20261225-2254_APS12_extraction_table.csv,lac.uric_acid,Uric acid,4
+lactate_blood_plasma,Lactate,lactate_uric-acid_20261225-2254_APS12_extraction_table.csv,lac.uric_acid,Uric acid,3
 lactate_blood_plasma,Lactate,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv,lac.venous_stasis_tourniquet,Venous stasis (tourniquet),10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,Air bubbles in sample,10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,so2.bilirubin,bilirubin,9

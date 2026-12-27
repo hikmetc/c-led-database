@@ -30,5 +30,5 @@ lac.pyruvate,Pyruvate,pyruvate,2
 lac.fluoride_oxalate_tube,Sodium fluoride / potassium oxalate tube,collection_tube,9
 lac.squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,collection_technique,3
 lac.underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,collection_tube,15
-lac.uric_acid,Uric acid,uric_acid,4
+lac.uric_acid,Uric acid,uric_acid,3
 lac.venous_stasis_tourniquet,Venous stasis (tourniquet),tourniquet_stasis,10
