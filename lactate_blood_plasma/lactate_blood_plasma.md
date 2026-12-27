@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 34 |
 | Evidence tables | 34 |
-| Evidence rows | 876 |
-| Rows with a numeric percent change (plottable) | 605 |
-| Rows exceeding the 12.0% APS | 344 |
+| Evidence rows | 857 |
+| Rows with a numeric percent change (plottable) | 591 |
+| Rows exceeding the 12.0% APS | 330 |
 | Rows within the 12.0% APS | 261 |
-| Rows that cannot be judged against it | 271 |
-| Rows with a DOI | 784 |
+| Rows that cannot be judged against it | 266 |
+| Rows with a DOI | 767 |
 | Rows with a PubMed ID | 1 |
 
 ## Interference causes
@@ -35,7 +35,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
 | `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `delayed_analysis` | 399 |
-| `lac.glycolate_glycolic_acid` | Glycolate (glycolic acid) | `glycolic_acid` | 111 |
+| `lac.glycolate_glycolic_acid` | Glycolate (glycolic acid) | `glycolic_acid` | 92 |
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
