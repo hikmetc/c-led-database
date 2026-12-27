@@ -80,6 +80,26 @@
     "evidence_rows": 860
   },
   {
+    "analyte_id": "li",
+    "analyte_folder": "lithium_plasma_serum",
+    "component": "Lithium",
+    "system": "serum or plasma or blood",
+    "kind_of_property": "Substance concentration",
+    "unit": "mmol/L",
+    "aps_percent": 15.0,
+    "aps_type": "allowable bias (relative), user-selected",
+    "aps_kind": "percent",
+    "aps_absolute": "",
+    "aps_absolute_unit": "",
+    "abs_unit": "mmol/L",
+    "aps_note": "",
+    "synonyms": "",
+    "variant_label": "",
+    "interferent_count": 1,
+    "evidence_tables": 1,
+    "evidence_rows": 87
+  },
+  {
     "analyte_id": "so2",
     "analyte_folder": "oxygen_saturation_blood",
     "component": "oxygen saturation (blood)",

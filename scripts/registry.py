@@ -59,6 +59,11 @@ ANALYTES = {
     kind_of_property="substance concentration", unit="mmol/L",
     aps_percent=12.0, aps_note="https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     synonyms=""),
+ "lithium_plasma_serum": dict(
+    prefix="li", component="Lithium", system="serum or plasma or blood",
+    kind_of_property="Substance concentration", unit="mmol/L",
+    aps_percent=15.0, aps_note="",
+    synonyms=""),
 }
 
 # canonical interferent id -> (name, cross-analyte concept)
@@ -277,6 +282,9 @@ CANON = {
  "glycolate_glycolic_acid": ("Glycolate (glycolic acid)", "glycolic_acid"),
  "sample_ph": ("Sample pH", "sample_ph"),
 },
+"lithium_plasma_serum": {
+ "blood_sampling_time_after_dose": ("Blood sampling time after dose", "blood_sampling_time"),
+},
 }
 
 # Concepts that were merged into another one: old name -> the concept that holds their causes now.
@@ -487,6 +495,9 @@ TABLE_MAP = {
  "lactate_glycolate-glycolic-acid_20261225-2201_APS12_extraction_table.csv": "glycolate_glycolic_acid",
  "lactate_sample-ph_20261225-2254_APS12_extraction_table.csv": "sample_ph",
 },
+"lithium_plasma_serum": {
+ "lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv": "blood_sampling_time_after_dose",
+},
 }
 
 # wording-level overrides, applied in order, only inside multi-cause tables
@@ -577,6 +588,7 @@ OVERRIDES = {
    (r"\btube\b", "fluoride_oxalate_tube"),
  ],
 },
+"lithium_plasma_serum": {},
 }
 
 
