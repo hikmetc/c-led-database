@@ -13,6 +13,7 @@ lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,he
 lac.hemoglobin_based_oxygen_carriers_hbocs,Hemoglobin-based oxygen carriers (HBOCs),hemoglobin_based_oxygen_carriers,4
 lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25
 lac.hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,17
+lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),intravenous_fluid_contamination,14
 lac.leukocytosis,Leukocytosis,leukocytosis,8
 lac.lipemia,Lipemia,lipemia,3
 lac.liquid_sodium_heparin_dilution,Liquid sodium heparin dilution,anticoagulant_contamination,3

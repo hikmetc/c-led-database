@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 23 |
-| Evidence tables | 23 |
-| Evidence rows | 674 |
-| Rows with a numeric percent change (plottable) | 489 |
-| Rows exceeding the 12.0% APS | 252 |
-| Rows within the 12.0% APS | 237 |
-| Rows that cannot be judged against it | 185 |
-| Rows with a DOI | 606 |
+| Interference causes | 24 |
+| Evidence tables | 24 |
+| Evidence rows | 688 |
+| Rows with a numeric percent change (plottable) | 501 |
+| Rows exceeding the 12.0% APS | 258 |
+| Rows within the 12.0% APS | 243 |
+| Rows that cannot be judged against it | 187 |
+| Rows with a DOI | 614 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -42,6 +42,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
 | `lac.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 17 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
+| `lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids` | Intravenous fluid contamination (lactated Ringer's and crystalloids) | `intravenous_fluid_contamination` | 14 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
 | `lac.fluoride_oxalate_tube` | Sodium fluoride / potassium oxalate tube | `collection_tube` | 9 |
@@ -61,6 +62,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 23 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 24 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

@@ -264,6 +264,7 @@ CANON = {
  "ascorbic_acid_sodium_ascorbate": ("Ascorbic acid (sodium ascorbate)", "ascorbic_acid"),
  "hydroxocobalamin": ("Hydroxocobalamin", "hydroxocobalamin"),
  "hemoglobin_based_oxygen_carriers_hbocs": ("Hemoglobin-based oxygen carriers (HBOCs)", "hemoglobin_based_oxygen_carriers"),
+ "intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids": ("Intravenous fluid contamination (lactated Ringer's and crystalloids)", "intravenous_fluid_contamination"),
 },
 }
 
@@ -462,6 +463,7 @@ TABLE_MAP = {
  "lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv": "ascorbic_acid_sodium_ascorbate",
  "lactate_hydroxocobalamin_20261225-2057_APS12_extraction_table.csv": "hydroxocobalamin",
  "lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv": "hemoglobin_based_oxygen_carriers_hbocs",
+ "lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv": "intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids",
 },
 }
 
