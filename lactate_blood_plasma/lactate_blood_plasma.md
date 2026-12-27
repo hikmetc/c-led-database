@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 28 |
-| Evidence tables | 28 |
-| Evidence rows | 699 |
+| Interference causes | 29 |
+| Evidence tables | 29 |
+| Evidence rows | 718 |
 | Rows with a numeric percent change (plottable) | 500 |
 | Rows exceeding the 12.0% APS | 256 |
 | Rows within the 12.0% APS | 244 |
-| Rows that cannot be judged against it | 199 |
-| Rows with a DOI | 620 |
+| Rows that cannot be judged against it | 218 |
+| Rows with a DOI | 638 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -40,6 +40,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
 | `lac.ascorbic_acid_sodium_ascorbate` | Ascorbic acid (sodium ascorbate) | `ascorbic_acid` | 24 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
+| `lac.high_humidity_poc_test_strips` | High humidity (POC test strips) | `high_humidity` | 19 |
 | `lac.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 17 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
@@ -66,6 +67,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 28 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 29 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
