@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 24 |
-| Evidence tables | 24 |
-| Evidence rows | 683 |
+| Interference causes | 25 |
+| Evidence tables | 25 |
+| Evidence rows | 687 |
 | Rows with a numeric percent change (plottable) | 499 |
 | Rows exceeding the 12.0% APS | 256 |
 | Rows within the 12.0% APS | 243 |
-| Rows that cannot be judged against it | 184 |
-| Rows with a DOI | 611 |
+| Rows that cannot be judged against it | 188 |
+| Rows with a DOI | 612 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -50,6 +50,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.leukocytosis` | Leukocytosis | `leukocytosis` | 8 |
 | `lac.acetaminophen` | Acetaminophen | `drug_interference` | 6 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
+| `lac.uric_acid` | Uric acid | `uric_acid` | 4 |
 | `lac.hemoglobin_based_oxygen_carriers_hbocs` | Hemoglobin-based oxygen carriers (HBOCs) | `hemoglobin_based_oxygen_carriers` | 3 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
@@ -62,6 +63,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 24 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 25 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
