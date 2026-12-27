@@ -109,6 +109,7 @@ lac.molecular_oxygen,lactate_blood_plasma,molecular_oxygen,Molecular oxygen,mole
 lac.oxalate,lactate_blood_plasma,oxalate,Oxalate,oxalate,13,1
 lac.perchloric_acid,lactate_blood_plasma,perchloric_acid,Perchloric acid,perchloric_acid,3,2
 lac.pyruvate,lactate_blood_plasma,pyruvate,Pyruvate,pyruvate,2,1
+lac.sample_ph,lactate_blood_plasma,sample_ph,Sample pH,sample_ph,6,1
 lac.squeezed_difficult_cannula_blood_draw,lactate_blood_plasma,squeezed_difficult_cannula_blood_draw,Squeezed / difficult cannula blood draw,collection_technique,3,3
 lac.underfilled_tube_low_sample_volume,lactate_blood_plasma,underfilled_tube_low_sample_volume,Underfilled tube / low sample volume,collection_tube,15,8
 lac.uric_acid,lactate_blood_plasma,uric_acid,Uric acid,uric_acid,3,1

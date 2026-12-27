@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 34 |
-| Evidence tables | 34 |
-| Evidence rows | 857 |
-| Rows with a numeric percent change (plottable) | 591 |
-| Rows exceeding the 12.0% APS | 330 |
-| Rows within the 12.0% APS | 261 |
-| Rows that cannot be judged against it | 266 |
-| Rows with a DOI | 767 |
+| Interference causes | 35 |
+| Evidence tables | 35 |
+| Evidence rows | 863 |
+| Rows with a numeric percent change (plottable) | 594 |
+| Rows exceeding the 12.0% APS | 331 |
+| Rows within the 12.0% APS | 263 |
+| Rows that cannot be judged against it | 269 |
+| Rows with a DOI | 773 |
 | Rows with a PubMed ID | 1 |
 
 ## Interference causes
@@ -55,6 +55,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.leukocytosis` | Leukocytosis | `leukocytosis` | 8 |
 | `lac.acetaminophen` | Acetaminophen | `drug_interference` | 6 |
 | `lac.molecular_oxygen` | Molecular oxygen | `molecular_oxygen` | 6 |
+| `lac.sample_ph` | Sample pH | `sample_ph` | 6 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
 | `lac.hemoglobin_based_oxygen_carriers_hbocs` | Hemoglobin-based oxygen carriers (HBOCs) | `hemoglobin_based_oxygen_carriers` | 3 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
@@ -72,6 +73,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 34 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 35 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
