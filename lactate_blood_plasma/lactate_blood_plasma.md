@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 35 |
 | Evidence tables | 35 |
-| Evidence rows | 863 |
-| Rows with a numeric percent change (plottable) | 594 |
-| Rows exceeding the 12.0% APS | 331 |
-| Rows within the 12.0% APS | 263 |
+| Evidence rows | 860 |
+| Rows with a numeric percent change (plottable) | 591 |
+| Rows exceeding the 12.0% APS | 330 |
+| Rows within the 12.0% APS | 261 |
 | Rows that cannot be judged against it | 269 |
-| Rows with a DOI | 773 |
+| Rows with a DOI | 770 |
 | Rows with a PubMed ID | 1 |
 
 ## Interference causes
@@ -55,13 +55,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.leukocytosis` | Leukocytosis | `leukocytosis` | 8 |
 | `lac.acetaminophen` | Acetaminophen | `drug_interference` | 6 |
 | `lac.molecular_oxygen` | Molecular oxygen | `molecular_oxygen` | 6 |
-| `lac.sample_ph` | Sample pH | `sample_ph` | 6 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
 | `lac.hemoglobin_based_oxygen_carriers_hbocs` | Hemoglobin-based oxygen carriers (HBOCs) | `hemoglobin_based_oxygen_carriers` | 3 |
 | `lac.lipemia` | Lipemia | `lipemia` | 3 |
 | `lac.liquid_sodium_heparin_dilution` | Liquid sodium heparin dilution | `anticoagulant_contamination` | 3 |
 | `lac.mannitol` | Mannitol | `mannitol` | 3 |
 | `lac.perchloric_acid` | Perchloric acid | `perchloric_acid` | 3 |
+| `lac.sample_ph` | Sample pH | `sample_ph` | 3 |
 | `lac.squeezed_difficult_cannula_blood_draw` | Squeezed / difficult cannula blood draw | `collection_technique` | 3 |
 | `lac.uric_acid` | Uric acid | `uric_acid` | 3 |
 | `lac.lidocaine` | Lidocaine | `local_anesthetics` | 2 |
