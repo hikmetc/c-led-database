@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 21 |
-| Evidence tables | 21 |
-| Evidence rows | 653 |
-| Rows with a numeric percent change (plottable) | 473 |
-| Rows exceeding the 12.0% APS | 240 |
-| Rows within the 12.0% APS | 233 |
-| Rows that cannot be judged against it | 180 |
-| Rows with a DOI | 585 |
+| Interference causes | 22 |
+| Evidence tables | 22 |
+| Evidence rows | 674 |
+| Rows with a numeric percent change (plottable) | 490 |
+| Rows exceeding the 12.0% APS | 253 |
+| Rows within the 12.0% APS | 237 |
+| Rows that cannot be judged against it | 184 |
+| Rows with a DOI | 606 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -40,6 +40,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
 | `lac.ascorbic_acid_sodium_ascorbate` | Ascorbic acid (sodium ascorbate) | `ascorbic_acid` | 24 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
+| `lac.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 21 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
@@ -59,6 +60,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 21 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 22 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
