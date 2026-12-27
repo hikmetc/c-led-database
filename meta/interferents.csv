@@ -80,6 +80,7 @@ inr.ufh,inr_plasma,ufh,Unfractionated heparin contamination,anticoagulant_contam
 inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collection_tube,52,3
 inr.venous_stasis,inr_plasma,venous_stasis,Venous stasis / prolonged tourniquet application,tourniquet_stasis,16,12
 lac.acetaminophen,lactate_blood_plasma,acetaminophen,Acetaminophen,drug_interference,6,2
+lac.ascorbic_acid_sodium_ascorbate,lactate_blood_plasma,ascorbic_acid_sodium_ascorbate,Ascorbic acid (sodium ascorbate),ascorbic_acid,24,3
 lac.beta_hydroxybutyrate,lactate_blood_plasma,beta_hydroxybutyrate,Beta-hydroxybutyrate,beta_hydroxybutyrate,4,1
 lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus),bilirubin,27,4
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65

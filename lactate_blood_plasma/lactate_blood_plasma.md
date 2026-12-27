@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 20 |
-| Evidence tables | 20 |
-| Evidence rows | 629 |
-| Rows with a numeric percent change (plottable) | 452 |
-| Rows exceeding the 12.0% APS | 222 |
-| Rows within the 12.0% APS | 230 |
-| Rows that cannot be judged against it | 177 |
-| Rows with a DOI | 563 |
+| Interference causes | 21 |
+| Evidence tables | 21 |
+| Evidence rows | 653 |
+| Rows with a numeric percent change (plottable) | 473 |
+| Rows exceeding the 12.0% APS | 240 |
+| Rows within the 12.0% APS | 233 |
+| Rows that cannot be judged against it | 180 |
+| Rows with a DOI | 585 |
 | Rows with a PubMed ID | 0 |
 
 ## Interference causes
@@ -38,6 +38,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
+| `lac.ascorbic_acid_sodium_ascorbate` | Ascorbic acid (sodium ascorbate) | `ascorbic_acid` | 24 |
 | `lac.hematocrit_hemoglobin_concentration` | Hematocrit / hemoglobin concentration | `hematocrit` | 22 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
@@ -58,6 +59,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 20 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 21 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

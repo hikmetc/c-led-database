@@ -75,9 +75,9 @@
     "aps_note": "https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     "synonyms": "",
     "variant_label": "",
-    "interferent_count": 20,
-    "evidence_tables": 20,
-    "evidence_rows": 629
+    "interferent_count": 21,
+    "evidence_tables": 21,
+    "evidence_rows": 653
   },
   {
     "analyte_id": "so2",

@@ -773,6 +773,9 @@ inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia
 inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia (in vivo, core or perfusate temperature >37 C)",inr.elevated_temperature,17
 lactate_blood_plasma,lactate_acetaminophen_20261225-1052_APS12_extraction_table.csv,Acetaminophen,lac.acetaminophen,5
 lactate_blood_plasma,lactate_acetaminophen_20261226-1119_APS12_extraction_table.csv,Acetaminophen,lac.acetaminophen,1
+lactate_blood_plasma,lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv,Ascorbate,lac.ascorbic_acid_sodium_ascorbate,1
+lactate_blood_plasma,lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv,Ascorbic acid,lac.ascorbic_acid_sodium_ascorbate,2
+lactate_blood_plasma,lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv,Sodium ascorbate,lac.ascorbic_acid_sodium_ascorbate,21
 lactate_blood_plasma,lactate_beta-hydroxybutyrate_20261224-1142_APS12_extraction_table.csv,Beta-hydroxybutyrate,lac.beta_hydroxybutyrate,4
 lactate_blood_plasma,lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv,Conjugated bilirubin (ditaurobilirubin),lac.bilirubin_icterus,2
 lactate_blood_plasma,lactate_bilirubin-icterus_20261223-1554_APS12_extraction_table.csv,Conjugated bilirubin (icterus),lac.bilirubin_icterus,10

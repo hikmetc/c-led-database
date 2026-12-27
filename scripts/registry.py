@@ -261,6 +261,7 @@ CANON = {
  "leukocytosis": ("Leukocytosis", "leukocytosis"),
  "acetaminophen": ("Acetaminophen", "drug_interference"),
  "eltrombopag": ("Eltrombopag", "drug_interference"),
+ "ascorbic_acid_sodium_ascorbate": ("Ascorbic acid (sodium ascorbate)", "ascorbic_acid"),
 },
 }
 
@@ -456,6 +457,7 @@ TABLE_MAP = {
  "lactate_acetaminophen_20261225-1052_APS12_extraction_table.csv": "acetaminophen",
  "lactate_acetaminophen_20261226-1119_APS12_extraction_table.csv": "acetaminophen",
  "lactate_eltrombopag_20261225-2055_APS12_extraction_table.csv": "eltrombopag",
+ "lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv": "ascorbic_acid_sodium_ascorbate",
 },
 }
 
