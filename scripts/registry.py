@@ -274,6 +274,7 @@ CANON = {
  "ethanol": ("Ethanol", "ethanol"),
  "mannitol": ("Mannitol", "mannitol"),
  "glyoxylic_acid_glyoxylate": ("Glyoxylic acid (glyoxylate)", "glyoxylic_acid"),
+ "glycolate_glycolic_acid": ("Glycolate (glycolic acid)", "glycolic_acid"),
 },
 }
 
@@ -482,6 +483,7 @@ TABLE_MAP = {
  "lactate_ethanol_20261225-2203_APS12_extraction_table.csv": "ethanol",
  "lactate_mannitol_20261225-2058_APS12_extraction_table.csv": "mannitol",
  "lactate_glyoxylic-acid-glyoxylate_20261225-2202_APS12_extraction_table.csv": "glyoxylic_acid_glyoxylate",
+ "lactate_glycolate-glycolic-acid_20261225-2201_APS12_extraction_table.csv": "glycolate_glycolic_acid",
 },
 }
 

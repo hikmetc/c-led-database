@@ -75,6 +75,7 @@ lactate_blood_plasma,Lactate,lactate_ethylene-glycol-parent-compound_20261225-22
 lactate_blood_plasma,Lactate,lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv,lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,1
 lactate_blood_plasma,Lactate,lactate_formate_20261224-1215_APS12_extraction_table.csv,lac.formate,Formate,8
 lactate_blood_plasma,Lactate,lactate_glucose_20261224-1422_APS12_extraction_table.csv,lac.glucose,Glucose,1
+lactate_blood_plasma,Lactate,lactate_glycolate-glycolic-acid_20261225-2201_APS12_extraction_table.csv,lac.glycolate_glycolic_acid,Glycolate (glycolic acid),111
 lactate_blood_plasma,Lactate,lactate_glyoxylic-acid-glyoxylate_20261225-2202_APS12_extraction_table.csv,lac.glyoxylic_acid_glyoxylate,Glyoxylic acid (glyoxylate),24
 lactate_blood_plasma,Lactate,lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv,lac.hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,22
 lactate_blood_plasma,Lactate,lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv,lac.hemoglobin_based_oxygen_carriers_hbocs,Hemoglobin-based oxygen carriers (HBOCs),3

@@ -92,6 +92,7 @@ lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exoge
 lac.fluoride_oxalate_tube,lactate_blood_plasma,fluoride_oxalate_tube,Sodium fluoride / potassium oxalate tube,collection_tube,9,8
 lac.formate,lactate_blood_plasma,formate,Formate,formate,8,1
 lac.glucose,lactate_blood_plasma,glucose,Glucose,glucose,1,1
+lac.glycolate_glycolic_acid,lactate_blood_plasma,glycolate_glycolic_acid,Glycolate (glycolic acid),glycolic_acid,111,1
 lac.glyoxylic_acid_glyoxylate,lactate_blood_plasma,glyoxylic_acid_glyoxylate,Glyoxylic acid (glyoxylate),glyoxylic_acid,24,1
 lac.hematocrit_hemoglobin_concentration,lactate_blood_plasma,hematocrit_hemoglobin_concentration,Hematocrit / hemoglobin concentration,hematocrit,22,1
 lac.hemoglobin_based_oxygen_carriers_hbocs,lactate_blood_plasma,hemoglobin_based_oxygen_carriers_hbocs,Hemoglobin-based oxygen carriers (HBOCs),hemoglobin_based_oxygen_carriers,3,3

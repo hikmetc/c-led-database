@@ -20,21 +20,22 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 33 |
-| Evidence tables | 33 |
-| Evidence rows | 765 |
-| Rows with a numeric percent change (plottable) | 538 |
-| Rows exceeding the 12.0% APS | 282 |
-| Rows within the 12.0% APS | 256 |
-| Rows that cannot be judged against it | 227 |
-| Rows with a DOI | 681 |
-| Rows with a PubMed ID | 0 |
+| Interference causes | 34 |
+| Evidence tables | 34 |
+| Evidence rows | 876 |
+| Rows with a numeric percent change (plottable) | 605 |
+| Rows exceeding the 12.0% APS | 344 |
+| Rows within the 12.0% APS | 261 |
+| Rows that cannot be judged against it | 271 |
+| Rows with a DOI | 784 |
+| Rows with a PubMed ID | 1 |
 
 ## Interference causes
 
 | interferent_id | Interferent | Concept | Rows |
 |---|---|---|---|
 | `lac.delayed_sample_processing_and_room_temperature_storage` | Delayed sample processing and room-temperature storage | `delayed_analysis` | 399 |
+| `lac.glycolate_glycolic_acid` | Glycolate (glycolic acid) | `glycolic_acid` | 111 |
 | `lac.collection_tube_and_anticoagulant` | Collection tube and anticoagulant | `collection_tube` | 68 |
 | `lac.bilirubin_icterus` | Bilirubin (icterus) | `bilirubin` | 27 |
 | `lac.hemolysis_free_hemoglobin` | Hemolysis (free hemoglobin) | `hemolysis` | 25 |
@@ -71,6 +72,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lactate_blood_plasma_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lactate_blood_plasma_interferent_list.csv` - the 33 interference causes, with ids and concepts.
+- `lactate_blood_plasma_interferent_list.csv` - the 34 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

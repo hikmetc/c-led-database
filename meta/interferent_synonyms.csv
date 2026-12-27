@@ -853,6 +853,7 @@ lactate_blood_plasma,lactate_ethylene-glycol-parent-compound_20261225-2203_APS12
 lactate_blood_plasma,lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv,Exogenous lipid emulsion,lac.exogenous_lipid_emulsion,1
 lactate_blood_plasma,lactate_formate_20261224-1215_APS12_extraction_table.csv,"Formate (formic acid, methanol metabolite)",lac.formate,8
 lactate_blood_plasma,lactate_glucose_20261224-1422_APS12_extraction_table.csv,Glucose,lac.glucose,1
+lactate_blood_plasma,lactate_glycolate-glycolic-acid_20261225-2201_APS12_extraction_table.csv,Glycolate (glycolic acid),lac.glycolate_glycolic_acid,111
 lactate_blood_plasma,lactate_glyoxylic-acid-glyoxylate_20261225-2202_APS12_extraction_table.csv,Glyoxylic acid (glyoxylate),lac.glyoxylic_acid_glyoxylate,24
 lactate_blood_plasma,lactate_hematocrit-hemoglobin-concentration_20261223-1332_APS12_extraction_table.csv,Hematocrit,lac.hematocrit_hemoglobin_concentration,22
 lactate_blood_plasma,lactate_hemoglobin-based-oxygen-carriers-hbocs_20261225-2057_APS12_extraction_table.csv,"Hemoglobin glutamer-200 (bovine) (HBOC-200, Oxyglobin)",lac.hemoglobin_based_oxygen_carriers_hbocs,1
