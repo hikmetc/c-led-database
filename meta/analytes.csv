@@ -3,7 +3,7 @@ cohb,carboxyhemoglobin_blood,Carboxyhemoglobin,Blood,Substance fraction of total
 dig,digoxin_serum,Digoxin,"Serum, plasma or whole blood",Substance concentration,ng/mL (nmol/L),3.0,"allowable bias (relative), user-selected",percent,,,ng/mL,,"Digoxin, total; apparent digoxin",,28,24,4161
 inr,inr_plasma,International Normalized Ratio (prothrombin time),Plasma or blood,Relative time ratio,ratio (INR); s (PT),2.0,"allowable bias (relative), user-selected",percent,,,INR,,"INR; International Normalised Ratio; prothrombin time, PT",Reported as,24,19,3669
 lac,lactate_blood_plasma,Lactate,"plasma, blood",substance concentration,mmol/L,12.0,"allowable bias (relative), user-selected",percent,,,mmol/L,https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac,,,35,35,860
-li,lithium_plasma_serum,Lithium,serum or plasma or blood,Substance concentration,mmol/L,15.0,"allowable bias (relative), user-selected",percent,,,mmol/L,,,,2,2,154
+li,lithium_plasma_serum,Lithium,serum or plasma or blood,Substance concentration,mmol/L,15.0,"allowable bias (relative), user-selected",percent,,,mmol/L,,,,3,3,171
 so2,oxygen_saturation_blood,oxygen saturation (blood),Blood,%,%,1.5,"allowable bias (relative), user-selected",percent,,,%,,,,23,23,268
 pco2,pco2_blood,Carbon dioxide partial pressure,Blood,Partial pressure,mmHg (kPa),2.7,"allowable bias (relative), user-selected",percent,,,mmHg,,pCO2; PCO2; pCO₂; paCO2,,9,8,135
 ph,ph_blood,pH,Blood,pH (negative log of hydrogen ion activity),pH unit,1.5,"allowable bias (relative), user-selected",percent,,,pH,pH is measured in absolute units; several source studies use an allowable difference of 0.02-0.04 pH units instead of a percentage.,blood pH; arterial pH,,11,10,172
