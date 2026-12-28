@@ -912,6 +912,7 @@ lithium_plasma_serum,lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction
 lithium_plasma_serum,lithium_lithium-heparin-blood-collection-tube_20261227-1421_APS15_extraction_table.csv,Lithium heparin blood collection tube,li.lithium_heparin_blood_collection_tube,13
 lithium_plasma_serum,lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv,Sodium heparin tube,li.sodium_heparin_tube,1
 lithium_plasma_serum,lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv,Storage of separated serum or plasma,li.storage_of_separated_serum_or_plasma,67
+lithium_plasma_serum,lithium_whole-blood-instead-of-serum-or-plasma_20261227-1554_APS15_extraction_table.csv,Whole blood instead of serum or plasma,li.whole_blood_instead_of_serum_or_plasma,18
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble (gas phase) in blood gas collection device,so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble in blood gas syringe (ambient air),so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air contamination of arterial blood gas syringe during storage,so2.air_bubbles_in_sample,8
