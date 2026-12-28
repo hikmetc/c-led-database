@@ -44,6 +44,9 @@ run("finished", dict(done, report="completed"))
 run("reportpending", dict(done, report="pending"))
 run("extractionpending", dict(done, extraction="in progress", report="pending"))
 run("notable", dict(done, extraction="pending", report="pending"), table=False)
+nothing = {"screening": "completed", "download": "skipped", "conversion": "skipped", "extraction": "skipped"}
+run("nothingfound", dict(nothing, report="completed"), table=False)
+run("nothingyet", dict(nothing, report="pending"), table=False)
 by = {r["run_id"]: r for r in server.archive_runs()}
 
 ok(not by["potassium_finished"].get("unfinished") and not by["potassium_finished"].get("report_pending"), "a finished run is not unfinished")
@@ -52,4 +55,6 @@ ok(by["potassium_reportpending"].get("report_pending") and not by["potassium_rep
 ok(by["potassium_extractionpending"].get("unfinished") and not by["potassium_extractionpending"].get("report_pending"),
    "a run whose extraction is still going on is unfinished, not report_pending")
 ok(by["potassium_notable"]["status"] == "no_table", "a run without a table says so")
+ok(by["potassium_nothingfound"]["status"] == "no_evidence", "a finished search without an eligible article is not an unfinished run")
+ok(by["potassium_nothingyet"]["status"] == "no_table", "it is unfinished until its report is written")
 print(f"archive runs: {n} checks passed")

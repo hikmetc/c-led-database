@@ -882,14 +882,17 @@ def pipeline_completion(run, state):
     """How far a Research run is, counted in the five stages of the pipeline. While the download
     runs it counts by its files. Once the pipeline has closed the download, the stage is done even
     when some full texts could not be obtained (a paper with no full text anywhere will never
-    arrive); what is missing is said in the step's note instead of holding the bar back."""
+    arrive); what is missing is said in the step's note instead of holding the bar back. A stage
+    the run had no need for (a search that found no eligible article has nothing to fetch) is over too."""
     run = run or {}
     steps, total = [], 0.0
     for key, label in PIPELINE:
         status = str(run.get("stages", {}).get(key) or "")
         part = 1.0 if status.startswith("completed") else 0.0
         step = {"label": label, "done": int(part), "total": 1}
-        if key == "download" and run.get("total"):
+        if status.lower().startswith(("skipped", "not applicable")):
+            part, step["done"], step["note"] = 1.0, 1, "not needed"
+        elif key == "download" and run.get("total"):
             got, all_ = run.get("downloaded") or 0, run["total"]
             if part and got < all_:
                 why = [f"{n} {text}" for n, text in ((run.get("no_fulltext"), "with no full text at any source"),

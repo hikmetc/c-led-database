@@ -25,6 +25,8 @@ rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_
 - Web data layer, schema 1.3: the slim files carry `sign_conflict`, `change_in_words`,
   `measurand_variant`, `also_listed_under` and `source_id`; the detail files `also_listed_rows`,
   `doi_printed` and `identifier_note`.
+- Manager: a run whose search found no eligible article is shown as finished (100 %, the stages it
+  did not need are marked so) and as "Searched, no evidence found", not under Unfinished runs.
 - Manager: reads of the archive and the database no longer wait for GitHub and the website; those are
   asked in the background. Screening the whole database takes a third of the time, and DOIs are
   checked in parallel. Publishing ends with the push; the website build is followed meanwhile.

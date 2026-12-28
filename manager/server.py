@@ -475,6 +475,9 @@ def archive_run(run_dir, hdr, R, left_out, taken):
                 "stages": {k: (v.get("status") if isinstance(v, dict) else None) for k, v in (params.get("stages") or {}).items()}}
         item["fulltexts"] = fulltext_counts(run_dir)
         if not tables:
+            stage = {k: str(v or "").lower() for k, v in item["stages"].items()}
+            if stage.get("extraction", "").startswith(("skipped", "not applicable")) and stage.get("report", "").startswith("completed"):
+                return dict(item, status="no_evidence", rows=0, note="The literature was searched; no eligible article was found, so there is no table.")
             return dict(item, status="no_table", note="No extraction table in this run yet.")
         # a table can be in the folder before the extraction is over (the session writes it while
         # it still waits for full texts): the run's own record says whether that phase is finished

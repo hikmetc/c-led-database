@@ -99,6 +99,8 @@ ok(c["percent"] == 100 and c["steps"][1] == {"label": "Full texts", "done": 1, "
    "a finished run whose download closed with missing papers is complete, and says what is missing")
 c = DV.pipeline_completion({"stages": {"screening": "completed", "download": "running"}, "total": 22, "downloaded": 11}, "running")
 ok(c["percent"] == 30 and c["steps"][1]["done"] == 11 and c["steps"][1]["total"] == 22 and "note" not in c["steps"][1], "while the download runs it counts by its files")
+c = DV.pipeline_completion({"stages": {"screening": "completed", "download": "skipped", "conversion": "skipped", "extraction": "not applicable", "report": "completed"}, "total": 0}, "done")
+ok(c["percent"] == 100 and c["steps"][1] == {"label": "Full texts", "done": 1, "total": 1, "note": "not needed"}, "a finished search without an eligible article is complete: the stages it had no need for do not hold it back")
 ok(DV.pipeline_completion(None, "running")["percent"] == 0 and DV.pipeline_completion({"stages": done, "status": "report ready"}, "failed")["percent"] == 99, "no run is 0 %, and only a session that ended well reaches 100 %")
 ok(DV._col(0) == "A" and DV._col(25) == "Z" and DV._col(26) == "AA", "column letters")
 
