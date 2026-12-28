@@ -287,6 +287,7 @@ CANON = {
  "storage_of_separated_serum_or_plasma": ("Storage of separated serum or plasma", "storage_of_separated_serum_or_plasma"),
  "hemolysis_hemoglobin": ("Hemolysis / hemoglobin", "hemolysis"),
  "sodium_heparin_tube": ("Sodium heparin tube", "sodium_heparin_tube"),
+ "lithium_heparin_blood_collection_tube": ("Lithium heparin blood collection tube", "lithium_heparin_blood_collection_tube"),
 },
 }
 
@@ -503,6 +504,7 @@ TABLE_MAP = {
  "lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv": "storage_of_separated_serum_or_plasma",
  "lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction_table.csv": "hemolysis_hemoglobin",
  "lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv": "sodium_heparin_tube",
+ "lithium_lithium-heparin-blood-collection-tube_20261227-1421_APS15_extraction_table.csv": "lithium_heparin_blood_collection_tube",
 },
 }
 
