@@ -1,9 +1,9 @@
-# Lithium (serum or plasma or blood)
+# Lithium (serum, plasma or blood)
 
 ## Analyte
 
 - **Component:** Lithium
-- **System (matrix):** serum or plasma or blood
+- **System (matrix):** serum, plasma or blood
 - **Kind of property:** Substance concentration
 - **Reporting unit:** mmol/L
 - **Analyte id:** `li`

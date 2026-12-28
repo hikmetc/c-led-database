@@ -55,7 +55,7 @@ The folder name is the `analyte_folder` key used everywhere else. It is lower ca
 | `digoxin_serum` | Digoxin | Serum, plasma or whole blood | ng/mL (nmol/L) | 3.0% | 28 | 24 | 4,161 |
 | `inr_plasma` | International Normalized Ratio (prothrombin time) | Plasma or blood | ratio (INR); s (PT) | 2.0% | 24 | 19 | 3,669 |
 | `lactate_blood_plasma` | Lactate | plasma, blood | mmol/L | 12.0% | 35 | 35 | 860 |
-| `lithium_plasma_serum` | Lithium | serum or plasma or blood | mmol/L | 15.0% | 5 | 5 | 185 |
+| `lithium_plasma_serum` | Lithium | serum, plasma or blood | mmol/L | 15.0% | 5 | 5 | 185 |
 | `oxygen_saturation_blood` | oxygen saturation (blood) | Blood | % | 1.5% | 23 | 23 | 268 |
 | `pco2_blood` | Carbon dioxide partial pressure | Blood | mmHg (kPa) | 2.7% | 9 | 8 | 135 |
 | `ph_blood` | pH | Blood | pH unit | 1.5% | 11 | 10 | 172 |

@@ -83,7 +83,7 @@
     "analyte_id": "li",
     "analyte_folder": "lithium_plasma_serum",
     "component": "Lithium",
-    "system": "serum or plasma or blood",
+    "system": "serum, plasma or blood",
     "kind_of_property": "Substance concentration",
     "unit": "mmol/L",
     "aps_percent": 15.0,

@@ -60,7 +60,7 @@ ANALYTES = {
     aps_percent=12.0, aps_note="https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     synonyms=""),
  "lithium_plasma_serum": dict(
-    prefix="li", component="Lithium", system="serum or plasma or blood",
+    prefix="li", component="Lithium", system="serum, plasma or blood",
     kind_of_property="Substance concentration", unit="mmol/L",
     aps_percent=15.0, aps_note="",
     synonyms=""),
