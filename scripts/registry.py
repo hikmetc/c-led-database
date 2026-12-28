@@ -286,6 +286,7 @@ CANON = {
  "blood_sampling_time_after_dose": ("Blood sampling time after dose", "blood_sampling_time"),
  "storage_of_separated_serum_or_plasma": ("Storage of separated serum or plasma", "storage_of_separated_serum_or_plasma"),
  "hemolysis_hemoglobin": ("Hemolysis / hemoglobin", "hemolysis"),
+ "sodium_heparin_tube": ("Sodium heparin tube", "sodium_heparin_tube"),
 },
 }
 
@@ -501,6 +502,7 @@ TABLE_MAP = {
  "lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv": "blood_sampling_time_after_dose",
  "lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv": "storage_of_separated_serum_or_plasma",
  "lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction_table.csv": "hemolysis_hemoglobin",
+ "lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv": "sodium_heparin_tube",
 },
 }
 

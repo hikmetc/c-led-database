@@ -909,6 +909,7 @@ lithium_plasma_serum,lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction
 lithium_plasma_serum,lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction_table.csv,Hemoglobin (hemolysis),li.hemolysis_hemoglobin,3
 lithium_plasma_serum,lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction_table.csv,Hemolysis,li.hemolysis_hemoglobin,3
 lithium_plasma_serum,lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction_table.csv,Hemolysis (hemoglobin),li.hemolysis_hemoglobin,3
+lithium_plasma_serum,lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv,Sodium heparin tube,li.sodium_heparin_tube,1
 lithium_plasma_serum,lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv,Storage of separated serum or plasma,li.storage_of_separated_serum_or_plasma,67
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble (gas phase) in blood gas collection device,so2.air_bubbles_in_sample,1
 oxygen_saturation_blood,oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,air bubble in blood gas syringe (ambient air),so2.air_bubbles_in_sample,1
