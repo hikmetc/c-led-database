@@ -99,7 +99,6 @@ lactate_blood_plasma,Lactate,lactate_uric-acid_20261225-2254_APS12_extraction_ta
 lactate_blood_plasma,Lactate,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv,lac.venous_stasis_tourniquet,Venous stasis (tourniquet),10
 lithium_plasma_serum,Lithium,lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv,li.blood_sampling_time_after_dose,Blood sampling time after dose,87
 lithium_plasma_serum,Lithium,lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction_table.csv,li.hemolysis_hemoglobin,Hemolysis / hemoglobin,17
-lithium_plasma_serum,Lithium,lithium_menstrual-cycle-phase-oral-contraceptive_20261227-1415_APS15_extraction_table.csv,li.menstrual_cycle_phase_oral_contraceptives,Menstrual cycle phase / oral contraceptives,4
 lithium_plasma_serum,Lithium,lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv,li.storage_of_separated_serum_or_plasma,Storage of separated serum or plasma,67
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,Air bubbles in sample,10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,so2.bilirubin,bilirubin,9
