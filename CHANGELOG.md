@@ -25,6 +25,14 @@ rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_
 - Web data layer, schema 1.3: the slim files carry `sign_conflict`, `change_in_words`,
   `measurand_variant`, `also_listed_under` and `source_id`; the detail files `also_listed_rows`,
   `doi_printed` and `identifier_note`.
+- Sessions: the literature search of a run is as broad as the screening skill asks for, and is checked.
+  The sessions get search tools of the manager's own (`manager/search_server.py`) that read a PubMed
+  result to its end, page through Crossref, fetch abstracts together and follow similar articles,
+  references and citing articles; none of this was possible with the tools they had. A search that
+  gets no answer is made again. Every search and every record found is written down in the run
+  (`01_screening/searches.jsonl`, `found_records.csv`), and the screening cannot be closed, nor its
+  downloads queued, while a query family, an unread part, a follow-up or a screening decision is
+  missing (`manager/search_check.py`). Before, a session could stop after a few queries.
 - Manager: a run whose search found no eligible article is shown as finished (100 %, the stages it
   did not need are marked so) and as "Searched, no evidence found", not under Unfinished runs.
 - Manager: reads of the archive and the database no longer wait for GitHub and the website; those are

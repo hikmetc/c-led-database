@@ -47,6 +47,7 @@ sys.path.insert(0, HERE)
 import newrows as NR  # noqa: E402  (what a run has that the database does not)
 import discovery as DV  # noqa: E402  (literature screening: which things interfere with an analyte)
 import autocontinue as AC  # noqa: E402  (when the manager continues a research run by itself)
+import search_check as SEARCH  # noqa: E402  (whether the literature search of a run is complete)
 import skill_rules as SKR  # noqa: E402  (the database's inclusion rules, added to the manager's copy of the skills)
 
 
@@ -1058,8 +1059,8 @@ def fallback_skill():
 # what the unattended session may use: files, the two search servers, and a list of shell
 # commands the skills need. This is a list of tools, not a sandbox: python3 can run any code.
 RESEARCH_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Task", "TodoWrite",   # writing is granted for the archive only, see DV.edit_rule()
-                  "mcp__pubmed-search__pubmed_search", "mcp__pubmed-search__pubmed_get_article",
-                  "mcp__crossref-search__crossref_search", "mcp__crossref-search__crossref_get_work"] + [
+                  "mcp__led-pubmed__pubmed_search", "mcp__led-pubmed__pubmed_get_article", "mcp__led-pubmed__pubmed_related",
+                  "mcp__led-crossref__crossref_search", "mcp__led-crossref__crossref_get_work"] + [
                   f"Bash({c}:*)" for c in ("python3", "sleep", "ls", "cat", "head", "tail", "grep", "wc", "find", "mkdir",
                                            "cp", "date", "echo", "pdftotext", "pdftoppm", "pdfinfo")]
 
@@ -1116,19 +1117,14 @@ def gemini_auth():
     return {"signed_in": False, "method": None}
 
 
-def search_servers():
-    """The PubMed and Crossref servers as they are defined for the Claude desktop app."""
-    path = os.path.expanduser("~/Library/Application Support/Claude/claude_desktop_config.json")
-    if os.environ.get("MANAGER_CLAUDE"):
-        return {"pubmed-search": {}, "crossref-search": {}}          # tests use a stand-in for Claude
-    try:
-        servers = json.load(open(path, encoding="utf-8")).get("mcpServers", {})
-    except (OSError, ValueError):
-        servers = {}
-    # sessions running side by side share one pace towards each database (search_gate.py)
-    gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "search_gate.py")
-    return {k: (dict(servers[k], command=sys.executable, args=[gate, k, servers[k]["command"], *servers[k].get("args", [])])
-                if servers[k].get("command") else servers[k]) for k in ("pubmed-search", "crossref-search") if k in servers}
+def search_servers(run=None):
+    """The PubMed and Crossref tools of a session: the manager's own server (search_server.py).
+    `run`: the run folder in which the searches are recorded, for a research session.
+    The names are the manager's own: Antigravity prefers a server of its global settings to one of
+    the same name given to a session, and the usual names may be taken there."""
+    server = os.path.join(os.path.dirname(os.path.abspath(__file__)), "search_server.py")
+    return {name: dict({"command": sys.executable, "args": [server, k]}, **({"env": {"EFLM_SEARCH_RUN": run}} if run else {}))
+            for name, k in (("led-pubmed", "pubmed-search"), ("led-crossref", "crossref-search"))}
 
 
 MODELS_CACHE = os.path.join(CONFIG_DIR, "models.json")
@@ -1377,7 +1373,6 @@ def research_ready():
         minutes = round((datetime.datetime.now(last.tzinfo) - last).total_seconds() / 60, 1)
     except (KeyError, ValueError, TypeError):
         pass
-    servers = search_servers()
     claude = claude_binary()
     auth = claude_auth()
     gem = gemini_binary()
@@ -1387,12 +1382,11 @@ def research_ready():
     return {"claude": claude, "signed_in": auth["signed_in"], "signin": signin_state(),
             "gemini": gem, "gemini_signed_in": gauth["signed_in"],
             "agy": ag, "agy_signed_in": aauth["signed_in"],
-            "pubmed": "pubmed-search" in servers, "crossref": "crossref-search" in servers,
             "archive_tool": os.path.exists(tool), "firefox_minutes_ago": minutes,
             "firefox_polling": minutes is not None and minutes <= 3,
             "converter_ready": bool(ext.get("converter", {}).get("ready")),
             "firefox_problem": str((ext.get("problem") or {}).get("text") or "") if isinstance(ext.get("problem"), dict) else str(ext.get("problem") or ""),
-            "ok": ((bool(claude) and auth["signed_in"] is not False) or (bool(gem) and gauth["signed_in"]) or (bool(ag) and aauth["signed_in"])) and len(servers) == 2 and os.path.exists(tool)}
+            "ok": ((bool(claude) and auth["signed_in"] is not False) or (bool(gem) and gauth["signed_in"]) or (bool(ag) and aauth["signed_in"])) and os.path.exists(tool)}
 
 
 # ----------------------------------------------------------------------------- signing in to Claude
@@ -1536,7 +1530,27 @@ running unattended, directly on the user's Mac in {cli_name}, not in a cloud con
 - Only these shell commands are available: python3, sleep, ls, cat, head, tail, grep, wc, find,
   mkdir, cp, date, echo, pdftotext, pdftoppm, pdfinfo. There is no web access other than the
   PubMed and Crossref tools.
-{sandbox_note}- Do not sit waiting for full texts that Firefox is still retrying. Once the first download
+{sandbox_note}{DV.search_tools_note()}
+- The literature search is as broad as the question needs, and finding nothing is a result only of
+  a complete search. Do not end it early because the first queries show nothing eligible: run every
+  query family of the screening skill (P1 to P7, C1 to C8), read every PubMed query to its end and
+  100 records of every Crossref query (always in the order of relevance: for C7 and C8 set only the
+  date filter, because sorted by date Crossref returns unrelated works), then follow similar articles and references of every
+  shortlisted article, and of those this adds, until nothing new comes. With an empty shortlist,
+  follow the articles nearest to the question.
+  Every search is recorded as it is made in 01_screening/searches.jsonl, and every record found, once, in
+  01_screening/found_records.csv. Do not write to these two files. Build the screening log from
+  found_records.csv with a script, so that every record has its line; decide from what you read, and
+  read the abstract before you exclude a record whose title names the analyte and the interferent.
+  This shows what is still missing:
+      {guard_command(archive, run['path'])} search-check
+  The guard refuses to close the screening or to queue the downloads while something is missing. Only
+  a PubMed query with more than 1,000 records may stay unread, when narrower queries took its place:
+  add "search_gaps": [{{"query": "<the query as made>", "why": "<which queries took its place>"}}] to
+  stages.screening in the same update-params call, and name it in the report.
+  When a database does not answer even after repeated calls, leave the screening pending, say so in
+  your final message and end; the manager continues the run later.
+- Do not sit waiting for full texts that Firefox is still retrying. Once the first download
   round is over, work with what has arrived: convert, extract, write the report, and end. The
   manager watches the download after you and continues this run by itself when more full texts
   arrive, so nothing is lost by ending; waiting in a session only spends the user's usage.
@@ -1589,9 +1603,7 @@ skills; where a skill says otherwise, these rules win.
         listed = "\n".join("- " + "; ".join(x for x in (a["doi"] and "DOI " + a["doi"], a["pmid"] and "PMID " + a["pmid"], (a["label"][:110] if not a["doi"] else "")) if x) for a in known)
         note = f"""THIS REPEATS AN EARLIER SEARCH ({p['repeat_of']}), to find what it missed. Your run is a new one with its
 own folder; leave the earlier run as it is. Do the whole literature search again, independently of it:
-- A query that finds more records than the tool returns (PubMed: 100) is cut off. Split it by publication
-  date until every part is returned completely, and read every part to the end. Follow the references of
-  the relevant articles. Say in the report which queries, if any, stayed incomplete.
+- Use your own wordings, not the queries of the earlier run.
 """ + (f"""- The database already has these {len(known)} articles for this analyte and interferent. Mark them "already in
   the database" in the screening; do not put them into the DOI list, do not read them and write no row for
   them. Everything else that is relevant belongs into this run, also articles the earlier run listed but
@@ -2027,7 +2039,7 @@ def session_ready(model):
     provider = DV.provider_of(model)
     rt = DV.gemini_runtime(model) if provider == "gemini" else "claude"
     cli_ok = (ready["agy"] and ready["agy_signed_in"]) if rt == "agy" else ((ready["gemini"] and ready["gemini_signed_in"]) if provider == "gemini" else (ready["claude"] and ready["signed_in"]))
-    return bool(cli_ok and ready["pubmed"] and ready["crossref"] and ready["archive_tool"])
+    return bool(cli_ok and ready["archive_tool"])
 
 
 def continue_now(sid):
@@ -2414,8 +2426,6 @@ def research_requirements(body):
         if not ready["claude"]:
             raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
         require_signin()
-    if not (ready["pubmed"] and ready["crossref"]):
-        raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
     if not ready["archive_tool"]:
         raise Problem("The archive tool (_system/tools/literature_archive.py) was not found in the archive folder. Check the folder in Settings.")
     if not os.environ.get("MANAGER_CLAUDE") and not os.environ.get("MANAGER_GEMINI") and not os.environ.get("MANAGER_AGY") and not SKR.current():
@@ -2859,8 +2869,6 @@ def plan(body):
             if not ready["claude"]:
                 raise Problem("Claude Code was not found. It comes with the Claude desktop app; open that app once and try again.")
             require_signin()
-        if not (ready["pubmed"] and ready["crossref"]):
-            raise Problem("The PubMed and Crossref search servers are not set up for the Claude desktop app (claude_desktop_config.json), so the literature cannot be searched.")
         if not ready["skill"]:
             raise Problem(f"The skill {DV.SKILL_NAME} was not found on this Mac. Install it in the Claude desktop app, open a session that uses it once, and try again.")
         effort = chosen_effort(body)
@@ -3455,13 +3463,14 @@ def start_research(p):
     cfg = load_config()
     archive = cfg["archive"]
     run = open_run(p, archive)
+    SEARCH.begin(run["path"])
     sid = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
     # what this session is given for itself; nothing here is shared with another session
     work = os.path.join(RESEARCH_WORK, sid)
     os.makedirs(work, mode=0o700)
     scratch = tempfile.mkdtemp(prefix="eflm-led-", dir="/private/tmp" if os.path.isdir("/private/tmp") else None)
     mcp = os.path.join(work, "mcp.json")
-    json.dump({"mcpServers": search_servers()}, open(mcp, "w", encoding="utf-8"))
+    json.dump({"mcpServers": search_servers(run["path"])}, open(mcp, "w", encoding="utf-8"))
     os.chmod(mcp, 0o600)                               # the server definitions may hold keys
     log_path = os.path.join(RESEARCH_DIR, f"{sid}.jsonl")
     model = str(p.get("model") or "").strip()
@@ -3486,6 +3495,7 @@ def start_research(p):
     env = dict(os.environ)
     env["PATH"] = ":".join([os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin", os.path.dirname(sys.executable), env.get("PATH", "")])
     env["TMPDIR"] = env["CLAUDE_CODE_TMPDIR"] = scratch
+    env["EFLM_SEARCH_RUN"] = run["path"]              # for Antigravity, whose server list is shared by all sessions of the archive
     only = (archive, run["path"])
     if provider == "gemini":
         rt = DV.gemini_runtime(model)
@@ -3501,7 +3511,7 @@ def start_research(p):
             gem = gemini_binary()
             if not gem:
                 raise Problem("Gemini CLI was not found on this Mac. Install it (e.g. brew install gemini-cli) and try again.")
-            gem_cfg = DV.write_gemini_settings(os.path.join(work, "gemini_settings.json"), search_servers(), model=model, effort=effort)
+            gem_cfg = DV.write_gemini_settings(os.path.join(work, "gemini_settings.json"), search_servers(run["path"]), model=model, effort=effort)
             env = DV.subscription_only_env(env)
             env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
             env["GEMINI_CLI_SYSTEM_SETTINGS_PATH"] = gem_cfg

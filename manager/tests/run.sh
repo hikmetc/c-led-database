@@ -18,7 +18,7 @@ unit() { "$PY" "$REPO/manager/tests/test_$1.py" > "$WORK/unit_$1.txt" 2>&1 && ta
 export -f unit; export PY REPO WORK
 LIST=""
 case " $ONLY " in *" unit "*)
-  printf '%s\n' screening discovery rowids rules skills guard autocontinue archive_runs models refetch newrows search_gate parallel safety |
+  printf '%s\n' screening discovery rowids rules skills guard autocontinue archive_runs models refetch newrows search_gate search_tools parallel safety |
     xargs -P 6 -I{} bash -c 'unit {}' > "$WORK/unit.txt" 2>&1 & LIST="unit:$!" ;;
 esac
 

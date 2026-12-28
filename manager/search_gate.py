@@ -8,6 +8,9 @@ passes every message on unchanged; only a search or a lookup waits for its turn,
 shared by all sessions of this Mac through a small file. A request the database refused because of
 its limit is asked again after a pause, instead of being handed to the session as a failed search.
 
+The manager's own search server (search_server.py) uses only the turns (Turns). The program below
+serves a manager that was started before that server existed and still runs.
+
     python3 search_gate.py <pubmed-search|crossref-search> <command> [arguments of the search server]
 """
 import fcntl, json, os, re, signal, stat, subprocess, sys, threading, time

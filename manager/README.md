@@ -99,7 +99,6 @@ archive. The manager starts that session unattended, shows what it is doing, and
 What it needs, and checks before it starts:
 
 - Claude Code, as shipped with the Claude desktop app, signed in to your account;
-- the `pubmed-search` and `crossref-search` servers defined for the Claude desktop app;
 - the archive tool in the archive folder (`_system/tools/literature_archive.py`);
 - Firefox open, signed in with institutional access, with the extension watching the queue
   (you do this yourself; the manager only reports whether Firefox has answered recently);
@@ -176,6 +175,26 @@ literature screening list, the searches there is no room for wait in order. The 
 itself when a session ends, as long as the manager is open, the plan has usage left and nobody
 stopped it. "Remove" takes one off the list. A search that cannot start says why and is tried again.
 
+### How broad a search is
+
+The sessions search with the manager's own PubMed and Crossref server (`manager/search_server.py`,
+called `led-pubmed` and `led-crossref` in a session; no key and no setup). It reads a PubMed result to its end, 200 records per call, pages through
+Crossref, fetches up to 50 abstracts together, and follows an article to similar articles, its
+references and the articles that cite it. A record a session has seen is counted but not listed
+again, which keeps overlapping searches cheap.
+
+Every search is written down as it is made in the run's `01_screening/searches.jsonl`, and every
+record found, once, in `found_records.csv`. From these, and not from what the session says it did,
+`manager/search_check.py` decides whether the search is complete: at least 7 PubMed queries read to
+their end, at least 8 Crossref queries with 100 records each (one limited to old works, one to
+recent ones), similar articles and references followed for every shortlisted article, and a line in
+the screening log for every record. Until then the guard refuses to close the screening or to queue
+the downloads, and tells the session what is missing. A PubMed query with more than 1,000 records may
+stay unread when the session names the narrower queries that took its place. A session that cannot
+finish, for example because a database is down, leaves the screening open and the manager continues
+the run. Runs whose screening was closed before this check existed are left as they are; "Search
+again" searches them anew.
+
 ### Several searches at the same time
 
 Up to ten research sessions can run side by side; the form stays open while others run. What keeps
@@ -187,9 +206,9 @@ them apart is enforced, not only asked for:
 - **Nothing shared.** Each session has its own copy of the skills, server list and scratch folder
   (`research/work/<session>/`, `/private/tmp/eflm-led-...`), its own record (`research/sessions/`)
   and log.
-- **One pace for searching.** All sessions reach PubMed and Crossref through
-  `manager/search_gate.py`, which spaces their requests together and asks again after a pause when a
-  database refuses a request because of its limit, so a refusal is not taken for "nothing found".
+- **One pace for searching.** The search servers of all sessions take turns (`manager/search_gate.py`)
+  and ask again after a pause when a database refuses a request or does not answer, so a failure is
+  not taken for "nothing found".
 - **One download at a time.** Firefox takes the runs one after the other: first the first round of
   each, then the retry rounds. A session whose request still waits after 30 minutes ends; the
   manager continues the run when its full texts are there.
@@ -279,7 +298,7 @@ While a search runs, the form is replaced by a line saying so.
 This section answers a different question from Research: not "how large is the effect of X on
 Y?" but "what are all the X's?". You give only an analyte. Claude Code runs the maintainer's own
 skill `laboratory-interference-discovery`, which searches PubMed and Crossref through the
-`pubmed-search` and `crossref-search` MCP servers and writes an inventory in which every
+manager's own PubMed and Crossref server and writes an inventory in which every
 interference is backed by its sources, each with full citation, PMID and DOI. The manager starts
 that session unattended, shows its progress, and turns the result into files (`manager/discovery.py`).
 
@@ -319,9 +338,8 @@ skills). The skill itself is not part of this repository. The session may read a
 use the two search servers and run `python3`, `sleep`, `ls`, `cat`, `head`, `tail`, `grep`, `wc`,
 `find`, `mkdir`, `cp`, `date`, `echo`, and no MCP server other than the two search servers. As in
 Research, the session's shell commands run in the sandbox: they write only into the search's own
-folder and have no network. With the
-`pubmed-search` server only search and single-article lookup exist, so the skill's steps that
-need related-article, id-conversion or full-text tools are skipped and named in the report.
+folder and have no network. There is no full-text tool, so what the skill asks of one is left out
+and named in the report.
 
 Each search has its own folder under
 `~/Library/Application Support/EFLM-LED-Manager/discovery/`; deleting a search moves that folder

@@ -281,8 +281,8 @@ RUN_ID = re.compile(r"\d{8}-\d{6}_[a-z0-9-]+")
 # what the unattended session may use: files, the two search servers and a list of shell commands
 # the skill's scripts need. This is a list of tools, not a sandbox: python3 can run any code.
 TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Task", "TodoWrite",          # writing is granted per folder, see edit_rule()
-         "mcp__pubmed-search__pubmed_search", "mcp__pubmed-search__pubmed_get_article",
-         "mcp__crossref-search__crossref_search", "mcp__crossref-search__crossref_get_work"] + [
+         "mcp__led-pubmed__pubmed_search", "mcp__led-pubmed__pubmed_get_article", "mcp__led-pubmed__pubmed_related",
+         "mcp__led-crossref__crossref_search", "mcp__led-crossref__crossref_get_work"] + [
          f"Bash({c}:*)" for c in ("python3", "sleep", "ls", "cat", "head", "tail", "grep", "wc", "find", "mkdir", "cp", "date", "echo")]
 
 
@@ -335,8 +335,8 @@ def ready(claude, servers, gemini=None, agy=None):
     skill = skill_dir()
     gem = gemini_binary() if gemini is None else gemini
     ag = agy_binary() if agy is None else agy
-    return {"claude": bool(claude), "gemini": bool(gem), "agy": bool(ag), "pubmed": "pubmed-search" in servers, "crossref": "crossref-search" in servers,
-            "skill": skill, "ok": bool(claude or gem or ag) and "pubmed-search" in servers and "crossref-search" in servers and bool(skill)}
+    return {"claude": bool(claude), "gemini": bool(gem), "agy": bool(ag), "pubmed": "led-pubmed" in servers, "crossref": "led-crossref" in servers,
+            "skill": skill, "ok": bool(claude or gem or ag) and "led-pubmed" in servers and "led-crossref" in servers and bool(skill)}
 
 
 # ----------------------------------------------------------------------------- runs
@@ -1266,6 +1266,25 @@ def note_handoff(rid, name, analyte, interferent):
     os.replace(tmp, os.path.join(d, "handoffs.json"))
 
 
+def search_tools_note():
+    """Which tool of search_server.py stands for which tool the skills name."""
+    return """- Search only with the tools of the servers led-pubmed and led-crossref. Other PubMed or Crossref
+  tools you may see are not part of this work: their searches are not recorded and do not count.
+  The tools stand for the ones the skills name:
+    search_articles                -> mcp__led-pubmed__pubmed_search (up to 200 records per call; offset
+                                      reads on, date_from and date_to limit the publication date)
+    get_article_metadata           -> mcp__led-pubmed__pubmed_get_article (up to 50 PMIDs per call)
+    find_related_articles          -> mcp__led-pubmed__pubmed_related (kind similar, references or cited_by;
+                                      up to 10 PMIDs per call)
+    convert_article_ids            -> pubmed_search with "<doi>"[AID]
+    lookup_article_by_citation     -> pubmed_search with the title in quotes and [Title]
+    crossref_search                -> mcp__led-crossref__crossref_search (100 records per call; offset reads on)
+    crossref_get_work              -> mcp__led-crossref__crossref_get_work (with the reference list)
+  There is no full-text tool. A record listed once in this session is only counted when another
+  search finds it again, so overlapping searches cost little. A call that failed was not made:
+  repeat it, if need be in other words. When a subagent searches, let it pass show_all=true."""
+
+
 # ----------------------------------------------------------------------------- starting and stopping
 def prompt(st, d, skill, resumed, provider="claude"):
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -1295,13 +1314,7 @@ running unattended, directly on the user's Mac in {cli_name}.
   python3 "{skill}/scripts/coverage_check.py" search_log.json --mode {st['mode']}
   python3 "{skill}/scripts/validate_table.py" evidence.csv --candidates merged.json
   python3 "{skill}/scripts/build_report.py" evidence.csv --analyte "{st['analyte']}" --out report.md
-- The search tools are mcp__pubmed-search__pubmed_search (query, max_results up to 100, sort),
-  mcp__pubmed-search__pubmed_get_article (one PMID: metadata and abstract),
-  mcp__crossref-search__crossref_search and mcp__crossref-search__crossref_get_work. This is the
-  simpler PubMed server the skill mentions: it has no paging offset, no batch metadata, no
-  related-articles, id-conversion, citation-lookup or full-text tool. When a PubMed query has
-  more results than one call returns, split it (narrower terms or publication-date ranges) and
-  log each piece. Skip the steps that need the missing tools and name them under Limitations.
+{search_tools_note()}
 - Only these shell commands are available: python3, sleep, ls, cat, head, tail, grep, wc, find,
   mkdir, cp, date, echo. There is no web access other than the PubMed and Crossref tools.
 {sandbox_line}- Nobody is watching. Ask no questions. If the analyte is ambiguous, take its most common meaning

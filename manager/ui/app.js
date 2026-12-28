@@ -1499,7 +1499,6 @@ async function researchView(started = false) {
 	const top = `<div class="card" style="margin-bottom:20px"><ul class="checks">
 			${check(!!rd.claude, 'Claude Code is available', 'Claude Code was not found (open the Claude desktop app once)')}
 			${rd.claude ? signinCheck(rd) : ''}
-			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(rd.archive_tool, 'The archive tool is in place', 'The archive tool was not found in the archive folder')}
 			${check(rd.firefox_polling, 'Firefox is watching the download queue', rd.firefox_minutes_ago === null ? 'Firefox has not been seen: open it and sign in with university access' : `Firefox last answered ${esc(rd.firefox_minutes_ago)} min ago: open it and sign in with university access`)}
 			${rd.firefox_problem ? check(false, '', `Full-Text Fetcher reports: ${esc(rd.firefox_problem)}`) : ''}
@@ -1704,7 +1703,6 @@ async function discoveryView(keepForm = false) {
 		<div class="card" style="margin-bottom:20px"><ul class="checks">
 			${check(rd.claude, 'Claude Code is available', 'Claude Code was not found (open the Claude desktop app once)')}
 			${rd.claude ? signinCheck(rd) : ''}
-			${check(rd.pubmed && rd.crossref, 'PubMed and Crossref search are set up', 'PubMed / Crossref search servers are not set up in the Claude desktop app')}
 			${check(!!rd.skill, 'The interference discovery skill is installed', 'The interference discovery skill was not found on this Mac')}
 		</ul></div>
 		${usageCard(D.quota, { provider: isGeminiModel(form?.model ?? run?.model) ? 'gemini' : 'claude', gq: GQUOTA || D.gemini_quota, agyInstalled: !!(MODELS?.agy_installed || rd.agy), loading: GQUOTA_LOADING })}

@@ -55,7 +55,7 @@ if "laboratory-interference-discovery" in prompt:      # a literature screening:
     mode = re.search(r"^mode: (\w+)", prompt, re.M).group(1)
     resumed = "already holds working files" in prompt
     say(f"Discovery ({mode}) for {analyte}." + (" Continuing from the working files." if resumed else ""))
-    tool("mcp__pubmed-search__pubmed_search", query=f"{analyte}[Title/Abstract] AND interference[tiab]")
+    tool("mcp__led-pubmed__pubmed_search", query=f"{analyte}[Title/Abstract] AND interference[tiab]")
     tool("mcp__crossref-search__crossref_search", query=f"{analyte} interference")
     if analyte == "slow":
         time.sleep(600)                  # the test stops this session
@@ -111,7 +111,7 @@ if "slow" in p["interferent"]:
     sys.exit(0)
 p["stages"] = {"screening": {"status": "completed", "shortlist": 3}, "extraction": {"status": "completed", "rows": 3}}
 json.dump(p, open(params, "w"))
-tool("mcp__pubmed-search__pubmed_search", query=f"{p['analyte']} AND {p['interferent']}")
+tool("mcp__led-pubmed__pubmed_search", query=f"{p['analyte']} AND {p['interferent']}")
 time.sleep(float((re.search(r"wait (\d+)", p["interferent"]) or [0, 1.5])[1]))
 src = sorted(glob.glob(os.path.join(archive, "potassium__testcause", "*", "04_extraction", "*.csv")))[0]
 rows = list(csv.reader(open(src, encoding="utf-8", newline="")))

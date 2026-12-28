@@ -11,9 +11,15 @@ path argument through only when it lies inside the archive or the temporary fold
 A session that belongs to one run is started with that run fixed as well. It can then neither
 work on another run nor open a new one, so that sessions running side by side stay apart.
 
+The guard also asks search_check.py before a session closes its literature search or queues the
+downloads: a search with gaps is not accepted as completed. `search-check` shows what is missing.
+
     python3 archive_guard.py "<archive>" [--run "<run folder>"] <command> [options]
 """
 import json, os, sys, tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import search_check as SC  # noqa: E402
 
 PATH_OPTIONS = ("--run-dir", "--json-file", "--input", "--csv", "--summary-file")     # the options of the tool that name a file or folder
 REFUSED_COMMANDS = ("migrate",)                                                     # reorganises the whole archive: never part of a run
@@ -86,6 +92,47 @@ def check(archive, args, run=None):
     return None
 
 
+def value_of(args, option):
+    """The value of an option, written as `--x value` or `--x=value`; the last one counts."""
+    value = None
+    for i, tok in enumerate(args):
+        if tok == option and i + 1 < len(args):
+            value = args[i + 1]
+        elif tok.startswith(option + "="):
+            value = tok.split("=", 1)[1]
+    return value
+
+
+def screening_stage(run, args):
+    """(the screening stage as it is, the change this call makes to it)."""
+    def stage(d):
+        s = ((d.get("stages") if isinstance(d, dict) else None) or {})
+        s = s.get("screening") if isinstance(s, dict) else None
+        return s if isinstance(s, dict) else {"status": s} if isinstance(s, str) else {}
+    try:
+        now = stage(json.load(open(os.path.join(run, "00_parameters.json"), encoding="utf-8")))
+    except (OSError, ValueError):
+        now = {}
+    change = {}
+    try:
+        if value_of(args, "--json-file"):
+            change = stage(json.load(open(os.path.join(run, value_of(args, "--json-file")), encoding="utf-8")))
+        if value_of(args, "--json"):
+            change = dict(change, **stage(json.loads(value_of(args, "--json"))))
+    except (OSError, ValueError):
+        pass                                         # the tool itself says what is wrong with it
+    return now, change
+
+
+def search_gaps(run, args):
+    """What the literature search still needs before this call may be made."""
+    now, change = screening_stage(run, args)
+    if str(now.get("status") or "").lower().startswith(("completed", "skipped")):
+        return []                                    # closed already: a later session works on something else
+    closing = args[0] == "update-params" and str(change.get("status") or "").lower().startswith(("completed", "skipped", "not applicable"))
+    return SC.gaps(run, change.get("search_gaps") or now.get("search_gaps")) if closing or args[0] == "queue" else []
+
+
 def main(argv):
     if len(argv) < 3:
         sys.exit("archive_guard: usage: archive_guard.py <archive> <command> [options]")
@@ -102,6 +149,16 @@ def main(argv):
     why = check(archive, args, run)
     if why:
         sys.exit(f"archive_guard: refused. {why}. Nothing was run.")
+    if run and args[0] == "search-check":
+        missing = SC.gaps(run, screening_stage(run, [])[0].get("search_gaps"))
+        print("Searches of this run: " + SC.summary(run))
+        print("\n".join(["Still missing:"] + ["- " + g for g in missing]) if missing else "Nothing is missing.")
+        return
+    missing = search_gaps(run, args) if run else []
+    if missing:
+        sys.exit("archive_guard: refused. The literature search is not complete, so the screening cannot be closed. Nothing was run. Still missing:\n"
+                 + "\n".join("- " + g for g in missing)
+                 + "\nMake these searches, screen what they find, and repeat this command.")
     os.chdir(run or archive)                         # where a relative path of the session is read from
     os.execv(sys.executable, [sys.executable, tool, "--archive", archive, *args])
 

@@ -575,7 +575,7 @@ const TRASH = process.env.MANAGER_TEST_TRASH;
 const finished = (name, word) => page.waitForFunction(([n, w]) => document.querySelector('#run h2')?.textContent === `${n}: ${w}`, [name, word], { timeout: 60000 });
 await nav('discovery');
 await page.waitForFunction(() => document.querySelector('#main h1')?.textContent === 'Literature screening');
-ok((await page.$$('.checks .dot.warn')).length === 0 && (await page.$$('.checks li')).length === 4, 'the Literature screening section reports Claude Code, its sign-in, the two search servers and the skill as in place');
+ok((await page.$$('.checks .dot.warn')).length === 0 && (await page.$$('.checks li')).length === 3, 'the Literature screening section reports Claude Code, its sign-in and the skill as in place');
 ok((await page.inputValue('#d-an')) === '', 'what was typed in the Research form is not carried into this form');
 await page.click('#d-start'); await page.waitForSelector('#sheet-body [data-close]');
 ok(/Please give the analyte/.test(await page.textContent('#sheet-body')), 'a screening cannot start without an analyte');
@@ -606,7 +606,7 @@ ok(/Coverage check: passed/.test(await page.textContent('#run')) && /Table check
 ok(/^100 % of the steps done/.test((await page.textContent('#completion')).trim()) && /Confirming round/.test(await page.textContent('#completion')), 'a finished search is complete; a fast search counts its confirming round');
 ok(/30 % used/.test(await page.textContent('#usage')) && /It is updated only while a session runs/.test(await page.textContent('#usage')), 'the plan usage is shown with a note on how current it is');
 await page.click('details[data-k=log] summary');
-ok(/pubmed-search__pubmed_search/.test(await page.textContent('#live')) && /Report ready/.test(await page.textContent('#live')), 'the steps and messages of the session can be read');
+ok(/led-pubmed__pubmed_search/.test(await page.textContent('#live')) && /Report ready/.test(await page.textContent('#live')), 'the steps and messages of the session can be read');
 for (const kind of ['xlsx', 'inventory_csv', 'evidence_csv', 'report']) {
 	await page.click(`[data-export=${kind}]`);
 	await page.waitForFunction(() => /^Saved to downloads: /.test(document.querySelector('#d-msg').textContent) && !document.querySelector('[data-export][disabled]'));

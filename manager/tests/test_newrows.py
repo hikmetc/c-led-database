@@ -93,8 +93,8 @@ p = server.plan({"op": "research", "repeat_of": "lactate_delay_1", "model": "", 
 text, params = "\n".join(p["lines"]), server.PLANS[p["token"]]["params"]
 ok("Analyte: Lactate" in text and "Interferent: delay" in text and "%12" in text and "Sample type: blood" in text and "2 articles the database already has" in text, "the plan of a repeated search names it and says what is not extracted again", text)
 prompt = server.research_prompt(params, ARCHIVE, run={"run_id": "new_1", "folder": "lactate__delay/new", "path": os.path.join(ARCHIVE, "lactate__delay", "new")})
-ok("analyte: Lactate" in prompt and "continue the run" not in prompt and "DOI 10.1234/alpha; PMID 77" in prompt and "- Beta 1990.pdf" in prompt and "PubMed: 100" in prompt,
-   "the session starts a new run, reads cut-off queries to the end and gets the list of known articles", prompt[:600])
+ok("analyte: Lactate" in prompt and "continue the run" not in prompt and "DOI 10.1234/alpha; PMID 77" in prompt and "- Beta 1990.pdf" in prompt and "read every PubMed query to its end" in prompt and "search-check" in prompt,
+   "the session starts a new run, reads every query to its end and gets the list of known articles", prompt[:600])
 ok("THIS REPEATS" not in server.research_prompt({k: v for k, v in params.items() if k != "repeat_of"}, ARCHIVE, run={"run_id": "new_1", "folder": "f", "path": ARCHIVE + "/f"}), "a first search is told nothing of this")
 try:
     server.plan({"op": "research", "repeat_of": "nope"}); ok(False, "an unknown earlier search is refused")
