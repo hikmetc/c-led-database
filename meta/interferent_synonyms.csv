@@ -746,7 +746,7 @@ inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (XARELTO; factor Xa i
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (direct Factor Xa inhibitor),inr.rivaroxaban,2
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (direct factor Xa inhibitor),inr.rivaroxaban,3
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (direct inhibitor of activated factor X),inr.rivaroxaban,3
-inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (direct oral anticoagulant, factor Xa inhibitor)",inr.rivaroxaban,4
+inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (direct oral anticoagulant, factor Xa inhibitor)",inr.rivaroxaban,5
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (oral direct factor Xa inhibitor),inr.rivaroxaban,7
 inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (oral, direct Factor Xa inhibitor), co-administered with warfarin",inr.rivaroxaban,3
 inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (oral, direct factor Xa (FXa) inhibitor)",inr.rivaroxaban,7
@@ -863,6 +863,8 @@ lactate_blood_plasma,lactate_high-humidity-poc-test-strips_20261225-2204_APS12_e
 lactate_blood_plasma,lactate_hydroxocobalamin_20261225-2057_APS12_extraction_table.csv,Hydroxocobalamin,lac.hydroxocobalamin,17
 lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,Intravenous fluid contamination (heparinized half-normal saline line infusate),lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,4
 lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,Intravenous fluid contamination (physiological saline arterial line flush),lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,3
+lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,"Intravenous fluid infusion (lactated Ringer's, in vivo)",lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,2
+lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,"Intravenous fluid infusion (normal saline, in vivo)",lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,1
 lactate_blood_plasma,lactate_leukocytosis_20261225-0827_APS12_extraction_table.csv,Leukocytosis,lac.leukocytosis,8
 lactate_blood_plasma,lactate_lidocaine_20261225-2256_APS12_extraction_table.csv,Lidocaine,lac.lidocaine,2
 lactate_blood_plasma,lactate_lipemia_20261223-2252_APS12_extraction_table.csv,Lipemia,lac.lipemia,3

@@ -21,13 +21,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 24 |
 | Evidence tables | 19 |
-| Evidence rows | 3,650 |
+| Evidence rows | 3,651 |
 | Rows with a numeric percent change (plottable) | 2,536 |
 | Rows exceeding the 2.0% APS | 1,555 |
 | Rows within the 2.0% APS | 981 |
-| Rows that cannot be judged against it | 1,114 |
-| Rows with a DOI | 2,163 |
-| Rows with a PubMed ID | 1,516 |
+| Rows that cannot be judged against it | 1,115 |
+| Rows with a DOI | 2,164 |
+| Rows with a PubMed ID | 1,517 |
 
 ## Interference causes
 
@@ -46,8 +46,8 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `inr.underfilled_tube` | Underfilled citrate tube | `collection_tube` | 52 |
 | `inr.hemolysis` | Hemolysis | `hemolysis` | 41 |
 | `inr.poor_mixing` | Poor mixing of the collection tube | `collection_technique` | 35 |
+| `inr.rivaroxaban` | Rivaroxaban (direct factor Xa inhibitor) | `anticoagulant_drug` | 35 |
 | `inr.elevated_temperature` | Elevated temperature / hyperthermia | `temperature` | 34 |
-| `inr.rivaroxaban` | Rivaroxaban (direct factor Xa inhibitor) | `anticoagulant_drug` | 34 |
 | `inr.apixaban` | Apixaban (direct factor Xa inhibitor) | `anticoagulant_drug` | 30 |
 | `inr.citrate_concentration` | Sodium citrate concentration of the collection tube (3.2% vs 3.8%) | `collection_tube` | 24 |
 | `inr.heparin_contamination` | Heparin contamination of the specimen or line draw | `anticoagulant_contamination` | 21 |

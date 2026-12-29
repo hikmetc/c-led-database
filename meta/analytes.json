@@ -57,7 +57,7 @@
     "variant_label": "Reported as",
     "interferent_count": 24,
     "evidence_tables": 19,
-    "evidence_rows": 3650
+    "evidence_rows": 3651
   },
   {
     "analyte_id": "lac",
@@ -77,7 +77,7 @@
     "variant_label": "",
     "interferent_count": 35,
     "evidence_tables": 35,
-    "evidence_rows": 845
+    "evidence_rows": 848
   },
   {
     "analyte_id": "li",

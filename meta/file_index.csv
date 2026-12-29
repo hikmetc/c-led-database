@@ -59,7 +59,7 @@ inr_plasma,International Normalized Ratio (prothrombin time),INR_venous_stasis_t
 inr_plasma,International Normalized Ratio (prothrombin time),daptomycin_INR_interference_extraction.csv,inr.daptomycin,Daptomycin,950
 inr_plasma,International Normalized Ratio (prothrombin time),inr_anticoagulant_contamination_extraction.csv,inr.anticoagulant_contamination,Anticoagulant contamination of the specimen (mixed),151
 inr_plasma,International Normalized Ratio (prothrombin time),inr_dabigatran_interference.csv,inr.dabigatran,Dabigatran (direct thrombin inhibitor),69
-inr_plasma,International Normalized Ratio (prothrombin time),inr_fxa_interference_extraction.csv,inr.fxa_inhibitors,Direct factor Xa inhibitors (mixed),76
+inr_plasma,International Normalized Ratio (prothrombin time),inr_fxa_interference_extraction.csv,inr.fxa_inhibitors,Direct factor Xa inhibitors (mixed),77
 inr_plasma,International Normalized Ratio (prothrombin time),inr_heparin_interference_extraction.csv,inr.heparin_contamination,Heparin contamination of the specimen or line draw,142
 inr_plasma,International Normalized Ratio (prothrombin time),inr_temperature_interference.csv,inr.elevated_temperature,Elevated temperature / hyperthermia,34
 lactate_blood_plasma,Lactate,lactate_acetaminophen_20261225-1052_APS12_extraction_table.csv,lac.acetaminophen,Acetaminophen,5
@@ -82,7 +82,7 @@ lactate_blood_plasma,Lactate,lactate_hemoglobin-based-oxygen-carriers-hbocs_2026
 lactate_blood_plasma,Lactate,lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv,lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),25
 lactate_blood_plasma,Lactate,lactate_high-humidity-poc-test-strips_20261225-2204_APS12_extraction_table.csv,lac.high_humidity_poc_test_strips,High humidity (POC test strips),19
 lactate_blood_plasma,Lactate,lactate_hydroxocobalamin_20261225-2057_APS12_extraction_table.csv,lac.hydroxocobalamin,Hydroxocobalamin,17
-lactate_blood_plasma,Lactate,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),7
+lactate_blood_plasma,Lactate,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),10
 lactate_blood_plasma,Lactate,lactate_leukocytosis_20261225-0827_APS12_extraction_table.csv,lac.leukocytosis,Leukocytosis,8
 lactate_blood_plasma,Lactate,lactate_lidocaine_20261225-2256_APS12_extraction_table.csv,lac.lidocaine,Lidocaine,2
 lactate_blood_plasma,Lactate,lactate_lipemia_20261223-2252_APS12_extraction_table.csv,lac.lipemia,Lipemia,3

@@ -3,17 +3,18 @@
 ## Unreleased
 
 Three new analytes, lactate, oxygen saturation and lithium, and a website that shows how strong the
-evidence behind each number is. The database holds 12,853 evidence rows of 11 analytes in 179 tables;
-release 0.4.1 held 11,949 rows of 8 analytes in 117 tables, of which 412 have been removed since. Rows
+evidence behind each number is. The database holds 12,857 evidence rows of 11 analytes in 179 tables;
+release 0.4.1 held 11,949 rows of 8 analytes in 117 tables, of which 411 have been removed since. Rows
 rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_rows.csv`.
 
 ### Changed
 - Scope: a true change of the level in the patient that was measured correctly is no error of the
-  measurement, and is out of scope however large it is (criterion 10): a drug interaction, a
-  diet, an infusion, a disease or a physiological effect. A substance in the patient's blood that disturbs
-  the assay stays in scope, and so does an error of collection or handling. By this rule 51 rows were
-  removed: ethanol (12) and lactated infusions (3) on lactate, hawthorn on digoxin (9), body
-  temperature (17), rivaroxaban (1) and native lipids (1) on INR, anesthesia with nitrous oxide on
+  measurement, and is out of scope however large it is (criterion 10): a drug that lowers or raises
+  the level (insulin and glucose), a diet, a disease or a physiological effect. In scope are effects
+  shown in vitro, tube additives, infused fluids and electrolytes that change the result, substances in
+  the blood that disturb the assay, and errors of collection or handling. By this rule 47 rows were
+  removed: ethanol on lactate (12), hawthorn on digoxin (9), body
+  temperature (17) and native lipids (1) on INR, anesthesia with nitrous oxide on
   pO2 (6), and ethylene glycol on pH (2), whose table held no other row and is gone. They are kept,
   with the reason, in `meta/rejected_rows.csv`.
 - Importer: criterion 10 is applied automatically where the row's own text says that the level truly
@@ -107,7 +108,8 @@ rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_
   the validator) holds every id ever given, active or retired. It was first written from
   release 0.4.1, so all 11,573 rows that existed then have the id they had there again: the
   1,959 rows whose number had shifted since that release are back at their archived id, and the
-  412 ids of rows removed since are retired. Links to a row made from the website between 0.4.1
+  412 ids are retired: those of 411 rows removed since, and of one row that was removed and is back
+  under a new id. Links to a row made from the website between 0.4.1
   and this change may point to another row or to none.
 - Absolute changes are brought to one unit per analyte, its reporting unit (the first recognised
   unit in the registry record's `unit`: mmHg for pO2 and pCO2, ng/L for troponin, ng/mL for
