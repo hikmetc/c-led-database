@@ -292,6 +292,7 @@ CANON = {
  "magnesium": ("Magnesium", "magnesium"),
  "aspirin": ("Aspirin", "aspirin"),
  "theophylline": ("Theophylline", "theophylline"),
+ "hematocrit_red_cells": ("Hematocrit / red cells", "red_cells"),
 },
 }
 
@@ -513,6 +514,7 @@ TABLE_MAP = {
  "lithium_magnesium_20261227-1603_APS15_extraction_table.csv": "magnesium",
  "lithium_aspirin_20261228-1132_APS15_extraction_table.csv": "aspirin",
  "lithium_theophylline_20261229-1346_APS15_extraction_table.csv": "theophylline",
+ "lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv": "hematocrit_red_cells",
 },
 }
 

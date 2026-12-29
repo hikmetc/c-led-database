@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 10 |
-| Evidence tables | 10 |
-| Evidence rows | 220 |
-| Rows with a numeric percent change (plottable) | 157 |
-| Rows exceeding the 15.0% APS | 77 |
-| Rows within the 15.0% APS | 80 |
-| Rows that cannot be judged against it | 63 |
-| Rows with a DOI | 77 |
+| Interference causes | 11 |
+| Evidence tables | 11 |
+| Evidence rows | 265 |
+| Rows with a numeric percent change (plottable) | 187 |
+| Rows exceeding the 15.0% APS | 78 |
+| Rows within the 15.0% APS | 109 |
+| Rows that cannot be judged against it | 78 |
+| Rows with a DOI | 122 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -35,6 +35,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `li.blood_sampling_time_after_dose` | Blood sampling time after dose | `blood_sampling_time` | 87 |
 | `li.storage_of_separated_serum_or_plasma` | Storage of separated serum or plasma | `storage_of_separated_serum_or_plasma` | 67 |
+| `li.hematocrit_red_cells` | Hematocrit / red cells | `red_cells` | 45 |
 | `li.whole_blood_instead_of_serum_or_plasma` | Whole blood instead of serum or plasma | `whole_blood_instead_of_serum_or_plasma` | 18 |
 | `li.hemolysis_hemoglobin` | Hemolysis / hemoglobin | `hemolysis` | 17 |
 | `li.lithium_heparin_blood_collection_tube` | Lithium heparin blood collection tube | `lithium_heparin_blood_collection_tube` | 13 |
@@ -47,6 +48,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 10 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 11 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
