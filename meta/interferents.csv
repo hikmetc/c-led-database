@@ -116,6 +116,7 @@ lac.uric_acid,lactate_blood_plasma,uric_acid,Uric acid,uric_acid,3,1
 lac.venous_stasis_tourniquet,lactate_blood_plasma,venous_stasis_tourniquet,Venous stasis (tourniquet),tourniquet_stasis,10,2
 li.aspirin,lithium_plasma_serum,aspirin,Aspirin,aspirin,2,2
 li.blood_sampling_time_after_dose,lithium_plasma_serum,blood_sampling_time_after_dose,Blood sampling time after dose,blood_sampling_time,87,1
+li.delayed_separation_storage_of_clotted_blood,lithium_plasma_serum,delayed_separation_storage_of_clotted_blood,Delayed separation / storage of clotted blood,delayed_separation_storage_of_clotted_blood,44,1
 li.hematocrit_red_cells,lithium_plasma_serum,hematocrit_red_cells,Hematocrit / red cells,red_cells,45,4
 li.hemolysis_hemoglobin,lithium_plasma_serum,hemolysis_hemoglobin,Hemolysis / hemoglobin,hemolysis,17,6
 li.icterus_bilirubin,lithium_plasma_serum,icterus_bilirubin,Icterus / bilirubin,bilirubin,11,1

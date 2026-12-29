@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 13 |
-| Evidence tables | 13 |
-| Evidence rows | 291 |
-| Rows with a numeric percent change (plottable) | 203 |
-| Rows exceeding the 15.0% APS | 79 |
-| Rows within the 15.0% APS | 124 |
-| Rows that cannot be judged against it | 88 |
-| Rows with a DOI | 128 |
+| Interference causes | 14 |
+| Evidence tables | 14 |
+| Evidence rows | 335 |
+| Rows with a numeric percent change (plottable) | 242 |
+| Rows exceeding the 15.0% APS | 86 |
+| Rows within the 15.0% APS | 156 |
+| Rows that cannot be judged against it | 93 |
+| Rows with a DOI | 133 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -36,6 +36,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `li.blood_sampling_time_after_dose` | Blood sampling time after dose | `blood_sampling_time` | 87 |
 | `li.storage_of_separated_serum_or_plasma` | Storage of separated serum or plasma | `storage_of_separated_serum_or_plasma` | 67 |
 | `li.hematocrit_red_cells` | Hematocrit / red cells | `red_cells` | 45 |
+| `li.delayed_separation_storage_of_clotted_blood` | Delayed separation / storage of clotted blood | `delayed_separation_storage_of_clotted_blood` | 44 |
 | `li.whole_blood_instead_of_serum_or_plasma` | Whole blood instead of serum or plasma | `whole_blood_instead_of_serum_or_plasma` | 18 |
 | `li.hemolysis_hemoglobin` | Hemolysis / hemoglobin | `hemolysis` | 17 |
 | `li.sodium` | Sodium | `sodium` | 15 |
@@ -50,6 +51,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 13 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 14 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
