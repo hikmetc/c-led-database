@@ -2,12 +2,28 @@
 
 ## Unreleased
 
-Two new analytes, lactate and oxygen saturation, and a website that shows how strong the evidence
-behind each number is. The database holds 12,470 evidence rows of 10 analytes in 159 tables; release
-0.4.1 held 11,949 rows of 8 analytes in 117 tables, of which 376 have been removed since. Rows
+Three new analytes, lactate, oxygen saturation and lithium, and a website that shows how strong the
+evidence behind each number is. The database holds 12,853 evidence rows of 11 analytes in 179 tables;
+release 0.4.1 held 11,949 rows of 8 analytes in 117 tables, of which 412 have been removed since. Rows
 rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_rows.csv`.
 
 ### Changed
+- Scope: a true change of the level in the patient that was measured correctly is no error of the
+  measurement, and is out of scope however large it is (criterion 10): a drug interaction, a
+  diet, an infusion, a disease or a physiological effect. A substance in the patient's blood that disturbs
+  the assay stays in scope, and so does an error of collection or handling. By this rule 51 rows were
+  removed: ethanol (12) and lactated infusions (3) on lactate, hawthorn on digoxin (9), body
+  temperature (17), rivaroxaban (1) and native lipids (1) on INR, anesthesia with nitrous oxide on
+  pO2 (6), and ethylene glycol on pH (2), whose table held no other row and is gone. They are kept,
+  with the reason, in `meta/rejected_rows.csv`.
+- Importer: criterion 10 is applied automatically where the row's own text says that the level truly
+  changed; a row that may be such a case is pointed out.
+- Sessions: the scope rule is part of the instructions of every research session and literature
+  screening, and of the manager's copy of the skills, also where the account's skills hold the
+  older rules already (`SCOPE_RULE` in `manager/skill_rules.py`).
+- Manager: "Import nothing" in the screening of a run takes a run that is out of scope, or of which no
+  row passes, off the list of waiting runs. Rejecting every row of a table archives the rows and
+  removes the table. "Import several" leaves a run with possible true changes to the user.
 - Six interference causes now belong to a concept that other analytes share: the hemoglobin variants
   and carboxyhemoglobin of oxygen saturation to `hemoglobin_derivative`, the exogenous lipid emulsion
   of lactate to `lipemia`, and hematocrit or total hemoglobin of lactate, carboxyhemoglobin and INR
@@ -91,7 +107,7 @@ rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_
   the validator) holds every id ever given, active or retired. It was first written from
   release 0.4.1, so all 11,573 rows that existed then have the id they had there again: the
   1,959 rows whose number had shifted since that release are back at their archived id, and the
-  376 ids of rows removed since are retired. Links to a row made from the website between 0.4.1
+  412 ids of rows removed since are retired. Links to a row made from the website between 0.4.1
   and this change may point to another row or to none.
 - Absolute changes are brought to one unit per analyte, its reporting unit (the first recognised
   unit in the registry record's `unit`: mmHg for pO2 and pCO2, ng/L for troponin, ng/mL for
@@ -134,6 +150,9 @@ rejected by the inclusion criteria are kept, with the reason, in `meta/rejected_
   is not a sandbox. Sessions are started with `--strict-mcp-config`.
 
 ### Fixed
+- Sessions: the reference files and scripts of the screening and the extraction skill lie next to the
+  manager's copy of the skill, where a session finds them. An article that a session reached by its DOI
+  only is written into `found_records.csv` like any other.
 - Website: the search looks for every word by itself, in the analyte's name and synonyms too, and
   takes British and American spellings as the same word ("troponin biotin", "haemolysis"). Row
   identifiers are no longer searched as text; a whole identifier finds its row.
