@@ -920,6 +920,7 @@ lithium_plasma_serum,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,Ibu
 lithium_plasma_serum,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,Salicylic acid,li.nsaids,1
 lithium_plasma_serum,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,Sodium salicylate,li.nsaids,1
 lithium_plasma_serum,lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv,Sodium heparin tube,li.sodium_heparin_tube,1
+lithium_plasma_serum,lithium_sodium_20261227-1613_APS15_extraction_table.csv,Sodium,li.sodium,15
 lithium_plasma_serum,lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv,Storage of separated serum or plasma,li.storage_of_separated_serum_or_plasma,67
 lithium_plasma_serum,lithium_theophylline_20261229-1346_APS15_extraction_table.csv,Theophylline,li.theophylline,1
 lithium_plasma_serum,lithium_whole-blood-instead-of-serum-or-plasma_20261227-1554_APS15_extraction_table.csv,Whole blood instead of serum or plasma,li.whole_blood_instead_of_serum_or_plasma,18
