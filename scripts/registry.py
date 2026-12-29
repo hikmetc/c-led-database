@@ -296,6 +296,7 @@ CANON = {
  "sodium": ("Sodium", "sodium"),
  "icterus_bilirubin": ("Icterus / bilirubin", "bilirubin"),
  "delayed_separation_storage_of_clotted_blood": ("Delayed separation / storage of clotted blood", "delayed_separation_storage_of_clotted_blood"),
+ "lipemia_triglycerides": ("Lipemia / triglycerides", "lipemia"),
 },
 }
 
@@ -521,6 +522,7 @@ TABLE_MAP = {
  "lithium_sodium_20261227-1613_APS15_extraction_table.csv": "sodium",
  "lithium_icterus-bilirubin_20261227-1555_APS15_extraction_table.csv": "icterus_bilirubin",
  "lithium_delayed-separation-storage-of-clotted-bl_20261227-1501_APS15_extraction_table.csv": "delayed_separation_storage_of_clotted_blood",
+ "lithium_lipemia-triglycerides_20261227-1555_APS15_extraction_table.csv": "lipemia_triglycerides",
 },
 }
 

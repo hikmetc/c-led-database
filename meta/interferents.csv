@@ -120,6 +120,7 @@ li.delayed_separation_storage_of_clotted_blood,lithium_plasma_serum,delayed_sepa
 li.hematocrit_red_cells,lithium_plasma_serum,hematocrit_red_cells,Hematocrit / red cells,red_cells,45,4
 li.hemolysis_hemoglobin,lithium_plasma_serum,hemolysis_hemoglobin,Hemolysis / hemoglobin,hemolysis,17,6
 li.icterus_bilirubin,lithium_plasma_serum,icterus_bilirubin,Icterus / bilirubin,bilirubin,11,1
+li.lipemia_triglycerides,lithium_plasma_serum,lipemia_triglycerides,Lipemia / triglycerides,lipemia,9,1
 li.lithium_heparin_blood_collection_tube,lithium_plasma_serum,lithium_heparin_blood_collection_tube,Lithium heparin blood collection tube,lithium_heparin_blood_collection_tube,13,1
 li.magnesium,lithium_plasma_serum,magnesium,Magnesium,magnesium,10,1
 li.nsaids,lithium_plasma_serum,nsaids,NSAIDs,nsaids,4,4
