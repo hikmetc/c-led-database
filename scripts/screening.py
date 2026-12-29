@@ -13,7 +13,7 @@ Rejection criteria (the numbers are the ones used in the documentation)
                               analyzer, concentrations and values)
      9  bad_identifier        the DOI is malformed, or doi.org does not know it
     10  out_of_scope          the row itself says that the level in the patient truly changed (a
-                              drug interaction, a physiological effect) and that the measurement
+                              drug effect, a physiological change) and that the measurement
                               was right. Where it does not say so outright, the row is only
                               pointed out; a person can give this reason for any row.
     16  retracted             Crossref records a retraction of the article (asked only when the
@@ -643,7 +643,7 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
         if hit and hit[0] == "says so":
             reject.append(entry("out_of_scope", f"The row's text says \"{hit[1]}\": the level in the patient truly changed and was measured correctly, so this is not an error of the measurement."))
         elif hit:
-            check.append(entry("out_of_scope", f"The row's text says \"{hit[1]}\": this may be a true change of the level in the patient, not a wrong result. Reject it if a perfect method would have given the same value."))
+            check.append(entry("out_of_scope", f"The row's text says \"{hit[1]}\": this may be a true change of the level in the patient, not a wrong result. Reject it if the level in the patient changed and the measurement was right; keep it if the assay, the specimen or an infusion changed the result."))
 
         # 18 and 19: not a primary measurement
         texts = [r.get(c) for c in ("Study method details", "Notes", "Magnitude of change (verbatim from source)", "Additional sources of bias")]

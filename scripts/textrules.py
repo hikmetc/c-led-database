@@ -294,7 +294,7 @@ def modelled_value(*texts):
 # A true change of the level: the patient's blood really held more or less of the analyte and the
 # laboratory measured that correctly, so there is no error. Such rows usually say so themselves.
 _TRUE_CHANGE = re.compile(
-    r"(?i)\bin[- ]vivo\s+(?:\([\w ,/-]+\)\s+)?(?:drug|pharmacokinetic|infusion|physiological|biological)\s+(?:\([\w /-]+\)\s+)?(?:effect|interaction|variation|change)|"
+    r"(?i)\bin[- ]vivo\s+(?:\([\w ,/-]+\)\s+)?(?:drug|pharmacokinetic|physiological|biological)\s+(?:\([\w /-]+\)\s+)?(?:effect|interaction|variation|change)|"
     r"\b(?:raises|lowers|increases|decreases|reduces|changes)\s+the\s+true\b|\btrue metabolic (?:acidosis|alkalosis)\b")
 _NOT_AN_ERROR = re.compile(
     r"(?i)\b(?:not|rather than)\s+(?:an?\s+)?(?:in[- ]vitro\s+)?(?:assay|analytical|measurement|specimen|laboratory|optical)\s+(?:interference|contamination|art[ei]fact|error)s?\b(?!\s+(?:experiment|study|studies|test))|"
@@ -310,12 +310,20 @@ _ABOUT_THE_ASSAY = re.compile(
 _IN_PATIENTS = re.compile(r"(?i)\bcase (?:report|study|series)|\bhuman cases?\b|cohort|\btrial\b|\bin vivo\b|volunteers|balance study|cross-?over|\bpatients?\b|\binpatients?\b")
 
 
-def true_change(names, *texts):
+# fluids and electrolytes given by vein change the result of a sample taken meanwhile or soon after:
+# that is an error of sampling the database is about, also when the sample was not drawn from the line
+_INFUSED_FLUID = re.compile(r"(?i)^(?=.*(?:infus|intravenous|\bIV\b))(?=.*(?:fluid|crystalloid|saline|ringer|electrolyte|dextrose|glucose solution|potassium chloride|magnesium sul))")
+
+
+def true_change(names, interferent, *texts):
     """Whether a row reports a true change of the analyte's level, not a wrong measurement:
     ("says so", phrase) when the row's own text says it, ("perhaps", phrase) when a person should look, else
     None. `names`: the names of the analyte; a study of patients who are given the analyte itself
-    as a drug, with no word about the assay or the specimen, is one to look at."""
-    text = " | ".join(t or "" for t in texts)
+    as a drug, with no word about the assay or the specimen, is one to look at. Fluids and
+    electrolytes given by vein are in scope."""
+    if _INFUSED_FLUID.search(" ".join((interferent or "").split())):
+        return None
+    text = " | ".join(t or "" for t in (interferent, *texts))
     m = _TRUE_CHANGE.search(text)
     if not m and not _ADDED.search(text) and _IN_THE_BODY.search(text):
         m = _NOT_AN_ERROR.search(text)

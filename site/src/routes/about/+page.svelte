@@ -25,7 +25,7 @@
 	<p>This is a beta version. The content and the structure of the database may still change.</p>
 
 	<h2>Scope</h2>
-	<p>The scope is analytical interference and pre-analytical error: things that make the measured value differ from the true value. What truly changes the level in the patient's blood and is measured correctly, such as a drug interaction or a physiological change, is not an error and is out of scope. It is not a database of reference intervals, clinical decision limits or drug effects on physiology.</p>
+	<p>The scope is analytical interference and pre-analytical error: things that make the measured value differ from the true value. What truly changes the level in the patient's blood and is measured correctly, such as insulin lowering the glucose or a physiological change, is not an error and is out of scope. Effects shown in vitro, tube additives, infused fluids and electrolytes, and substances in the blood that disturb the assay are in scope. It is not a database of reference intervals, clinical decision limits or drug effects on physiology.</p>
 	{#if index && stats}
 		<p>The database currently holds {f.int(stats.generated_rows)} evidence rows for {index.analytes.length} analytes and {f.int(index.interferentById.size)} interference causes{#if stats.references}, drawn from {f.int(stats.references)} distinct references{/if}. <DataVersion rows={false} />.</p>
 	{/if}

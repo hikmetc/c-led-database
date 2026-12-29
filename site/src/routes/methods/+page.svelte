@@ -55,7 +55,7 @@
 		<li>its recorded APS verdict contradicts its numeric change (a sentence that states the study's own call is not judged);</li>
 		<li>it comes from an animal study: the specimen is not human;</li>
 		<li>its specimen is not the one the analyte is defined for, for example venous blood for an analyte defined in arterial blood (unless the specimen is itself the interference under study);</li>
-		<li>it reports a true change of the level in the patient that was measured correctly, such as a drug interaction or a physiological effect: that is not an error of the measurement;</li>
+		<li>it reports a true change of the level in the patient that was measured correctly, such as a drug that lowers it or a physiological effect: that is not an error of the measurement (an infused fluid or electrolyte that changes the result stays in);</li>
 		<li>the maintainer finds that the source did not measure the analyte, that the cited file is not the article, or that the row is out of scope for another reason.</li>
 	</ul>
 	<p>The screening also points out rows for the maintainer to decide, and rejects none of them by itself: a comparator or control arm written as the interferent; the same measurement standing under two causes; identifiers of the source that disagree; a sign that contradicts the stated direction; a calculated and a reported change that disagree; a value taken over from another publication; and a simulated or calculated value.</p>

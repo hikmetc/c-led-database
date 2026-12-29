@@ -29,25 +29,29 @@ SCOPE_MARK = "<!-- scope rule of the EFLM Laboratory Error Database, added by it
 
 # The scope, in one wording for everything that searches or extracts: the skills, the instructions of
 # a research session (server.py) and of a literature screening (discovery.py).
-SCOPE_RULE = """- A true change of the level is out of scope (criterion 10). The database holds causes of a WRONG
-  RESULT: the reported value differs from the true value in the patient at the time of sampling. When
-  something really changes the level in the patient's blood and the laboratory measures that changed
-  level correctly, there is no error, however large the change is. Out of scope for that reason: drug-drug
-  interactions, effects of a drug, a diet, a fluid or a hormone on absorption, distribution,
-  metabolism or clearance, physiological and biological variation (menstrual cycle, exercise,
-  posture, body temperature), the effect of a disease or a treatment, an overdose or a poisoning. Examples:
-  a thiazide, an ACE inhibitor, a low-salt diet or tirzepatide that raises the serum lithium;
-  alcohol that raises the lactate; a clinical infusion of lactated Ringer's solution that raises the
-  circulating lactate; a herb that changes the clearance of digoxin.
-- In scope stay (a) analytical interference, also when the interfering drug, metabolite or antibody
-  was given to or formed in the patient, as long as it disturbs the assay (canrenone in a digoxin
-  immunoassay, daptomycin in a prothrombin time reagent, hydroxocobalamin in CO-oximetry); and
-  (b) errors of collection and handling, also when they change the level in the specimen itself (wrong
-  sampling time after a dose, tourniquet and fist clenching, a sample drawn from or above an infusion
-  line, hemolysis, wrong tube, delay, storage temperature).
-- The test for every article and every row: would a perfect method on a correctly collected and
-  handled specimen have given the same changed value? If yes, it is a true change: leave it out. If the
-  article does not settle whether the assay or the patient changed, keep it and say so in Notes."""
+SCOPE_RULE = """- A true change of the level in the patient is out of scope (criterion 10). The database holds causes
+  of a WRONG RESULT. When a drug, a disease or the body itself really changes the level in the patient
+  and the laboratory measures that level correctly, there is no laboratory error, however large the
+  change is. Out of scope for that reason:
+  - the analyte itself given as a treatment (cortisol is given and the cortisol is high);
+  - a drug, a diet, a drink or a hormone that changes the level of the analyte in the body (insulin lowers
+    the glucose; a thiazide, an ACE inhibitor or tirzepatide raises the serum lithium; alcohol raises
+    the lactate; a herb changes the clearance of digoxin);
+  - a disease, a poisoning, body temperature, exercise, the menstrual cycle and other physiological
+    variation.
+- In scope stays everything that makes the result wrong in the specimen or in the assay:
+  - every effect shown in vitro (spiking, mixing, added substances);
+  - intravenous fluids and electrolytes: a result that is too high because the infused fluid contains the
+    analyte, or too low because it dilutes the blood or binds the analyte, whether the sample was
+    contaminated, drawn from the line or the infusion arm, or drawn during or soon after the infusion;
+  - additives and contamination, such as K-EDTA carried over into another tube (potassium high, calcium low);
+  - a drug, metabolite or antibody in the patient's blood that disturbs the assay or its reagents
+    (canrenone in a digoxin immunoassay, daptomycin or rivaroxaban in a prothrombin time reagent,
+    hydroxocobalamin in CO-oximetry);
+  - errors of collection and handling: sampling time after a dose, tourniquet and fist clenching,
+    hemolysis, wrong tube, delay, storage temperature.
+- When the article does not settle whether the patient's level or the measurement changed, keep the
+  row and say so in Notes."""
 
 SCOPE = {
     SCREENING: f"""

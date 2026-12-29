@@ -62,8 +62,9 @@ w("Each analyte carries one **analytical performance specification (APS)**: a re
 w("")
 w("The scope is **analytical interference and pre-analytical error**: things that make the "
   "measured value differ from the true value. What truly changes the level in the patient's blood "
-  "and is measured correctly (a drug-drug interaction, a diet, a physiological change) is no error "
-  "and is out of scope, however large the change. It is not a database of reference intervals, "
+  "and is measured correctly (insulin that lowers the glucose, a diet, a physiological change) is no "
+  "error and is out of scope, however large the change. Effects shown in vitro, additives, infused "
+  "fluids and electrolytes, and substances in the blood that disturb the assay are in scope. It is not a database of reference intervals, "
   "clinical decision limits or drug effects on physiology.")
 w("")
 w("## 2. Design principles")
@@ -535,7 +536,7 @@ for _line in """| # | Criterion | Decided |
 | 7 | A row reaches no canonical interference cause | by the build |
 | 8 | Duplicate of another row: same source, platform, analyzer, concentrations and values | automatically |
 | 9 | The DOI is malformed, or doi.org does not know it (optional online check) | automatically |
-| 10 | Out of scope: not analytical interference or pre-analytical error. A true change of the level in the patient (a drug interaction, a physiological effect) that was measured correctly is no error | automatically when the row itself says so, otherwise pointed out or decided by hand |
+| 10 | Out of scope: not analytical interference or pre-analytical error. A true change of the level in the patient (a drug effect, a disease, a physiological change) that was measured correctly is no error; an infused fluid or electrolyte that changes the result is one | automatically when the row itself says so, otherwise pointed out or decided by hand |
 | 11 | A comparator or control arm written as the interferent, with an up or down direction | pointed out, decided by hand |
 | 12 | The same measurement under another cause: same source, baseline, final value and percent change in another table of the analyte | pointed out, decided by hand |
 | 13 | The identifiers of the source disagree: one PMID with two DOIs, or a citation naming an author who is not in the full reference | pointed out, decided by hand |
