@@ -1,4 +1,5 @@
 interferent_id,interferent,concept,evidence_rows
+li.aspirin,Aspirin,aspirin,2
 li.blood_sampling_time_after_dose,Blood sampling time after dose,blood_sampling_time,87
 li.hemolysis_hemoglobin,Hemolysis / hemoglobin,hemolysis,17
 li.lithium_heparin_blood_collection_tube,Lithium heparin blood collection tube,lithium_heparin_blood_collection_tube,13

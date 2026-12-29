@@ -290,6 +290,7 @@ CANON = {
  "whole_blood_instead_of_serum_or_plasma": ("Whole blood instead of serum or plasma", "whole_blood_instead_of_serum_or_plasma"),
  "nsaids": ("NSAIDs", "nsaids"),
  "magnesium": ("Magnesium", "magnesium"),
+ "aspirin": ("Aspirin", "aspirin"),
 },
 }
 
@@ -509,6 +510,7 @@ TABLE_MAP = {
  "lithium_whole-blood-instead-of-serum-or-plasma_20261227-1554_APS15_extraction_table.csv": "whole_blood_instead_of_serum_or_plasma",
  "lithium_nsaids_20261229-1107_APS15_extraction_table.csv": "nsaids",
  "lithium_magnesium_20261227-1603_APS15_extraction_table.csv": "magnesium",
+ "lithium_aspirin_20261228-1132_APS15_extraction_table.csv": "aspirin",
 },
 }
 
