@@ -355,4 +355,18 @@ with open(os.path.join(REPO, "build", "content_report.csv"), "w", newline="") as
     csv.writer(fh).writerows([["check", "row_id", "table", "row", "detail"], ["sign_vs_direction", ids[0], f"ph_blood/database/{f}", 2, "d"]])
 r = M.content_report("sign_vs_direction")
 ok(r["checks"][0]["n"] == 1 and r["rows"][0]["row"] == 1 and r["rows"][0]["file"] == f, "the content report points to the row")
+
+# --- a table of which every row is rejected goes, its rows are archived
+folder, small = min(((a, t) for a, m in IA.load_registry().TABLE_MAP.items() if len(m) > 1 for t in m), key=lambda x: len(M.table(*x)["row_ids"]))
+M.commit("before") if IA.changed_files() else None
+M.build_and_check = lambda: None
+rows = M.read_table_file(M.table_path(folder, small))[0]
+body = {"op": "reject_rows", "analyte": folder, "file": small, "rejects": [{"row": i, "criteria": "10 out_of_scope", "reason": "a true change", "decided": "manual"} for i in range(1, len(rows))]}
+p = M.plan(dict(body))
+ok("the table is removed" in "\n".join(p["lines"]), "the plan says that the table goes when no row is left", "\n".join(p["lines"]))
+M.apply_reject_rows(body)
+kept = [r for r in csv.DictReader(open(os.path.join(REPO, "meta", "rejected_rows.csv"), encoding="utf-8", newline="")) if r["source_file"] == f"{folder}/database/{small}" and r["reason"] == "a true change"]
+ok(not os.path.exists(os.path.join(REPO, folder, "database", small)) and small not in IA.load_registry().TABLE_MAP[folder] and len(kept) == len(rows) - 1 and not IA.changed_files(),
+   "a table without a row left is removed from the registry too, and every row of it is archived")
+M.build_and_check = real_build
 print(f"safety checks: all {n} passed")

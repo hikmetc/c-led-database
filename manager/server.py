@@ -2558,7 +2558,11 @@ def plan(body):
         if not rejects:
             raise Problem("No row is marked for rejection.")
         if len({int(r["row"]) for r in rejects}) >= len(rows) - 1:
-            raise Problem("This would reject every row of the table. Use \"Delete table\" instead.")
+            whole = registry_without_table(analyte, file)        # no row is left: the table goes, its rows are archived
+            if len(whole[3].TABLE_MAP[analyte]) <= 1:
+                raise Problem("This would reject every row of the last table of the analyte. Removing a whole analyte is not supported by the app; it has to be done by hand (see STRUCTURE.md).")
+        else:
+            whole = None
         prefix = IA.load_registry().ANALYTES[analyte]["prefix"]
         by = collections.Counter(c for r in rejects for c in r["criteria"].split("; "))
         lines = [f"Table: {analyte}/database/{file} ({len(rows) - 1} rows)",
@@ -2575,7 +2579,10 @@ def plan(body):
             lines.append(f"... and {len(rejects) - 60} more")
         lines.append("")
         lines.append("Every rejected row is archived in full, with its reasons, in meta/rejected_rows.csv.")
-        first = min(int(r["row"]) for r in rejects)
+        if whole:
+            lines.append("No row is left, so the table is removed, also from scripts/registry.py.")
+            R = whole[3]
+            lines += [f"The interference cause \"{R.CANON[analyte][k][0]}\" ({prefix}.{k}) is removed: no other table uses it." for k in whole[2]]
         warnings = ["The ids of the rejected rows are retired and never used again; the other rows keep their ids."]
         if not stable:
             warnings.append("This file is stored with unusual quoting; saving rewrites it in the standard CSV form. No other value changes.")
@@ -3347,18 +3354,22 @@ def apply_change_table(p):
     transaction(mutate, f"Edit evidence: {analyte} / {file}\n\n" + ", ".join(x for x in parts if x) + " (through the manager app)")
 
 
+def remove_table(analyte, file):
+    """Take a table out of the registry and remove its file (inside a transaction)."""
+    new_text, expected, _, _ = registry_without_table(analyte, file)
+    open(IA.REGISTRY, "w", encoding="utf-8").write(new_text)
+    N = IA.load_registry()
+    if N.TABLE_MAP != expected["TABLE_MAP"] or N.OVERRIDES != expected["OVERRIDES"] or N.CANON != expected["CANON"]:
+        raise Problem("the edit of scripts/registry.py did not produce the expected registry")
+    os.remove(os.path.join(ROOT, analyte, "database", file))
+
+
 def apply_delete_table(p):
     analyte, file = p["analyte"], p["file"]
-    path = table_path(analyte, file)
-    n = len(read_table_file(path)[0]) - 1
-    new_text, expected, _, _ = registry_without_table(analyte, file)
+    n = len(read_table_file(table_path(analyte, file))[0]) - 1
 
     def mutate():
-        open(IA.REGISTRY, "w", encoding="utf-8").write(new_text)
-        N = IA.load_registry()
-        if N.TABLE_MAP != expected["TABLE_MAP"] or N.OVERRIDES != expected["OVERRIDES"] or N.CANON != expected["CANON"]:
-            raise Problem("the edit of scripts/registry.py did not produce the expected registry")
-        os.remove(path)
+        remove_table(analyte, file)
 
     transaction(mutate, f"Delete evidence table: {analyte} / {file} ({n} rows)\n\n(through the manager app)")
 
@@ -3380,9 +3391,12 @@ def apply_reject_rows(p):
 
     def mutate():
         record_in_ledger(prefix, file, rows, deleted=sorted(drop))
-        write_table_file(path, kept)
-        if read_table_file(path)[0] != kept:
-            raise Problem("the rewritten table does not match the plan; nothing was saved")
+        if len(kept) > 1:
+            write_table_file(path, kept)
+            if read_table_file(path)[0] != kept:
+                raise Problem("the rewritten table does not match the plan; nothing was saved")
+        else:
+            remove_table(analyte, file)
         SC.archive_rejected(ROOT, hdr, entries)
 
     by = collections.Counter(c for r in p["rejects"] for c in r["criteria"].split("; "))

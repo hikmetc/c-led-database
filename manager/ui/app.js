@@ -811,7 +811,8 @@ async function reportView() {
 }
 
 function screenTable(analyte, file, after) {
-	screenSheet({ kind: 'table', analyte, file }, (rejects) => {
+	screenSheet({ kind: 'table', analyte, file }, (rejects, sm) => {
+		if (view.name === 'table' && rejects.length >= sm.rows) after = () => go({ name: 'analyte', root: 'database', analyte });      // the table is gone then
 		if (!rejects.length) return alertSheet('Nothing to reject', 'No row is marked for rejection, so the table stays as it is.');
 		review({ op: 'reject_rows', analyte, file, rejects }, { danger: true, confirmLabel: 'Reject and remove', after: () => { screenAll = null; if (after) after(); else if (view.name === 'screening') render(); } });
 	});
@@ -1001,7 +1002,8 @@ function rejectTickedSheet(after) {
 		const note = $('#note').value.trim();
 		if (code === 'other' && !note) return alert('Please describe the reason.');
 		const rejects = rows.map((row) => ({ row, criteria: no ? `${no} ${code}` : 'other', reason: note ? `${title}. ${note}` : title, decided: 'manual' }));
-		review({ op: 'reject_rows', analyte: view.analyte, file: view.file, rejects }, { danger: true, confirmLabel: 'Reject and remove', after });
+		const gone = rejects.length >= T.rows.length, { analyte } = view;
+		review({ op: 'reject_rows', analyte: view.analyte, file: view.file, rejects }, { danger: true, confirmLabel: 'Reject and remove', after: gone ? () => go({ name: 'analyte', root: 'database', analyte }) : after });
 	};
 }
 
