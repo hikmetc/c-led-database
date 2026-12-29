@@ -291,6 +291,7 @@ CANON = {
  "nsaids": ("NSAIDs", "nsaids"),
  "magnesium": ("Magnesium", "magnesium"),
  "aspirin": ("Aspirin", "aspirin"),
+ "theophylline": ("Theophylline", "theophylline"),
 },
 }
 
@@ -511,6 +512,7 @@ TABLE_MAP = {
  "lithium_nsaids_20261229-1107_APS15_extraction_table.csv": "nsaids",
  "lithium_magnesium_20261227-1603_APS15_extraction_table.csv": "magnesium",
  "lithium_aspirin_20261228-1132_APS15_extraction_table.csv": "aspirin",
+ "lithium_theophylline_20261229-1346_APS15_extraction_table.csv": "theophylline",
 },
 }
 

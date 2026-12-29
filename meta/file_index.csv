@@ -105,6 +105,7 @@ lithium_plasma_serum,Lithium,lithium_magnesium_20261227-1603_APS15_extraction_ta
 lithium_plasma_serum,Lithium,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,li.nsaids,NSAIDs,4
 lithium_plasma_serum,Lithium,lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv,li.sodium_heparin_tube,Sodium heparin tube,1
 lithium_plasma_serum,Lithium,lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv,li.storage_of_separated_serum_or_plasma,Storage of separated serum or plasma,67
+lithium_plasma_serum,Lithium,lithium_theophylline_20261229-1346_APS15_extraction_table.csv,li.theophylline,Theophylline,1
 lithium_plasma_serum,Lithium,lithium_whole-blood-instead-of-serum-or-plasma_20261227-1554_APS15_extraction_table.csv,li.whole_blood_instead_of_serum_or_plasma,Whole blood instead of serum or plasma,18
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_air-bubbles-in-sample_20261209-1012_APS1.5_extraction_table.csv,so2.air_bubbles_in_sample,Air bubbles in sample,10
 oxygen_saturation_blood,oxygen saturation (blood),oxygen-saturation-blood_bilirubin_20261211-1131_APS1.5_extraction_table.csv,so2.bilirubin,bilirubin,9
