@@ -289,6 +289,7 @@ CANON = {
  "lithium_heparin_blood_collection_tube": ("Lithium heparin blood collection tube", "lithium_heparin_blood_collection_tube"),
  "whole_blood_instead_of_serum_or_plasma": ("Whole blood instead of serum or plasma", "whole_blood_instead_of_serum_or_plasma"),
  "nsaids": ("NSAIDs", "nsaids"),
+ "magnesium": ("Magnesium", "magnesium"),
 },
 }
 
@@ -507,6 +508,7 @@ TABLE_MAP = {
  "lithium_lithium-heparin-blood-collection-tube_20261227-1421_APS15_extraction_table.csv": "lithium_heparin_blood_collection_tube",
  "lithium_whole-blood-instead-of-serum-or-plasma_20261227-1554_APS15_extraction_table.csv": "whole_blood_instead_of_serum_or_plasma",
  "lithium_nsaids_20261229-1107_APS15_extraction_table.csv": "nsaids",
+ "lithium_magnesium_20261227-1603_APS15_extraction_table.csv": "magnesium",
 },
 }
 

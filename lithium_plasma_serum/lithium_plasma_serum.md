@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 7 |
-| Evidence tables | 7 |
-| Evidence rows | 207 |
-| Rows with a numeric percent change (plottable) | 152 |
+| Interference causes | 8 |
+| Evidence tables | 8 |
+| Evidence rows | 217 |
+| Rows with a numeric percent change (plottable) | 156 |
 | Rows exceeding the 15.0% APS | 77 |
-| Rows within the 15.0% APS | 75 |
-| Rows that cannot be judged against it | 55 |
-| Rows with a DOI | 75 |
+| Rows within the 15.0% APS | 79 |
+| Rows that cannot be judged against it | 61 |
+| Rows with a DOI | 76 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -38,12 +38,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `li.whole_blood_instead_of_serum_or_plasma` | Whole blood instead of serum or plasma | `whole_blood_instead_of_serum_or_plasma` | 18 |
 | `li.hemolysis_hemoglobin` | Hemolysis / hemoglobin | `hemolysis` | 17 |
 | `li.lithium_heparin_blood_collection_tube` | Lithium heparin blood collection tube | `lithium_heparin_blood_collection_tube` | 13 |
+| `li.magnesium` | Magnesium | `magnesium` | 10 |
 | `li.nsaids` | NSAIDs | `nsaids` | 4 |
 | `li.sodium_heparin_tube` | Sodium heparin tube | `sodium_heparin_tube` | 1 |
 
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 7 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 8 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
