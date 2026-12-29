@@ -527,7 +527,7 @@ digoxin_serum,digoxin_haemolysis_interference.csv,Hemoglobin (human red cell hem
 digoxin_serum,digoxin_haemolysis_interference.csv,Hemolysis (grossly bloody suspension of stirred clot),dig.hemolysis,1
 digoxin_serum,digoxin_haemolysis_interference.csv,Hemolysis (hemoglobin),dig.hemolysis,7
 digoxin_serum,digoxin_haemolysis_interference.csv,Hemolysis / hemoglobin,dig.hemolysis,1
-digoxin_serum,digoxin_hawthorn_interference_extraction.csv,Hawthorn (Crataegus oxyacantha) - Crataegus special extract WS 1442,dig.hawthorn,10
+digoxin_serum,digoxin_hawthorn_interference_extraction.csv,Hawthorn (Crataegus oxyacantha) - Crataegus special extract WS 1442,dig.hawthorn,1
 digoxin_serum,digoxin_hawthorn_interference_extraction.csv,"Hawthorn (Crataegus spp.) extract, ""such high concentrations of hawthorn""",dig.hawthorn,1
 digoxin_serum,digoxin_hawthorn_interference_extraction.csv,Hawthorn (Crataegus spp.) liquid extract,dig.hawthorn,18
 digoxin_serum,digoxin_hawthorn_interference_extraction.csv,Hawthorn - Crataegus mexicana (tejocote) root extract,dig.hawthorn,1
@@ -628,7 +628,6 @@ inr_plasma,INR_high_haematocrit_interference_extraction.csv,"High hematocrit val
 inr_plasma,INR_high_haematocrit_interference_extraction.csv,Relative citrate excess simulating an elevated hematocrit of 60 % (polycythemia),inr.high_hematocrit,2
 inr_plasma,INR_high_haematocrit_interference_extraction.csv,Secondary erythrocytosis (elevated hematocrit) due to cyanotic congenital heart disease with ventricular septal defect,inr.high_hematocrit,2
 inr_plasma,INR_high_haematocrit_interference_extraction.csv,Secondary polycythaemia (Hematocrit 71 %) due to obstructive sleep apnoea syndrome,inr.high_hematocrit,2
-inr_plasma,INR_lipaemia_interference_extraction.csv,"Blood lipids / endogenous triglyceride (native, not spiked)",inr.lipemia,1
 inr_plasma,INR_lipaemia_interference_extraction.csv,Intravenous lipid emulsion / lipaemia (Intralipid 20% Fresenius Kabi),inr.lipemia,9
 inr_plasma,INR_lipaemia_interference_extraction.csv,"Lipaemia (exogenous triglyceride standard solution, Lipofundin S 20%, B. Braun SpA)",inr.lipemia,8
 inr_plasma,INR_lipaemia_interference_extraction.csv,"Lipaemia (native lipaemic plasmas plus plasmas spiked with 5 uL/mL Intralipid 20, Sigma-Aldrich, or with lipid isolated from lipaemic patient plasmas)",inr.lipemia,1
@@ -747,7 +746,7 @@ inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (XARELTO; factor Xa i
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (direct Factor Xa inhibitor),inr.rivaroxaban,2
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (direct factor Xa inhibitor),inr.rivaroxaban,3
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (direct inhibitor of activated factor X),inr.rivaroxaban,3
-inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (direct oral anticoagulant, factor Xa inhibitor)",inr.rivaroxaban,5
+inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (direct oral anticoagulant, factor Xa inhibitor)",inr.rivaroxaban,4
 inr_plasma,inr_fxa_interference_extraction.csv,Rivaroxaban (oral direct factor Xa inhibitor),inr.rivaroxaban,7
 inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (oral, direct Factor Xa inhibitor), co-administered with warfarin",inr.rivaroxaban,3
 inr_plasma,inr_fxa_interference_extraction.csv,"Rivaroxaban (oral, direct factor Xa (FXa) inhibitor)",inr.rivaroxaban,7
@@ -770,7 +769,6 @@ inr_plasma,inr_heparin_interference_extraction.csv,Unfractionated heparin contam
 inr_plasma,inr_heparin_interference_extraction.csv,Unfractionated heparin contamination from the catheter locking solution and concurrent systemic UFH during dialysis,inr.ufh,3
 inr_plasma,inr_heparin_interference_extraction.csv,Unfractionated heparin from the catheter locking solution exceeding the reagent neutralisation capacity,inr.ufh,1
 inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia (analytical, in vitro reaction temperature >37 C)",inr.elevated_temperature,34
-inr_plasma,inr_temperature_interference.csv,"Elevated temperature / hyperthermia (in vivo, core or perfusate temperature >37 C)",inr.elevated_temperature,17
 lactate_blood_plasma,lactate_acetaminophen_20261225-1052_APS12_extraction_table.csv,Acetaminophen,lac.acetaminophen,5
 lactate_blood_plasma,lactate_acetaminophen_20261226-1119_APS12_extraction_table.csv,Acetaminophen,lac.acetaminophen,1
 lactate_blood_plasma,lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv,Ascorbate,lac.ascorbic_acid_sodium_ascorbate,1
@@ -848,7 +846,7 @@ lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS
 lactate_blood_plasma,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,"Unaliquoted Li-heparin plasma (HP; 4 mL Li-heparin primary tube, Greiner Bio-One, kept on cells after centrifugation) vs NaF/K3EDTA plasma (2 mL tube, Greiner Bio-One, reference)",lac.collection_tube_and_anticoagulant,1
 lactate_blood_plasma,lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv,Delayed sample processing and room-temperature storage,lac.delayed_sample_processing_and_room_temperature_storage,399
 lactate_blood_plasma,lactate_eltrombopag_20261225-2055_APS12_extraction_table.csv,Eltrombopag,lac.eltrombopag,1
-lactate_blood_plasma,lactate_ethanol_20261225-2203_APS12_extraction_table.csv,Ethanol,lac.ethanol,13
+lactate_blood_plasma,lactate_ethanol_20261225-2203_APS12_extraction_table.csv,Ethanol,lac.ethanol,1
 lactate_blood_plasma,lactate_ethylene-glycol-parent-compound_20261225-2203_APS12_extraction_table.csv,Ethylene glycol (parent compound),lac.ethylene_glycol_parent_compound,10
 lactate_blood_plasma,lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv,Exogenous lipid emulsion,lac.exogenous_lipid_emulsion,1
 lactate_blood_plasma,lactate_formate_20261224-1215_APS12_extraction_table.csv,"Formate (formic acid, methanol metabolite)",lac.formate,8
@@ -865,8 +863,6 @@ lactate_blood_plasma,lactate_high-humidity-poc-test-strips_20261225-2204_APS12_e
 lactate_blood_plasma,lactate_hydroxocobalamin_20261225-2057_APS12_extraction_table.csv,Hydroxocobalamin,lac.hydroxocobalamin,17
 lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,Intravenous fluid contamination (heparinized half-normal saline line infusate),lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,4
 lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,Intravenous fluid contamination (physiological saline arterial line flush),lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,3
-lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,"Intravenous fluid infusion (lactated Ringer's, in vivo)",lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,2
-lactate_blood_plasma,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,"Intravenous fluid infusion (normal saline, in vivo)",lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,1
 lactate_blood_plasma,lactate_leukocytosis_20261225-0827_APS12_extraction_table.csv,Leukocytosis,lac.leukocytosis,8
 lactate_blood_plasma,lactate_lidocaine_20261225-2256_APS12_extraction_table.csv,Lidocaine,lac.lidocaine,2
 lactate_blood_plasma,lactate_lipemia_20261223-2252_APS12_extraction_table.csv,Lipemia,lac.lipemia,3
@@ -1080,7 +1076,6 @@ ph_blood,blood_pH_air_interference.csv,Air bubble / room-air contamination in sy
 ph_blood,blood_pH_air_interference.csv,"Air bubble / room-air contamination in syringe (vs non-air-contaminated, delayed 180 min)",ph.air_bubble,1
 ph_blood,blood_pH_air_interference.csv,Air bubble / room-air contamination in syringe (with-air subgroup),ph.air_bubble,8
 ph_blood,blood_pH_air_interference.csv,Froth (fine room-air bubbles) in syringe,ph.air_bubble,1
-ph_blood,blood_pH_ethylene_glycol_interference.csv,Ethylene glycol (glycolic acid / glycolate metabolite),ph.ethylene_glycol,2
 ph_blood,blood_pH_heparin_interference.csv,Heparin / liquid anticoagulant or liquid diluent (dilution + acidity),ph.liquid_heparin,10
 ph_blood,blood_pH_ice_overchilling_interference.csv,Direct ice contact / over-chilling of the syringe,ph.ice_overchilling,13
 ph_blood,blood_pH_sample_type_interference.csv,Arterialised earlobe capillary blood instead of arterial (wrong sample type),ph.wrong_sample_type,1
@@ -1105,7 +1100,7 @@ ph_blood,blood_pH_venous_vs_arterial_interference.csv,Wrong sample type: venous 
 ph_blood,leukocyte_larceny_pH_interference.csv,"Marked leukocytosis (""leukocyte larceny"")",ph.leukocytosis,4
 po2_blood,enflurane_pO2_interference.csv,Enflurane,po2.enflurane,5
 po2_blood,isoflurane_pO2_interference_extraction.csv,Isoflurane (volatile anaesthetic),po2.isoflurane,1
-po2_blood,n2o_po2_interference.csv,Nitrous oxide (N2O),po2.nitrous_oxide,18
+po2_blood,n2o_po2_interference.csv,Nitrous oxide (N2O),po2.nitrous_oxide,12
 po2_blood,pO2_air_bubble_interference.csv,Air bubble / air contamination in syringe (0.5 mL air added to 2 mL blood),po2.air_bubble,8
 po2_blood,pO2_air_bubble_interference.csv,"Air bubble in syringe (0.1 ml air; 5% of total syringe volume), single bubble in contact with blood",po2.air_bubble,5
 po2_blood,pO2_air_bubble_interference.csv,"Air bubble in syringe (0.2 ml air; 10% of total syringe volume), single bubble in contact with blood",po2.air_bubble,5

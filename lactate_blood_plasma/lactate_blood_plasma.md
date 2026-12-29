@@ -22,12 +22,12 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 35 |
 | Evidence tables | 35 |
-| Evidence rows | 860 |
-| Rows with a numeric percent change (plottable) | 591 |
-| Rows exceeding the 12.0% APS | 330 |
-| Rows within the 12.0% APS | 261 |
-| Rows that cannot be judged against it | 269 |
-| Rows with a DOI | 770 |
+| Evidence rows | 845 |
+| Rows with a numeric percent change (plottable) | 577 |
+| Rows exceeding the 12.0% APS | 320 |
+| Rows within the 12.0% APS | 257 |
+| Rows that cannot be judged against it | 268 |
+| Rows with a DOI | 755 |
 | Rows with a PubMed ID | 1 |
 
 ## Interference causes
@@ -45,14 +45,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.high_humidity_poc_test_strips` | High humidity (POC test strips) | `high_humidity` | 19 |
 | `lac.hydroxocobalamin` | Hydroxocobalamin | `hydroxocobalamin` | 17 |
 | `lac.underfilled_tube_low_sample_volume` | Underfilled tube / low sample volume | `collection_tube` | 15 |
-| `lac.ethanol` | Ethanol | `ethanol` | 13 |
 | `lac.oxalate` | Oxalate | `oxalate` | 13 |
 | `lac.ethylene_glycol_parent_compound` | Ethylene glycol (parent compound) | `ethylene_glycol` | 10 |
-| `lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids` | Intravenous fluid contamination (lactated Ringer's and crystalloids) | `intravenous_fluid_contamination` | 10 |
 | `lac.venous_stasis_tourniquet` | Venous stasis (tourniquet) | `tourniquet_stasis` | 10 |
 | `lac.fluoride_oxalate_tube` | Sodium fluoride / potassium oxalate tube | `collection_tube` | 9 |
 | `lac.formate` | Formate | `formate` | 8 |
 | `lac.leukocytosis` | Leukocytosis | `leukocytosis` | 8 |
+| `lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids` | Intravenous fluid contamination (lactated Ringer's and crystalloids) | `intravenous_fluid_contamination` | 7 |
 | `lac.acetaminophen` | Acetaminophen | `drug_interference` | 6 |
 | `lac.molecular_oxygen` | Molecular oxygen | `molecular_oxygen` | 6 |
 | `lac.beta_hydroxybutyrate` | Beta-hydroxybutyrate | `beta_hydroxybutyrate` | 4 |
@@ -67,6 +66,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `lac.lidocaine` | Lidocaine | `local_anesthetics` | 2 |
 | `lac.pyruvate` | Pyruvate | `pyruvate` | 2 |
 | `lac.eltrombopag` | Eltrombopag | `drug_interference` | 1 |
+| `lac.ethanol` | Ethanol | `ethanol` | 1 |
 | `lac.exogenous_lipid_emulsion` | Exogenous lipid emulsion | `lipemia` | 1 |
 | `lac.glucose` | Glucose | `glucose` | 1 |
 

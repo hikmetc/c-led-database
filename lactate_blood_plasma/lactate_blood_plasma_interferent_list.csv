@@ -6,7 +6,7 @@ lac.bilirubin_icterus,Bilirubin (icterus),bilirubin,27
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
 lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399
 lac.eltrombopag,Eltrombopag,drug_interference,1
-lac.ethanol,Ethanol,ethanol,13
+lac.ethanol,Ethanol,ethanol,1
 lac.ethylene_glycol_parent_compound,Ethylene glycol (parent compound),ethylene_glycol,10
 lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1
 lac.formate,Formate,formate,8
@@ -18,7 +18,7 @@ lac.hemoglobin_based_oxygen_carriers_hbocs,Hemoglobin-based oxygen carriers (HBO
 lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25
 lac.high_humidity_poc_test_strips,High humidity (POC test strips),high_humidity,19
 lac.hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,17
-lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),intravenous_fluid_contamination,10
+lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),intravenous_fluid_contamination,7
 lac.leukocytosis,Leukocytosis,leukocytosis,8
 lac.lidocaine,Lidocaine,local_anesthetics,2
 lac.lipemia,Lipemia,lipemia,3

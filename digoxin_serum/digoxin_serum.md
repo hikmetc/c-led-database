@@ -21,13 +21,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 28 |
 | Evidence tables | 24 |
-| Evidence rows | 4,161 |
-| Rows with a numeric percent change (plottable) | 1,765 |
-| Rows exceeding the 3.0% APS | 1,402 |
+| Evidence rows | 4,152 |
+| Rows with a numeric percent change (plottable) | 1,758 |
+| Rows exceeding the 3.0% APS | 1,395 |
 | Rows within the 3.0% APS | 363 |
-| Rows that cannot be judged against it | 2,396 |
-| Rows with a DOI | 1,282 |
-| Rows with a PubMed ID | 1,946 |
+| Rows that cannot be judged against it | 2,394 |
+| Rows with a DOI | 1,273 |
+| Rows with a PubMed ID | 1,937 |
 
 ## Interference causes
 
@@ -51,10 +51,10 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `dig.cardiac_glycosides` | Cardiac glycosides and digoxin metabolites (mixed) | `cardiac_glycoside` | 47 |
 | `dig.hemolysis` | Hemolysis (hemoglobin) | `hemolysis` | 44 |
 | `dig.biotin` | Biotin | `biotin` | 35 |
-| `dig.hawthorn` | Hawthorn (Crataegus spp.) | `herbal_supplement` | 31 |
 | `dig.hama` | Human anti-mouse / heterophilic antibodies (HAMA) | `heterophilic_antibodies` | 28 |
 | `dig.enzalutamide` | Enzalutamide | `drug_cross_reactivity` | 24 |
 | `dig.free_kappa` | Free kappa light chains | `paraprotein` | 23 |
+| `dig.hawthorn` | Hawthorn (Crataegus spp.) | `herbal_supplement` | 22 |
 | `dig.chan_su` | Chan Su (toad venom preparation) | `herbal_supplement` | 18 |
 | `dig.hydrocortisone` | Hydrocortisone / cortisol | `steroid` | 18 |
 | `dig.lipemia` | Lipemia (triglycerides) | `lipemia` | 14 |

@@ -20,14 +20,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 11 |
-| Evidence tables | 10 |
-| Evidence rows | 172 |
+| Interference causes | 10 |
+| Evidence tables | 9 |
+| Evidence rows | 170 |
 | Rows with a numeric percent change (plottable) | 66 |
 | Rows exceeding the 1.5% APS | 4 |
 | Rows within the 1.5% APS | 62 |
-| Rows that cannot be judged against it | 106 |
-| Rows with a DOI | 159 |
+| Rows that cannot be judged against it | 104 |
+| Rows with a DOI | 157 |
 | Rows with a PubMed ID | 95 |
 
 ## Interference causes
@@ -44,11 +44,10 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `ph.reference_interval` | Inappropriate reference interval (pregnancy, age, altitude) | `interpretation` | 9 |
 | `ph.dextrose_50` | Dextrose 50% (D50) contamination of the sample | `iv_fluid_contamination` | 6 |
 | `ph.leukocytosis` | Leukocytosis (leukocyte larceny) | `leukocytosis` | 4 |
-| `ph.ethylene_glycol` | Ethylene glycol | `toxin` | 2 |
 
 ## Files
 
 - `ph_blood_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `ph_blood_interferent_list.csv` - the 11 interference causes, with ids and concepts.
+- `ph_blood_interferent_list.csv` - the 10 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

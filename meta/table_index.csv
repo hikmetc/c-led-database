@@ -137,7 +137,6 @@ pco2_blood,pco2_pneumatic_tube_transport_extraction.csv,pco2.pneumatic_transport
 ph_blood,blood_pH_RT_delay_interference.csv,ph.delayed_analysis,no
 ph_blood,blood_pH_TPN_lipid_D50_interference_extraction.csv,ph.tpn_lipid,yes
 ph_blood,blood_pH_air_interference.csv,ph.air_bubble,no
-ph_blood,blood_pH_ethylene_glycol_interference.csv,ph.ethylene_glycol,no
 ph_blood,blood_pH_heparin_interference.csv,ph.liquid_heparin,no
 ph_blood,blood_pH_ice_overchilling_interference.csv,ph.ice_overchilling,no
 ph_blood,blood_pH_sample_type_interference.csv,ph.wrong_sample_type,yes

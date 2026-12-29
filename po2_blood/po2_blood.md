@@ -21,11 +21,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 13 |
 | Evidence tables | 13 |
-| Evidence rows | 512 |
+| Evidence rows | 506 |
 | Rows with a numeric percent change (plottable) | 152 |
 | Rows exceeding the 3.0% APS | 96 |
 | Rows within the 3.0% APS | 56 |
-| Rows that cannot be judged against it | 360 |
+| Rows that cannot be judged against it | 354 |
 | Rows with a DOI | 361 |
 | Rows with a PubMed ID | 277 |
 
@@ -41,9 +41,9 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `po2.air_bubble` | Air bubble in the syringe | `air_contamination` | 25 |
 | `po2.liquid_heparin` | Excess liquid heparin in the syringe | `anticoagulant_contamination` | 24 |
 | `po2.halothane` | Halothane (volatile anaesthetic) | `volatile_anaesthetic` | 20 |
-| `po2.nitrous_oxide` | Nitrous oxide | `volatile_anaesthetic` | 18 |
 | `po2.hemolysis` | Hemolysis | `hemolysis` | 16 |
 | `po2.thrombocytosis` | Thrombocytosis (platelet larceny) | `thrombocytosis` | 16 |
+| `po2.nitrous_oxide` | Nitrous oxide | `volatile_anaesthetic` | 12 |
 | `po2.enflurane` | Enflurane (volatile anaesthetic) | `volatile_anaesthetic` | 5 |
 | `po2.isoflurane` | Isoflurane (volatile anaesthetic) | `volatile_anaesthetic` | 1 |
 

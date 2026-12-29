@@ -37,7 +37,7 @@
     "variant_label": "",
     "interferent_count": 28,
     "evidence_tables": 24,
-    "evidence_rows": 4161
+    "evidence_rows": 4152
   },
   {
     "analyte_id": "inr",
@@ -57,7 +57,7 @@
     "variant_label": "Reported as",
     "interferent_count": 24,
     "evidence_tables": 19,
-    "evidence_rows": 3669
+    "evidence_rows": 3650
   },
   {
     "analyte_id": "lac",
@@ -77,7 +77,7 @@
     "variant_label": "",
     "interferent_count": 35,
     "evidence_tables": 35,
-    "evidence_rows": 860
+    "evidence_rows": 845
   },
   {
     "analyte_id": "li",
@@ -155,9 +155,9 @@
     "aps_note": "pH is measured in absolute units; several source studies use an allowable difference of 0.02-0.04 pH units instead of a percentage.",
     "synonyms": "blood pH; arterial pH",
     "variant_label": "",
-    "interferent_count": 11,
-    "evidence_tables": 10,
-    "evidence_rows": 172
+    "interferent_count": 10,
+    "evidence_tables": 9,
+    "evidence_rows": 170
   },
   {
     "analyte_id": "po2",
@@ -177,7 +177,7 @@
     "variant_label": "",
     "interferent_count": 13,
     "evidence_tables": 13,
-    "evidence_rows": 512
+    "evidence_rows": 506
   },
   {
     "analyte_id": "k",

@@ -45,7 +45,7 @@ dig.dlis,digoxin_serum,dlis,Digoxin-like immunoreactive substances (DLIS),endoge
 dig.enzalutamide,digoxin_serum,enzalutamide,Enzalutamide,drug_cross_reactivity,24,1
 dig.free_kappa,digoxin_serum,free_kappa,Free kappa light chains,paraprotein,23,1
 dig.hama,digoxin_serum,hama,Human anti-mouse / heterophilic antibodies (HAMA),heterophilic_antibodies,28,4
-dig.hawthorn,digoxin_serum,hawthorn,Hawthorn (Crataegus spp.),herbal_supplement,31,5
+dig.hawthorn,digoxin_serum,hawthorn,Hawthorn (Crataegus spp.),herbal_supplement,22,5
 dig.hemolysis,digoxin_serum,hemolysis,Hemolysis (hemoglobin),hemolysis,44,12
 dig.hydrocortisone,digoxin_serum,hydrocortisone,Hydrocortisone / cortisol,steroid,18,2
 dig.lipemia,digoxin_serum,lipemia,Lipemia (triglycerides),lipemia,14,9
@@ -62,19 +62,19 @@ inr.clotted_specimen,inr_plasma,clotted_specimen,Clotted specimen / micro-clots,
 inr.dabigatran,inr_plasma,dabigatran,Dabigatran (direct thrombin inhibitor),anticoagulant_drug,69,1
 inr.daptomycin,inr_plasma,daptomycin,Daptomycin,drug_interference,950,16
 inr.edoxaban,inr_plasma,edoxaban,Edoxaban (direct factor Xa inhibitor),anticoagulant_drug,12,3
-inr.elevated_temperature,inr_plasma,elevated_temperature,Elevated temperature / hyperthermia,temperature,51,2
+inr.elevated_temperature,inr_plasma,elevated_temperature,Elevated temperature / hyperthermia,temperature,34,1
 inr.fxa_inhibitors,inr_plasma,fxa_inhibitors,Direct factor Xa inhibitors (mixed),anticoagulant_drug,0,0
 inr.hemolysis,inr_plasma,hemolysis,Hemolysis,hemolysis,41,5
 inr.heparin_contamination,inr_plasma,heparin_contamination,Heparin contamination of the specimen or line draw,anticoagulant_contamination,21,12
 inr.high_hematocrit,inr_plasma,high_hematocrit,Elevated hematocrit / polycythemia,hematocrit,19,13
-inr.lipemia,inr_plasma,lipemia,"Lipemia (intravenous lipid emulsion, triglycerides)",lipemia,97,24
+inr.lipemia,inr_plasma,lipemia,"Lipemia (intravenous lipid emulsion, triglycerides)",lipemia,96,23
 inr.lmwh,inr_plasma,lmwh,Low-molecular-weight heparin (dalteparin) contamination,anticoagulant_contamination,113,3
 inr.lupus_anticoagulant,inr_plasma,lupus_anticoagulant,Lupus anticoagulant,autoantibody,122,1
 inr.mnpt,inr_plasma,mnpt,Mean normal prothrombin time (MNPT) used in the INR calculation,reagent_calibration,116,1
 inr.oxalate,inr_plasma,oxalate,Oxalate anticoagulant used in place of citrate,anticoagulant_contamination,10,1
 inr.poor_mixing,inr_plasma,poor_mixing,Poor mixing of the collection tube,collection_technique,35,15
 inr.prolonged_storage,inr_plasma,prolonged_storage,Prolonged storage before analysis,delayed_analysis,192,1
-inr.rivaroxaban,inr_plasma,rivaroxaban,Rivaroxaban (direct factor Xa inhibitor),anticoagulant_drug,35,11
+inr.rivaroxaban,inr_plasma,rivaroxaban,Rivaroxaban (direct factor Xa inhibitor),anticoagulant_drug,34,11
 inr.thromboplastin_isi,inr_plasma,thromboplastin_isi,Thromboplastin reagent sensitivity / ISI value and ISI verification,reagent_calibration,1443,20
 inr.ufh,inr_plasma,ufh,Unfractionated heparin contamination,anticoagulant_contamination,141,12
 inr.underfilled_tube,inr_plasma,underfilled_tube,Underfilled citrate tube,collection_tube,52,3
@@ -86,7 +86,7 @@ lac.bilirubin_icterus,lactate_blood_plasma,bilirubin_icterus,Bilirubin (icterus)
 lac.collection_tube_and_anticoagulant,lactate_blood_plasma,collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68,65
 lac.delayed_sample_processing_and_room_temperature_storage,lactate_blood_plasma,delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399,1
 lac.eltrombopag,lactate_blood_plasma,eltrombopag,Eltrombopag,drug_interference,1,1
-lac.ethanol,lactate_blood_plasma,ethanol,Ethanol,ethanol,13,1
+lac.ethanol,lactate_blood_plasma,ethanol,Ethanol,ethanol,1,1
 lac.ethylene_glycol_parent_compound,lactate_blood_plasma,ethylene_glycol_parent_compound,Ethylene glycol (parent compound),ethylene_glycol,10,1
 lac.exogenous_lipid_emulsion,lactate_blood_plasma,exogenous_lipid_emulsion,Exogenous lipid emulsion,lipemia,1,1
 lac.fluoride_oxalate_tube,lactate_blood_plasma,fluoride_oxalate_tube,Sodium fluoride / potassium oxalate tube,collection_tube,9,8
@@ -99,7 +99,7 @@ lac.hemoglobin_based_oxygen_carriers_hbocs,lactate_blood_plasma,hemoglobin_based
 lac.hemolysis_free_hemoglobin,lactate_blood_plasma,hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),hemolysis,25,2
 lac.high_humidity_poc_test_strips,lactate_blood_plasma,high_humidity_poc_test_strips,High humidity (POC test strips),high_humidity,19,1
 lac.hydroxocobalamin,lactate_blood_plasma,hydroxocobalamin,Hydroxocobalamin,hydroxocobalamin,17,1
-lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,lactate_blood_plasma,intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),intravenous_fluid_contamination,10,4
+lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,lactate_blood_plasma,intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),intravenous_fluid_contamination,7,2
 lac.leukocytosis,lactate_blood_plasma,leukocytosis,Leukocytosis,leukocytosis,8,1
 lac.lidocaine,lactate_blood_plasma,lidocaine,Lidocaine,local_anesthetics,2,1
 lac.lipemia,lactate_blood_plasma,lipemia,Lipemia,lipemia,3,1
@@ -155,7 +155,6 @@ pco2.tpn_lipid,pco2_blood,tpn_lipid,Total parenteral nutrition / lipid emulsion 
 ph.air_bubble,ph_blood,air_bubble,Air bubble / room-air contamination in the syringe,air_contamination,13,4
 ph.delayed_analysis,ph_blood,delayed_analysis,Analysis delay at room temperature,delayed_analysis,57,2
 ph.dextrose_50,ph_blood,dextrose_50,Dextrose 50% (D50) contamination of the sample,iv_fluid_contamination,6,1
-ph.ethylene_glycol,ph_blood,ethylene_glycol,Ethylene glycol,toxin,2,1
 ph.ice_overchilling,ph_blood,ice_overchilling,Direct ice contact / over-chilling of the syringe,storage_temperature,13,1
 ph.leukocytosis,ph_blood,leukocytosis,Leukocytosis (leukocyte larceny),leukocytosis,4,1
 ph.liquid_heparin,ph_blood,liquid_heparin,Liquid heparin / liquid anticoagulant or diluent,anticoagulant_contamination,10,1
@@ -171,7 +170,7 @@ po2.hemolysis,po2_blood,hemolysis,Hemolysis,hemolysis,16,6
 po2.isoflurane,po2_blood,isoflurane,Isoflurane (volatile anaesthetic),volatile_anaesthetic,1,1
 po2.leukocytosis,po2_blood,leukocytosis,Leukocytosis (leukocyte larceny),leukocytosis,28,17
 po2.liquid_heparin,po2_blood,liquid_heparin,Excess liquid heparin in the syringe,anticoagulant_contamination,24,6
-po2.nitrous_oxide,po2_blood,nitrous_oxide,Nitrous oxide,volatile_anaesthetic,18,1
+po2.nitrous_oxide,po2_blood,nitrous_oxide,Nitrous oxide,volatile_anaesthetic,12,1
 po2.pneumatic_transport,po2_blood,pneumatic_transport,Pneumatic tube transport,pneumatic_transport,27,1
 po2.storage_temperature,po2_blood,storage_temperature,Storage temperature (room temperature versus on ice),storage_temperature,227,17
 po2.syringe_material,po2_blood,syringe_material,Plastic versus glass sampling syringe (gas permeability of plastic),syringe_material,46,1

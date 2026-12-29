@@ -35,7 +35,7 @@ digoxin_serum,Digoxin,digoxin_enzalutamide_interference.csv,dig.enzalutamide,Enz
 digoxin_serum,Digoxin,digoxin_free_kappa_interference.csv,dig.free_kappa,Free kappa light chains,23
 digoxin_serum,Digoxin,digoxin_glycoside_interference_table.csv,dig.cardiac_glycosides,Cardiac glycosides and digoxin metabolites (mixed),612
 digoxin_serum,Digoxin,digoxin_haemolysis_interference.csv,dig.hemolysis,Hemolysis (hemoglobin),44
-digoxin_serum,Digoxin,digoxin_hawthorn_interference_extraction.csv,dig.hawthorn,Hawthorn (Crataegus spp.),31
+digoxin_serum,Digoxin,digoxin_hawthorn_interference_extraction.csv,dig.hawthorn,Hawthorn (Crataegus spp.),22
 digoxin_serum,Digoxin,digoxin_hydrocortisone_interference.csv,dig.hydrocortisone,Hydrocortisone / cortisol,18
 digoxin_serum,Digoxin,digoxin_lipemia_interference.csv,dig.lipemia,Lipemia (triglycerides),14
 digoxin_serum,Digoxin,digoxin_lushenwan_interference.csv,dig.lu_shen_wan,Lu-Shen-Wan (Chinese medicine),72
@@ -49,7 +49,7 @@ inr_plasma,International Normalized Ratio (prothrombin time),INR_citrate_interfe
 inr_plasma,International Normalized Ratio (prothrombin time),INR_clotted-specimen_interference_extraction.csv,inr.clotted_specimen,Clotted specimen / micro-clots,15
 inr_plasma,International Normalized Ratio (prothrombin time),INR_hemolysis_PRIMARY.csv,inr.hemolysis,Hemolysis,41
 inr_plasma,International Normalized Ratio (prothrombin time),INR_high_haematocrit_interference_extraction.csv,inr.high_hematocrit,Elevated hematocrit / polycythemia,19
-inr_plasma,International Normalized Ratio (prothrombin time),INR_lipaemia_interference_extraction.csv,inr.lipemia,"Lipemia (intravenous lipid emulsion, triglycerides)",97
+inr_plasma,International Normalized Ratio (prothrombin time),INR_lipaemia_interference_extraction.csv,inr.lipemia,"Lipemia (intravenous lipid emulsion, triglycerides)",96
 inr_plasma,International Normalized Ratio (prothrombin time),INR_lupus_anticoagulant_interference_extraction.csv,inr.lupus_anticoagulant,Lupus anticoagulant,122
 inr_plasma,International Normalized Ratio (prothrombin time),INR_poor-mixing_interference_table.csv,inr.poor_mixing,Poor mixing of the collection tube,35
 inr_plasma,International Normalized Ratio (prothrombin time),INR_prolonged_storage_interference_extraction.csv,inr.prolonged_storage,Prolonged storage before analysis,192
@@ -59,9 +59,9 @@ inr_plasma,International Normalized Ratio (prothrombin time),INR_venous_stasis_t
 inr_plasma,International Normalized Ratio (prothrombin time),daptomycin_INR_interference_extraction.csv,inr.daptomycin,Daptomycin,950
 inr_plasma,International Normalized Ratio (prothrombin time),inr_anticoagulant_contamination_extraction.csv,inr.anticoagulant_contamination,Anticoagulant contamination of the specimen (mixed),151
 inr_plasma,International Normalized Ratio (prothrombin time),inr_dabigatran_interference.csv,inr.dabigatran,Dabigatran (direct thrombin inhibitor),69
-inr_plasma,International Normalized Ratio (prothrombin time),inr_fxa_interference_extraction.csv,inr.fxa_inhibitors,Direct factor Xa inhibitors (mixed),77
+inr_plasma,International Normalized Ratio (prothrombin time),inr_fxa_interference_extraction.csv,inr.fxa_inhibitors,Direct factor Xa inhibitors (mixed),76
 inr_plasma,International Normalized Ratio (prothrombin time),inr_heparin_interference_extraction.csv,inr.heparin_contamination,Heparin contamination of the specimen or line draw,142
-inr_plasma,International Normalized Ratio (prothrombin time),inr_temperature_interference.csv,inr.elevated_temperature,Elevated temperature / hyperthermia,51
+inr_plasma,International Normalized Ratio (prothrombin time),inr_temperature_interference.csv,inr.elevated_temperature,Elevated temperature / hyperthermia,34
 lactate_blood_plasma,Lactate,lactate_acetaminophen_20261225-1052_APS12_extraction_table.csv,lac.acetaminophen,Acetaminophen,5
 lactate_blood_plasma,Lactate,lactate_acetaminophen_20261226-1119_APS12_extraction_table.csv,lac.acetaminophen,Acetaminophen,1
 lactate_blood_plasma,Lactate,lactate_ascorbic-acid-sodium-ascorbate_20261225-2056_APS12_extraction_table.csv,lac.ascorbic_acid_sodium_ascorbate,Ascorbic acid (sodium ascorbate),24
@@ -70,7 +70,7 @@ lactate_blood_plasma,Lactate,lactate_bilirubin-icterus_20261223-1554_APS12_extra
 lactate_blood_plasma,Lactate,lactate_collection-tube-and-anticoagulant_20261221-1352_APS12_extraction_table.csv,lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,68
 lactate_blood_plasma,Lactate,lactate_delayed-sample-processing-and-room-tempe_20261222-2337_APS12_extraction_table.csv,lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,399
 lactate_blood_plasma,Lactate,lactate_eltrombopag_20261225-2055_APS12_extraction_table.csv,lac.eltrombopag,Eltrombopag,1
-lactate_blood_plasma,Lactate,lactate_ethanol_20261225-2203_APS12_extraction_table.csv,lac.ethanol,Ethanol,13
+lactate_blood_plasma,Lactate,lactate_ethanol_20261225-2203_APS12_extraction_table.csv,lac.ethanol,Ethanol,1
 lactate_blood_plasma,Lactate,lactate_ethylene-glycol-parent-compound_20261225-2203_APS12_extraction_table.csv,lac.ethylene_glycol_parent_compound,Ethylene glycol (parent compound),10
 lactate_blood_plasma,Lactate,lactate_exogenous-lipid-emulsion_20261224-1041_APS12_extraction_table.csv,lac.exogenous_lipid_emulsion,Exogenous lipid emulsion,1
 lactate_blood_plasma,Lactate,lactate_formate_20261224-1215_APS12_extraction_table.csv,lac.formate,Formate,8
@@ -82,7 +82,7 @@ lactate_blood_plasma,Lactate,lactate_hemoglobin-based-oxygen-carriers-hbocs_2026
 lactate_blood_plasma,Lactate,lactate_hemolysis-free-hemoglobin_20261223-1500_APS12_extraction_table.csv,lac.hemolysis_free_hemoglobin,Hemolysis (free hemoglobin),25
 lactate_blood_plasma,Lactate,lactate_high-humidity-poc-test-strips_20261225-2204_APS12_extraction_table.csv,lac.high_humidity_poc_test_strips,High humidity (POC test strips),19
 lactate_blood_plasma,Lactate,lactate_hydroxocobalamin_20261225-2057_APS12_extraction_table.csv,lac.hydroxocobalamin,Hydroxocobalamin,17
-lactate_blood_plasma,Lactate,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),10
+lactate_blood_plasma,Lactate,lactate_intravenous-fluid-contamination-lactated_20261225-2058_APS12_extraction_table.csv,lac.intravenous_fluid_contamination_lactated_ringer_s_and_crystalloids,Intravenous fluid contamination (lactated Ringer's and crystalloids),7
 lactate_blood_plasma,Lactate,lactate_leukocytosis_20261225-0827_APS12_extraction_table.csv,lac.leukocytosis,Leukocytosis,8
 lactate_blood_plasma,Lactate,lactate_lidocaine_20261225-2256_APS12_extraction_table.csv,lac.lidocaine,Lidocaine,2
 lactate_blood_plasma,Lactate,lactate_lipemia_20261223-2252_APS12_extraction_table.csv,lac.lipemia,Lipemia,3
@@ -137,7 +137,6 @@ pco2_blood,Carbon dioxide partial pressure,pco2_pneumatic_tube_transport_extract
 ph_blood,pH,blood_pH_RT_delay_interference.csv,ph.delayed_analysis,Analysis delay at room temperature,57
 ph_blood,pH,blood_pH_TPN_lipid_D50_interference_extraction.csv,ph.tpn_lipid,Total parenteral nutrition / lipid emulsion contamination,16
 ph_blood,pH,blood_pH_air_interference.csv,ph.air_bubble,Air bubble / room-air contamination in the syringe,13
-ph_blood,pH,blood_pH_ethylene_glycol_interference.csv,ph.ethylene_glycol,Ethylene glycol,2
 ph_blood,pH,blood_pH_heparin_interference.csv,ph.liquid_heparin,Liquid heparin / liquid anticoagulant or diluent,10
 ph_blood,pH,blood_pH_ice_overchilling_interference.csv,ph.ice_overchilling,Direct ice contact / over-chilling of the syringe,13
 ph_blood,pH,blood_pH_sample_type_interference.csv,ph.wrong_sample_type,"Wrong sample type (peripheral or central venous, or capillary blood instead of arterial)",22
@@ -146,7 +145,7 @@ ph_blood,pH,blood_pH_venous_vs_arterial_interference.csv,ph.wrong_sample_type,"W
 ph_blood,pH,leukocyte_larceny_pH_interference.csv,ph.leukocytosis,Leukocytosis (leukocyte larceny),4
 po2_blood,Oxygen partial pressure,enflurane_pO2_interference.csv,po2.enflurane,Enflurane (volatile anaesthetic),5
 po2_blood,Oxygen partial pressure,isoflurane_pO2_interference_extraction.csv,po2.isoflurane,Isoflurane (volatile anaesthetic),1
-po2_blood,Oxygen partial pressure,n2o_po2_interference.csv,po2.nitrous_oxide,Nitrous oxide,18
+po2_blood,Oxygen partial pressure,n2o_po2_interference.csv,po2.nitrous_oxide,Nitrous oxide,12
 po2_blood,Oxygen partial pressure,pO2_air_bubble_interference.csv,po2.air_bubble,Air bubble in the syringe,25
 po2_blood,Oxygen partial pressure,pO2_halothane_interference.csv,po2.halothane,Halothane (volatile anaesthetic),20
 po2_blood,Oxygen partial pressure,pO2_hemolysis_interference_extraction.csv,po2.hemolysis,Hemolysis,16
