@@ -294,6 +294,7 @@ CANON = {
  "theophylline": ("Theophylline", "theophylline"),
  "hematocrit_red_cells": ("Hematocrit / red cells", "red_cells"),
  "sodium": ("Sodium", "sodium"),
+ "icterus_bilirubin": ("Icterus / bilirubin", "bilirubin"),
 },
 }
 
@@ -517,6 +518,7 @@ TABLE_MAP = {
  "lithium_theophylline_20261229-1346_APS15_extraction_table.csv": "theophylline",
  "lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv": "hematocrit_red_cells",
  "lithium_sodium_20261227-1613_APS15_extraction_table.csv": "sodium",
+ "lithium_icterus-bilirubin_20261227-1555_APS15_extraction_table.csv": "icterus_bilirubin",
 },
 }
 

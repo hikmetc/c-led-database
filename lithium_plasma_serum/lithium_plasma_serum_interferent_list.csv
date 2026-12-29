@@ -3,6 +3,7 @@ li.aspirin,Aspirin,aspirin,2
 li.blood_sampling_time_after_dose,Blood sampling time after dose,blood_sampling_time,87
 li.hematocrit_red_cells,Hematocrit / red cells,red_cells,45
 li.hemolysis_hemoglobin,Hemolysis / hemoglobin,hemolysis,17
+li.icterus_bilirubin,Icterus / bilirubin,bilirubin,11
 li.lithium_heparin_blood_collection_tube,Lithium heparin blood collection tube,lithium_heparin_blood_collection_tube,13
 li.magnesium,Magnesium,magnesium,10
 li.nsaids,NSAIDs,nsaids,4
