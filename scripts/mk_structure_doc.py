@@ -61,7 +61,9 @@ w("Each analyte carries one **analytical performance specification (APS)**: a re
   "website can show it and can re-judge every row against a user-supplied APS instead.")
 w("")
 w("The scope is **analytical interference and pre-analytical error**: things that make the "
-  "measured value differ from the true value. It is not a database of reference intervals, "
+  "measured value differ from the true value. What truly changes the level in the patient's blood "
+  "and is measured correctly (a drug-drug interaction, a diet, a physiological change) is no error "
+  "and is out of scope, however large the change. It is not a database of reference intervals, "
   "clinical decision limits or drug effects on physiology.")
 w("")
 w("## 2. Design principles")
@@ -533,7 +535,7 @@ for _line in """| # | Criterion | Decided |
 | 7 | A row reaches no canonical interference cause | by the build |
 | 8 | Duplicate of another row: same source, platform, analyzer, concentrations and values | automatically |
 | 9 | The DOI is malformed, or doi.org does not know it (optional online check) | automatically |
-| 10 | Out of scope: not analytical interference or pre-analytical error | by hand |
+| 10 | Out of scope: not analytical interference or pre-analytical error. A true change of the level in the patient (a drug interaction, a physiological effect) that was measured correctly is no error | automatically when the row itself says so, otherwise pointed out or decided by hand |
 | 11 | A comparator or control arm written as the interferent, with an up or down direction | pointed out, decided by hand |
 | 12 | The same measurement under another cause: same source, baseline, final value and percent change in another table of the analyte | pointed out, decided by hand |
 | 13 | The identifiers of the source disagree: one PMID with two DOIs, or a citation naming an author who is not in the full reference | pointed out, decided by hand |
@@ -558,9 +560,11 @@ w("")
 w("The numbers are those of the criteria list the maintainer works from; number 20 is not in use. "
   "Criteria 11 to 15, 18 and 19 are only pointed out: such a row is rejected when the maintainer "
   "decides so, never automatically. Criterion 16 (a retracted article) is applied automatically "
-  "when the online check has been asked for. Criteria 4, 5 and 10 cannot be decided from a "
+  "when the online check has been asked for. Criteria 4 and 5 cannot be decided from a "
   "row alone: the screening only points at rows worth reading (an analyte wording that matches "
-  "none of the analyte's names; text that mentions a problem with the source file). Criterion 17 "
+  "none of the analyte's names; text that mentions a problem with the source file). Criterion 10 is "
+  "applied automatically only when the row's own text says that the level truly changed in the patient; "
+  "a row that may be such a case is pointed out, and a person can give the reason for any row. Criterion 17 "
   "compares the verdict written during extraction with `abs(percent change) > APS`; where an "
   "analyte's APS is read as an absolute difference in some sources (see its `aps_note`), a "
   "flagged row can be right and is kept by unticking it.")

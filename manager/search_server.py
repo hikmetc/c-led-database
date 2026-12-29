@@ -324,6 +324,8 @@ def crossref_get_work(args, turns, record):
     doi = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:)", "", words(args, "doi"), flags=re.I)
     w = crossref_get(turns, CROSSREF + "/" + urllib.parse.quote(doi, safe=""))
     r = crossref_record(w)
+    # an article reached by its DOI only (from a reference list, for example) is a record found, too
+    record.write({"database": "Crossref", "tool": "work", "kind": "look-up", "seeds": [doi], "ids": [r["doi"].lower()]}, [r])
     authors = ", ".join(" ".join(x for x in (a.get("given"), a.get("family") or a.get("name")) if x) for a in w.get("author") or [])
     abstract = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", w.get("abstract") or "")).strip()
     notices = [f"{u.get('type')}: {u.get('DOI')}" for u in (w.get("update-to") or []) + (w.get("updated-by") or [])]

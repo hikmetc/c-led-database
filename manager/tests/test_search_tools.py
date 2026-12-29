@@ -136,7 +136,8 @@ with tempfile.TemporaryDirectory() as top:
 
     found = list(csv.DictReader(open(os.path.join(screening, "found_records.csv"), encoding="utf-8")))
     keys = [r["pmid"] or r["doi"] for r in found]
-    ok(len(keys) == len(set(keys)) == 253 - 0 + 99, f"every record found is written down once, also one found in both databases ({len(keys)})")
+    ok("10.1/x" in keys, "an article reached by its DOI only is written down as found")
+    ok(len(keys) == len(set(keys)) == 253 - 0 + 99 + 1, f"every record found is written down once, also one found in both databases ({len(keys)})")
 
     code, out = guard(*close)
     ok(code != 0 and "RAN" not in out, "a screening with gaps cannot be closed")

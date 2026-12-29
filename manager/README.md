@@ -401,7 +401,7 @@ rejection criteria of `scripts/screening.py`:
 | 7 | A row reaches no canonical interference cause | by the build |
 | 8 | Duplicate of another row: same source, platform, analyzer, concentrations and values | automatically |
 | 9 | The DOI is malformed, or doi.org does not know it (optional online check) | automatically |
-| 10 | Out of scope: not analytical interference or pre-analytical error | by hand |
+| 10 | Out of scope: not analytical interference or pre-analytical error. A true change of the level in the patient (a drug interaction, a physiological effect) that was measured correctly is no error | automatically when the row itself says so, otherwise pointed out or decided by hand |
 | 11 | A comparator or control arm written as the interferent, with an up or down direction | pointed out, decided by hand |
 | 12 | The same measurement under another cause: same source, baseline, final value and percent change in another table of the analyte | pointed out, decided by hand |
 | 13 | The identifiers of the source disagree: one PMID with two DOIs, or a citation naming an author who is not in the full reference | pointed out, decided by hand |
@@ -413,6 +413,13 @@ rejection criteria of `scripts/screening.py`:
 | 19 | The value is a simulation or a calculation, not a measurement | pointed out, decided by hand |
 | 21 | Animal study: the specimen came from an animal, not from a human | automatically |
 | 22 | The specimen is not the one the analyte is defined for (its system): venous blood for an analyte defined in arterial blood, plasma for one defined in serum | automatically |
+
+Criterion 10 in one question: would a perfect method on a correctly collected and handled specimen
+have given the same changed value? Then the level truly changed, nothing was measured wrongly, and the
+row is out of scope. A drug or a metabolite in the patient's blood that disturbs the assay is in scope,
+and so is an error of collection or handling that changes the specimen. The sessions get the same rule
+(`SCOPE_RULE` in `skill_rules.py`). When a whole run is about true changes, "Import nothing" in its
+screening sheet takes it off the list of waiting runs; its files stay in the archive.
 
 Criteria 11 to 15, 18 and 19 never reject a row by themselves: the screening finds the rows and
 says what it found, and you choose "Keep" or a reason for each. Ticking the online check asks

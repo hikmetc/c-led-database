@@ -10,6 +10,7 @@ Nothing here touches the database, GitHub, the website or the literature archive
 has its own folder under the manager's settings folder. Only the Python standard library is used.
 """
 import collections, csv, datetime, glob, json, os, re, shutil, signal, subprocess, sys, threading, zipfile
+import skill_rules as SKR
 from xml.sax.saxutils import escape
 
 CONFIG_DIR = os.environ.get("MANAGER_CONFIG_DIR") or os.path.expanduser("~/Library/Application Support/EFLM-LED-Manager")
@@ -1321,6 +1322,10 @@ running unattended, directly on the user's Mac in {cli_name}.
   in the clinical laboratory and say which one you took in the first line of the report. If the
   PubMed or the Crossref tools keep failing, write what happened into report.md, say it in your
   final message, and stop.
+- The scope of the list, which wins where the skill says otherwise:
+{SKR.SCOPE_RULE}
+  Do not list something in evidence.csv that only changes the true level. Name such things in one short
+  paragraph of report.md, "Not listed: true changes of the level".
 - Write report.md and every free-text cell of evidence.csv in English. report.md must hold all
   parts of the skill's Output section around the generated tables.
 - The current time is {now}.

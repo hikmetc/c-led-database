@@ -291,6 +291,43 @@ def modelled_value(*texts):
     return m.group(0) if m else None
 
 
+# A true change of the level: the patient's blood really held more or less of the analyte and the
+# laboratory measured that correctly, so there is no error. Such rows usually say so themselves.
+_TRUE_CHANGE = re.compile(
+    r"(?i)\bin[- ]vivo\s+(?:\([\w ,/-]+\)\s+)?(?:drug|pharmacokinetic|infusion|physiological|biological)\s+(?:\([\w /-]+\)\s+)?(?:effect|interaction|variation|change)|"
+    r"\b(?:raises|lowers|increases|decreases|reduces|changes)\s+the\s+true\b|\btrue metabolic (?:acidosis|alkalosis)\b")
+_NOT_AN_ERROR = re.compile(
+    r"(?i)\b(?:not|rather than)\s+(?:an?\s+)?(?:in[- ]vitro\s+)?(?:assay|analytical|measurement|specimen|laboratory|optical)\s+(?:interference|contamination|art[ei]fact|error)s?\b(?!\s+(?:experiment|study|studies|test))|"
+    r"\bnot\s+an?\s+interference\s+with\s+the\s+(?:[\w-]+\s+){0,2}(?:assay|measurement)")
+_IN_THE_BODY = re.compile(r"(?i)\bin[- ]vivo\b|pharmacokinetic|\btrue\s+(?:serum|plasma|blood|metabolic|increase|rise|decrease|fall|change|elevation)|\bbiological(?:ly)?\b|physiolog\w+")
+_ADDED = re.compile(r"(?i)\bspik(?:ed|ing)\b|\badded (?:in vitro|to (?:the )?(?:serum|plasma|blood|pool|aliquot|sample)s?)")
+_PERHAPS_TRUE = re.compile(
+    r"(?i)\bnot an? (?:analytical )?interference (?:experiment|measurement)|\bno analytical[- ]effect data|\bpharmacokinetic (?:recovery|interaction|effect|data)|"
+    r"\beffect is (?:biological|physiological)|\b(?:is|as|reflects?) an? (?:true|genuine|real) (?:[\w-]+ )?(?:increase|rise|elevation|decrease|change|acidosis)")
+_ABOUT_THE_ASSAY = re.compile(
+    r"(?i)\bspik|in[- ]vitro|immunoassay|cross-?react|interferes|assay interf|ultrafilt|HPLC|LC-?MS|\btubes?\b|anticoag|hours? (?:after|post)|post-?dose|storage|"
+    r"h(?:a)?emoly[sz](?:is|ed|ate)|\bfalse(?:ly)?\b|spurious|\bFab\b|fragments|DLIS|DLIF|metabolites? of")
+_IN_PATIENTS = re.compile(r"(?i)\bcase (?:report|study|series)|\bhuman cases?\b|cohort|\btrial\b|\bin vivo\b|volunteers|balance study|cross-?over|\bpatients?\b|\binpatients?\b")
+
+
+def true_change(names, *texts):
+    """Whether a row reports a true change of the analyte's level, not a wrong measurement:
+    ("says so", phrase) when the row's own text says it, ("perhaps", phrase) when a person should look, else
+    None. `names`: the names of the analyte; a study of patients who are given the analyte itself
+    as a drug, with no word about the assay or the specimen, is one to look at."""
+    text = " | ".join(t or "" for t in texts)
+    m = _TRUE_CHANGE.search(text)
+    if not m and not _ADDED.search(text) and _IN_THE_BODY.search(text):
+        m = _NOT_AN_ERROR.search(text)
+    if m:
+        return "says so", m.group(0)
+    m = _PERHAPS_TRUE.search(text)
+    names = [re.escape(n.strip()) for n in names if n and len(n.strip()) > 3]
+    if not m and names and _IN_PATIENTS.search(text) and not _ABOUT_THE_ASSAY.search(text):
+        m = re.search(r"(?i)\b(?:%s)\b(?:[\s(]+(?:carbonate|citrate|median|mean|oral|tablets?|of|at))*[\s(]+(?:doses?\b|\d[\d.,]*\s*(?:mg|g|m-?equiv\.?)\b)" % "|".join(names), text)
+    return ("perhaps", m.group(0)) if m else None
+
+
 _NOT_ABOUT_APS = re.compile(r"(?i)\bper (?:the )?study\b|\bstudy'?s own\b|\bby (?:the )?study\b|cannot be applied|no quantitative|"
                             r"not (?:comput|calculable|quantifiable|derivable)|\(qualitative\)")
 

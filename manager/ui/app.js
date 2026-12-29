@@ -613,6 +613,7 @@ function renameCauseSheet(a, c) {
 /** Show what the rejection criteria say about a run or a table, let the user decide row by row,
     and hand the final list of rejected rows to `next`. Nothing is changed here. */
 async function screenSheet(target, next, { intro = '' } = {}) {
+	const isRun = target.kind === 'run' && !target.leave_out;
 	const back = sheetEl.open ? coverSheet() : null;
 	const my = waitSheet('Screening…', 'Checking every row against the rejection criteria.', back, true);
 	let r;
@@ -633,14 +634,18 @@ async function screenSheet(target, next, { intro = '' } = {}) {
 		const auto = r.rows.filter((x) => x.reject.length);
 		const before = r.rows.filter((x) => !x.reject.length && x.earlier);
 		const hints = r.rows.filter((x) => !x.reject.length && !x.earlier && x.check.length);
-		// reasons a person can give: the criteria only a person can judge, and any criterion the
+		// reasons a person can give: the criteria a person can judge, and any criterion the
 		// screening pointed at without deciding (an animal study or a specimen it was not sure about)
 		const pointed = new Set(hints.flatMap((x) => x.check.map((e) => e.code)));
-		const manual = Object.entries(r.criteria).filter(([code, c]) => !c.auto || pointed.has(code));
+		const manual = Object.entries(r.criteria).filter(([code, c]) => c.hand || pointed.has(code));
 		const ctx = (x) => `${esc(x.preview.interferent)} · ${esc(x.preview.platform)} · ${x.preview.change === null ? 'no numeric change' : esc(x.preview.change) + ' %'} · ${esc(x.preview.citation)}`;
 		const counts = Object.entries(sm.by_criterion).sort((a, b) => b[1] - a[1]);
 		const box = (x, head, why) => `<label class="srow"><input type="checkbox" ${x.reject.length ? 'data-auto' : 'data-earlier'}="${x.row}" ${kept.has(x.row) ? '' : 'checked'}><div><div><strong>Row ${x.row}</strong> · ${head}</div>${why}<div class="ctx">${ctx(x)}</div></div></label>`;
 		const rest = (list, kind, what) => (list.length > shown[kind] ? `<p class="caption">Showing the first ${int(shown[kind])} of ${int(list.length)}; ${what}. <button type="button" class="linklike" data-more="${kind}">Show more</button></p>` : '');
+		// a run that is about true changes of the level altogether, or of which no row passes, is not imported
+		const scoped = [...auto, ...hints].filter((x) => [...x.reject, ...x.check].some((e) => e.code === 'out_of_scope'));
+		const none = sm.rejected >= sm.rows;
+		const aside = isRun && (scoped.length || none);
 		const offline = [r.dois_unreachable ? `${plural(r.dois_unreachable, 'DOI')} could not be checked` : '', r.retractions_unknown ? `for ${plural(r.retractions_unknown, 'article')} it is not known whether it was retracted` : ''].filter(Boolean).join('; ');
 		openSheet(`<p class="caption" style="margin:0">Inclusion screening · nothing is changed yet</p><h2>${esc(r.label)}</h2>
 			${intro ? `<p class="caption">${esc(intro)}</p>` : ''}
@@ -653,8 +658,19 @@ async function screenSheet(target, next, { intro = '' } = {}) {
 			<div class="srows" id="earlier">${before.map((x) => box(x, `rejected ${esc(x.earlier.date || 'earlier')}`, `<div class="why">${esc(x.earlier.reason)}</div>`)).join('')}</div>` : ''}
 			${hints.length ? `<h3>To look at by hand <span class="muted" style="font-weight:400">(kept unless you choose a reason)</span></h3>
 			<div class="srows">${hints.slice(0, shown.hints).map((x) => `<div class="srow"><select data-manual="${x.row}" aria-label="Decision for row ${x.row}"><option value="">Keep</option>${manual.map(([code, c]) => `<option value="${code}" ${manualFor.get(x.row) === code ? 'selected' : ''}>Reject: ${esc(c.title)}</option>`).join('')}</select><div><div><strong>Row ${x.row}</strong></div>${x.check.map((e) => `<div class="why">${esc(e.detail)}</div>`).join('')}<div class="ctx">${ctx(x)}</div></div></div>`).join('')}</div>${rest(hints, 'hints', 'the others are kept')}` : ''}
+			${aside ? `<div class="note" id="aside-note">${none ? 'No row of this run passes the screening.' : `${plural(scoped.length, 'row')} of this run ${scoped.length === 1 ? 'reports' : 'report'}, or may report, a true change of the level in the patient. That is out of scope: the measurement was right.`} “Import nothing” takes the run off the list of waiting runs, until it gets a newer table; its files stay in the archive.</div>` : ''}
 			<label class="check"><input type="checkbox" id="dois" ${r.dois_checked ? 'checked disabled' : ''}> <span id="dois-text">Also ask doi.org whether each DOI exists and Crossref whether the article was retracted (sends only the DOIs)${r.dois_checked ? ` · ${offline || 'all could be checked'}` : ''}</span></label>
-			<div class="sheet-actions">${back ? '<button class="btn" id="back-to-form">Back</button><span style="flex:1"></span>' : ''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Continue…</button></div>`, true);
+			<div class="sheet-actions">${back ? '<button class="btn" id="back-to-form">Back</button><span style="flex:1"></span>' : ''}<button class="btn" data-close>Cancel</button>${aside ? '<button class="btn" id="aside">Import nothing</button>' : ''}<button class="btn primary" id="ok">Continue…</button></div>`, true);
+		if (aside) $('#aside').onclick = async () => {
+			try {
+				await api('/api/set_aside', { path: target.path, out_of_scope: scoped.length > 0 });
+			} catch (e) {
+				return sheetError('This could not be noted', e.message);
+			}
+			closeSheet();
+			refresh();
+			toast('Noted: nothing is imported from this run', async () => { await api('/api/untake', { path: target.path }); refresh(); });
+		};
 		const here = sheetSeq;
 		if (back) $('#back-to-form').onclick = back;
 		for (const el of sheetBody.querySelectorAll('[data-auto], [data-earlier]')) el.onchange = () => { const n = Number(el.dataset.auto || el.dataset.earlier); el.checked ? kept.delete(n) : kept.add(n); };
@@ -688,6 +704,7 @@ async function screenSheet(target, next, { intro = '' } = {}) {
 				const code = manualFor.get(x.row);
 				if (code && r.criteria[code]) rejects.push({ row: x.row, criteria: `${r.criteria[code].no} ${code}`, reason: `${r.criteria[code].title}. ${x.check.map((e) => e.detail).join(' | ')}`, decided: 'manual' });
 			}
+			if (isRun && rejects.length >= sm.rows) return sheetError('No row is left', 'Every row of this run would be rejected, so there is nothing to import. Untick a row to keep it, or choose “Import nothing”.');
 			next(rejects, sm);
 		};
 	};

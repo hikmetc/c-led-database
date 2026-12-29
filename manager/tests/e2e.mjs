@@ -394,6 +394,7 @@ if (mode === 'lists') {
 	};
 	make('alpha', 'alpha cause'); make('beta', 'beta cause');
 	make('partly', 'partly cause', (rows, h) => { rows[2][h.indexOf('Study design appropriate?')] = 'Partly'; });
+	make('truth', 'diet', (rows, h) => { for (const r of rows.slice(1)) r[h.indexOf('Notes')] = 'In vivo drug effect (not in vitro analytical interference)'; });
 	make('none', 'no such cause', (rows) => rows.splice(1));
 	await nav('archive'); await page.click('#reload'); await page.waitForSelector('[data-import*="potassium__partly"]', { timeout: 60000 });
 	ok(/no such cause[^]*Searched, no evidence found/.test(await page.textContent('#main')), 'a search that found nothing is listed as that');
@@ -412,7 +413,18 @@ if (mode === 'lists') {
 	const done = csvRows('potassium_serum/database/potassium_partly_20261221-0900_APS0.4_extraction_table.csv');
 	ok(p.title === 'Done' && done[2][done[0].indexOf('Study design appropriate?')] === 'Partially appropriate', 'with the correction the run is imported, and the corrected value is stored');
 	const h1 = head();
-	await nav('archive'); await page.click('#several'); await page.waitForSelector('[data-pick]', { timeout: 60000 });
+	await nav('archive'); await page.click('[data-import*="potassium__truth"]'); await page.waitForSelector('#cname');
+	await page.fill('#cname', 'Diet'); await page.fill('#concept', 'diet'); await page.click('#ok'); await page.waitForSelector('#aside');
+	ok(/Criterion 10/.test(await page.textContent('#sheet-body')) && /true change of the level|No row of this run passes/.test(await page.textContent('#aside-note')), 'a run about true changes of the level is rejected by criterion 10');
+	await page.click('#ok'); await page.waitForSelector('.sheet-error');
+	ok(/nothing to import/.test(await page.textContent('.sheet-error')), 'with no row left the import does not start');
+	await page.click('#aside'); await page.waitForSelector('#undo');
+	await page.waitForFunction(() => /All rows rejected/.test([...document.querySelectorAll('.item')].find((e) => /truth/.test(e.dataset.words || e.textContent))?.textContent || ''), null, { timeout: 60000 });
+	ok(!(await page.$('[data-import*="potassium__truth"]')) && head() === h1 && clean(), 'Import nothing takes the run off the waiting list and changes no data');
+	await page.click('#undo'); await page.waitForSelector('[data-import*="potassium__truth"]', { timeout: 60000 });
+	await page.click('#several'); await page.waitForFunction(() => /every row is rejected/.test(document.querySelector('#sheet-body')?.textContent || ''), null, { timeout: 60000 });
+	ok(/every row is rejected by an automatic criterion \(out of scope\)/.test(await page.textContent('#sheet-body')), 'importing several runs leaves such a run to the user');
+	await page.waitForSelector('[data-pick]', { timeout: 60000 });
 	for (const el of await page.$$('[data-pick]')) if (!/alpha|beta/.test(await el.evaluate((e) => e.closest('.srow').textContent))) await el.uncheck();
 	await page.click('#ok');
 	p = await plan();

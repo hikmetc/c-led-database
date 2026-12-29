@@ -12,6 +12,10 @@ Rejection criteria (the numbers are the ones used in the documentation)
      8  duplicate             the same result is already present (same source, platform,
                               analyzer, concentrations and values)
      9  bad_identifier        the DOI is malformed, or doi.org does not know it
+    10  out_of_scope          the row itself says that the level in the patient truly changed (a
+                              drug interaction, a physiological effect) and that the measurement
+                              was right. Where it does not say so outright, the row is only
+                              pointed out; a person can give this reason for any row.
     16  retracted             Crossref records a retraction of the article (asked only when the
                               DOIs are checked online)
     17  verdict_inconsistent  the recorded APS verdict contradicts the numeric change (not applied
@@ -26,7 +30,6 @@ Rejection criteria (the numbers are the ones used in the documentation)
   manual - only a person can decide; the screening suggests rows to look at
      4  wrong_analyte         the source did not measure this analyte
      5  wrong_document        the cited file is not the article
-    10  out_of_scope          not analytical interference or pre-analytical error
 
   pointed out - found from the row, decided by a person (never rejected automatically)
     11  comparator_arm        the Interferent cell describes a comparator or control arm, and
@@ -67,7 +70,7 @@ CRITERIA = {
     "wrong_document": dict(no=5, auto=False, title="The cited file is not the article"),
     "duplicate": dict(no=8, auto=True, title="Duplicate of another row"),
     "bad_identifier": dict(no=9, auto=True, title="DOI malformed or unknown to doi.org"),
-    "out_of_scope": dict(no=10, auto=False, title="Out of scope (not analytical interference or pre-analytical error)"),
+    "out_of_scope": dict(no=10, auto=True, hand=True, title="Out of scope (not analytical interference or pre-analytical error)"),
     "comparator_arm": dict(no=11, auto=False, title="A comparator or control arm, not the interferent"),
     "same_result_elsewhere": dict(no=12, auto=False, title="The same measurement stands under another cause"),
     "source_conflict": dict(no=13, auto=False, title="The identifiers of the source disagree"),
@@ -80,7 +83,7 @@ CRITERIA = {
     "modelled_value": dict(no=19, auto=False, title="A simulated or calculated value, not a measurement"),
     "specimen_mismatch": dict(no=22, auto=True, title="The specimen is not the one the analyte is defined for"),
 }
-MANUAL = [k for k, v in CRITERIA.items() if not v["auto"]]
+MANUAL = [k for k, v in CRITERIA.items() if not v["auto"] or v.get("hand")]      # reasons a person can give for any row
 
 DATA_FIELDS = ["Direction of effect", "Percentage change (calculated)", "Percentage change (as reported)",
                "Absolute change (as reported)", "Absolute change (calculated)",
@@ -633,6 +636,14 @@ def screen(rows, analyte, root, exclude_file=None, doi_status=None, concept=None
         calc, rep = TR.percent(r.get("Percentage change (calculated)")), TR.percent(r.get("Percentage change (as reported)"))
         if TR.change_conflict(calc, rep):
             check.append(entry("change_conflict", f"Percentage change is {calc:g} % as calculated and {rep:g} % as reported."))
+
+        # 10: a true change of the level, measured correctly
+        hit = TR.true_change([analyte.get("component")] + (analyte.get("synonyms") or "").split(";"),
+                             *(r.get(c) for c in ("Interferent", "Study method details", "Notes", "Additional sources of bias")))
+        if hit and hit[0] == "says so":
+            reject.append(entry("out_of_scope", f"The row's text says \"{hit[1]}\": the level in the patient truly changed and was measured correctly, so this is not an error of the measurement."))
+        elif hit:
+            check.append(entry("out_of_scope", f"The row's text says \"{hit[1]}\": this may be a true change of the level in the patient, not a wrong result. Reject it if a perfect method would have given the same value."))
 
         # 18 and 19: not a primary measurement
         texts = [r.get(c) for c in ("Study method details", "Notes", "Magnitude of change (verbatim from source)", "Additional sources of bias")]

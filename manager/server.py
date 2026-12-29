@@ -530,6 +530,9 @@ def archive_run(run_dir, hdr, R, left_out, taken):
         item["cause_in_database"] = bool(cause) and cause in R.TABLE_MAP[folder].values() if folder else False
         note = taken.get(os.path.realpath(run_dir))
         if note and item["status"] in ("new", "update") and (not note.get("added") or (dest and os.path.exists(dest))) and note.get("print") == hashlib.sha256(open(src, "rb").read()).hexdigest():
+            if note.get("rejected"):
+                item.update(status="rejected", note=note["rejected"])
+                return item
             item.update(status="imported", note=(f"{note['added']} new row{'s' if note['added'] != 1 else ''} added" if note.get("added") else "nothing new for the database")
                         + (f", {note['left_out']} left out (article already in the database)" if note.get("left_out") else ""))
         return item
@@ -768,7 +771,7 @@ def screening(body):
     unchecked = sum(1 for v in (doi_status or {}).values() if v is None)
     return {"label": label, "aps": info.get("aps_percent"), "aps_note": info.get("aps_note", ""),
             "summary": SC.summary(result), "rows": [r for r in result if r["reject"] or r["check"] or r.get("earlier")],
-            "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"]} for k, v in SC.CRITERIA.items()},
+            "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"], "hand": v.get("hand", not v["auto"])} for k, v in SC.CRITERIA.items()},
             "dois_checked": doi_status is not None, "dois_unreachable": unchecked,
             "retractions_unknown": sum(1 for v in (retracted or {}).values() if v is None)}
 
@@ -810,11 +813,12 @@ def taken_load():
     return t if isinstance(t, dict) else {}
 
 
-def taken_save(path, added, left_out):
-    """Note that what this version of the run's table had to give is in the database. A newer
-    version of the table is a new question."""
+def taken_save(path, added, left_out, rejected=""):
+    """Note that what this version of the run's table had to give is in the database, or, with
+    `rejected` (the reason), that the screening left none of its rows. A newer version of the table is a
+    new question."""
     t = taken_load()
-    t[os.path.realpath(path)] = {"print": source_print(path)[1], "added": added, "left_out": left_out,
+    t[os.path.realpath(path)] = {"print": source_print(path)[1], "added": added, "left_out": left_out, "rejected": rejected,
                                  "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
     os.makedirs(CONFIG_DIR, exist_ok=True)
     json.dump(t, open(TAKEN + ".tmp", "w", encoding="utf-8"), indent=1)
@@ -857,7 +861,7 @@ def _screen_everything():
             if sm["rejected"] or sm["to_check"]:
                 out.append(dict(sm, analyte=folder, component=info["component"], file=file))
     out.sort(key=lambda t: (-t["rejected"], -t["to_check"]))
-    return {"tables": out, "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"]} for k, v in SC.CRITERIA.items()}}
+    return {"tables": out, "criteria": {k: {"no": v["no"], "title": v["title"], "auto": v["auto"], "hand": v.get("hand", not v["auto"])} for k, v in SC.CRITERIA.items()}}
 
 
 RETRACTION = {"running": False, "done": 0, "total": 0}
@@ -1570,6 +1574,11 @@ skills; where a skill says otherwise, these rules win.
   animal study.{specimen}
 - Exclude at screening what is not analytical interference or pre-analytical error for this
   analyte, and articles that have been retracted.
+{SKR.SCOPE_RULE}
+  This holds also when the interferent of this run is known only for such an effect. Then search for
+  its interference with the measurement or the specimen all the same, and when no article shows
+  one, finish the run as one without an eligible article (no extraction table; the report says why).
+  Do not extract true changes because the run asks for this interferent.
 - One row is one measured result of the interferent. Do not write the comparator or control arm
   of a study as a row of its own with a direction; it belongs in the baseline of the rows it is
   compared with. Do not write the same measurement twice.
@@ -3815,6 +3824,13 @@ def import_candidates():
             key = p["interferent_key"]
             cause = next((c for c in p["causes"][p["analyte_folder"]] if c["key"] == key), None)
             sc = screening({"kind": "run", "path": r["path"], "analyte_folder": p["analyte_folder"], "interferent_key": key or p["new_key"], "concept": None if key else (p["concept_guess"] or p["new_key"])})
+            scope = [x["row"] for x in sc["rows"] if any(e["code"] == "out_of_scope" for e in x["reject"] + x["check"])]
+            if scope and any(not x["reject"] for x in sc["rows"] if x["row"] in scope):
+                single.append(dict(name, why=f"{len(scope)} of its {p['rows']} rows may be true changes of the level, not wrong results (criterion 10)"))
+                continue
+            if sc["summary"]["rejected"] >= p["rows"]:
+                single.append(dict(name, why="every row is rejected by an automatic criterion" + (" (out of scope)" if scope else "")))
+                continue
             fit.append(dict(name, table=p["table"], rows=p["rows"], analyte_folder=p["analyte_folder"], interferent_key=key or p["new_key"], new_cause=not key,
                             interferent_name=cause["name"] if cause else p["new_name"], concept=cause["concept"] if cause else p["concept_guess"] or p["new_key"],
                             component=next(a["component"] for a in p["analytes"] if a["folder"] == p["analyte_folder"]), aps=r.get("aps"),
@@ -4087,6 +4103,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, research_view())
             if self.path == "/api/new_rows":
                 return self.send(200, new_rows(body))
+            if self.path == "/api/set_aside":        # the screening leaves no row of this run: nothing is imported
+                _, src, _ = IA.resolve_source(body["path"])
+                n = IA.read_table(src, header())[1]
+                taken_save(body["path"], 0, n, "Out of scope: true changes of the level, not wrong results." if body.get("out_of_scope") else "Every row was rejected at the screening.")
+                return self.send(200, {"ok": True})
             if self.path == "/api/taken":            # nothing of this run is new: do not list it as waiting any more
                 r = new_rows(body)
                 taken_save(body["path"], 0, r["summary"]["rows"])

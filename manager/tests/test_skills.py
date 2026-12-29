@@ -41,6 +41,7 @@ try:
         ok(text.count(S.MARK) == 1 and "animal studies are excluded" in text and "Human specimens only" in text,
            "the rules are added to a skill that does not hold them")
         ok(S.MARK in read(dest, OLD[S.PIPELINE]) and "Pre-check" in read(dest, OLD[S.PIPELINE]), "each skill gets the rules of its own role")
+        ok(all(read(dest, OLD[r]).count(S.SCOPE_MARK) == 1 and S.SCOPE_RULE in read(dest, OLD[r]) for r in S.ROLES), "every skill gets the scope rule")
         install(home, NEW[S.PIPELINE], "new pipeline\n")
         install(home, NEW[S.SCREENING], "new screening\n\n" + S.MARK + "\nrules of the account\n")
         ok(S.current() == OLD, "an incomplete newer set is not used: sets are never mixed")
@@ -50,7 +51,20 @@ try:
         ok(done == [NEW[r] for r in S.ROLES], "the newer set is prepared")
         ok(not os.path.exists(os.path.join(dest, ".claude", "skills", OLD[S.PIPELINE])), "the copy of the other set is not left behind")
         ok(read(dest, NEW[S.SCREENING]).count(S.MARK) == 1 and "rules of the account" in read(dest, NEW[S.SCREENING]),
-           "a skill that already holds the rules is copied as it is")
+           "a skill that already holds the rules does not get them again")
+        ok(S.SCOPE_RULE in read(dest, NEW[S.SCREENING]) and S.patched(NEW[S.SCREENING], read(dest, NEW[S.SCREENING])) == read(dest, NEW[S.SCREENING]),
+           "...but gets the scope rule it does not hold yet, and that once")
+        first = "laboratory-interference-screening-combined"
+        install(home, first, "first version\n")
+        for part, file in (("references", "anti_hallucination.md"), ("scripts", "merge_candidates.py")):
+            d = os.path.join(home, ".claude", "skills", "synced", "acct", first, part)
+            os.makedirs(d)
+            open(os.path.join(d, file), "w").write("shared\n")
+        S.prepare(dest)
+        there = lambda name, *p: os.path.isfile(os.path.join(dest, ".claude", "skills", name, *p))
+        ok(there(NEW[S.SCREENING], "references", "anti_hallucination.md") and there(NEW[S.SCREENING], "scripts", "merge_candidates.py"),
+           "a later version gets the shared files of the first one next to its SKILL.md")
+        ok("first version" not in read(dest, NEW[S.SCREENING]) and not there(NEW[S.EXTRACTION], "references"), "...only those files, and only from its own first version")
         ok(read(dest, NEW[S.EXTRACTION]).count(S.MARK) == 1, "a skill of the newer set without the rules still gets them")
         ok(S.role_of(NEW[S.EXTRACTION]) == S.EXTRACTION and S.role_of("something-else") is None, "a name is matched to its role")
         ok(len({name for s in S.SETS for name in s.values()}) == 6, "no name belongs to two sets")

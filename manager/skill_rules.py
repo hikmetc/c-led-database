@@ -24,6 +24,59 @@ SETS = (
 )
 ROLES = (PIPELINE, SCREENING, EXTRACTION)
 MARK = "<!-- inclusion rules of the EFLM Laboratory Error Database, added by its manager -->"
+# a mark of its own: the newest skills of the account hold the rules above, but not this one yet
+SCOPE_MARK = "<!-- scope rule of the EFLM Laboratory Error Database, added by its manager -->"
+
+# The scope, in one wording for everything that searches or extracts: the skills, the instructions of
+# a research session (server.py) and of a literature screening (discovery.py).
+SCOPE_RULE = """- A true change of the level is out of scope (criterion 10). The database holds causes of a WRONG
+  RESULT: the reported value differs from the true value in the patient at the time of sampling. When
+  something really changes the level in the patient's blood and the laboratory measures that changed
+  level correctly, there is no error, however large the change is. Out of scope for that reason: drug-drug
+  interactions, effects of a drug, a diet, a fluid or a hormone on absorption, distribution,
+  metabolism or clearance, physiological and biological variation (menstrual cycle, exercise,
+  posture, body temperature), the effect of a disease or a treatment, an overdose or a poisoning. Examples:
+  a thiazide, an ACE inhibitor, a low-salt diet or tirzepatide that raises the serum lithium;
+  alcohol that raises the lactate; a clinical infusion of lactated Ringer's solution that raises the
+  circulating lactate; a herb that changes the clearance of digoxin.
+- In scope stay (a) analytical interference, also when the interfering drug, metabolite or antibody
+  was given to or formed in the patient, as long as it disturbs the assay (canrenone in a digoxin
+  immunoassay, daptomycin in a prothrombin time reagent, hydroxocobalamin in CO-oximetry); and
+  (b) errors of collection and handling, also when they change the level in the specimen itself (wrong
+  sampling time after a dose, tourniquet and fist clenching, a sample drawn from or above an infusion
+  line, hemolysis, wrong tube, delay, storage temperature).
+- The test for every article and every row: would a perfect method on a correctly collected and
+  handled specimen have given the same changed value? If yes, it is a true change: leave it out. If the
+  article does not settle whether the assay or the patient changed, keep it and say so in Notes."""
+
+SCOPE = {
+    SCREENING: f"""
+## Scope rule of the database (it overrides the text above where it differs)
+
+{SCOPE_RULE}
+- Exclude such records with the reason "out of scope", also when the interferent asked for is
+  known only for such an effect. Search for its interference with the measurement all the same; if there
+  is none, the shortlist is empty, and that is a complete and correct result.
+""",
+    EXTRACTION: f"""
+## Scope rule of the database (it overrides the text above where it differs)
+
+{SCOPE_RULE}
+- Do not write a row for a true change, not even with a remark in Notes that it is no assay
+  interference: a row that needs this remark does not belong in the table. An article that holds nothing
+  else gives no row; name it in the extraction summary with the reason "out of scope".
+""",
+    PIPELINE: f"""
+## Scope rule of the database (it overrides the text above where it differs)
+
+{SCOPE_RULE}
+- Pass this rule to the screening and to the extraction. It holds also when the analyte and the
+  interferent asked for are a known drug interaction or physiological effect: the question is then
+  only whether the interferent disturbs the measurement or the specimen. When no article shows that,
+  finish the run as one without an eligible article, and say in the report that the known effect is
+  a true change of the level and therefore out of scope.
+""",
+}
 
 RULES = {
     SCREENING: """
@@ -159,14 +212,33 @@ def session_name(name):
 
 
 def patched(name, text):
-    """The skill's text with the database's rules added (once)."""
-    if MARK in text:
-        return text
+    """The skill's text with the database's rules added (each once)."""
     role = role_of(name)
+    if MARK not in text:
+        text = with_rules(role, text)
+    return text if SCOPE_MARK in text else text.rstrip() + "\n\n" + SCOPE_MARK + "\n" + SCOPE[role].strip() + "\n"
+
+
+def with_rules(role, text):
     if role == SCREENING:
         # the one sentence of the skill that says the opposite of the database
         text = re.sub(r"in human or animal(\s+)blood/specimens", r"in human\1blood/specimens (animal studies are excluded)", text)
     return text.rstrip() + "\n\n" + MARK + "\n" + RULES[role].strip() + "\n"
+
+
+SHARED = ("references", "scripts", "assets")
+
+
+def shared_files(name):
+    """The folder with the reference files and scripts a skill reads. The later versions of the
+    screening and the extraction skill hold only their SKILL.md and use the files of the first version,
+    which they look for next to themselves and then in places a session of the manager does not
+    have. None when the skill has its own files, or when the first version is not on this Mac."""
+    src, first = find_skill(name), re.sub(r"-v\d+$", "", name)
+    if not src or first == name or os.path.isdir(os.path.join(src, "references")):
+        return None
+    found = find_skill(first)
+    return found if found and os.path.isdir(os.path.join(found, "references")) else None
 
 
 def prepare(dest):
@@ -190,6 +262,10 @@ def prepare(dest):
         path = os.path.join(out, "SKILL.md")
         text = open(path, encoding="utf-8").read()
         open(path, "w", encoding="utf-8").write(patched(name, text))
+        shared = shared_files(name)
+        for part in SHARED if shared else ():
+            if os.path.isdir(os.path.join(shared, part)) and not os.path.exists(os.path.join(out, part)):
+                shutil.copytree(os.path.join(shared, part), os.path.join(out, part), ignore=shutil.ignore_patterns(".DS_Store", "__pycache__"))
         done.append(name)
     return done
 

@@ -162,6 +162,23 @@ with tempfile.TemporaryDirectory() as root:
     res = S.screen([dict(same, **{"Final analyte concentration": "58.0 %"})], analyte, root, exclude_file="new_cause.csv")[0]
     check("...and so is another final value", nos(res), [])
 
+# criterion 10: a true change of the level is no error of the measurement
+lith = {"folder": "lithium_blood", "component": "Lithium", "prefix": "li", "synonyms": "Li", "aps_percent": 15.0, "system": "Serum or plasma"}
+ten = lambda r, a=analyte: (10 in nos(S.screen([dict(ok_row, **r)], a, "/nonexistent")[0], "reject"), 10 in nos(S.screen([dict(ok_row, **r)], a, "/nonexistent")[0]))
+for what, r, want in (
+        ("a row that calls itself an in vivo drug effect is rejected", {"Notes": "in vivo drug effect (not in vitro analytical interference)"}, (True, False)),
+        ("...or says that the true level rises", {"Notes": "The diuretic raises the true serum lithium concentration; it is not an interference with the lithium assay."}, (True, False)),
+        ("...or that a circulating level is no specimen contamination", {"Study method details": "In vivo infusion effect, not specimen contamination"}, (True, False)),
+        ("...or that a poisoning is a true metabolic acidosis", {"Notes": "a true metabolic acidosis, not a measurement artifact"}, (True, False)),
+        ("a spiking experiment is not, whatever its authors call the mechanism", {"Study method details": "Pools spiked with bilirubin", "Notes": "a biological interference rather than an analytical interference"}, (False, False)),
+        ("a drug given to the patient that disturbs the assay is in scope", {"Study method details": "In vivo: serum of patients given canrenone, digoxin immunoassay", "Notes": "canrenone cross-reacts"}, (False, False)),
+        ("a confounded clinical row is pointed out only", {"Notes": "Clinical series, not an analytical interference experiment"}, (False, True))):
+    check(what + " (criterion 10)", ten(r), want)
+check("patients on the analyte as a drug, with no word about assay or specimen, are pointed out",
+      ten({"Interferent": "ACE inhibitors (lisinopril)", "Study method details": "Inpatient case report; lithium carbonate 900 mg/day, lisinopril added"}, lith), (False, True))
+check("...but not when the study is about the tube", ten({"Interferent": "Clot activator", "Study method details": "Patients on lithium carbonate 900 mg/day; blood drawn into two tubes"}, lith), (False, False))
+check("a person can give criterion 10 as the reason for any row", "out_of_scope" in S.MANUAL, True)
+
 check("every criterion has its own number", len({c["no"] for c in S.CRITERIA.values()}), len(S.CRITERIA))
 check("the criteria a person decides are never applied automatically",
       [k for k in ("comparator_arm", "same_result_elsewhere", "source_conflict", "direction_conflict", "change_conflict", "secondary_source", "modelled_value") if S.CRITERIA[k]["auto"]], [])
