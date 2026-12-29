@@ -2,6 +2,7 @@ interferent_id,interferent,concept,evidence_rows
 li.blood_sampling_time_after_dose,Blood sampling time after dose,blood_sampling_time,87
 li.hemolysis_hemoglobin,Hemolysis / hemoglobin,hemolysis,17
 li.lithium_heparin_blood_collection_tube,Lithium heparin blood collection tube,lithium_heparin_blood_collection_tube,13
+li.nsaids,NSAIDs,nsaids,4
 li.sodium_heparin_tube,Sodium heparin tube,sodium_heparin_tube,1
 li.storage_of_separated_serum_or_plasma,Storage of separated serum or plasma,storage_of_separated_serum_or_plasma,67
 li.whole_blood_instead_of_serum_or_plasma,Whole blood instead of serum or plasma,whole_blood_instead_of_serum_or_plasma,18
