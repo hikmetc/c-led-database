@@ -169,6 +169,7 @@ for what, r, want in (
         ("a row that calls itself an in vivo drug effect is rejected", {"Notes": "in vivo drug effect (not in vitro analytical interference)"}, (True, False)),
         ("...or says that the true level rises", {"Notes": "The diuretic raises the true serum lithium concentration; it is not an interference with the lithium assay."}, (True, False)),
         ("an infused fluid stays in scope, also when the line was cleared", {"Interferent": "Intravenous fluid infusion (lactated Ringer's, in vivo)", "Notes": "In vivo infusion effect, not specimen contamination"}, (False, False)),
+        ("what the authors only argue is pointed out", {"Notes": "in vivo; authors argue this is a true elevation rather than assay interference"}, (False, True)),
         ("...but an infused drug that changes the level does not", {"Interferent": "Insulin infusion", "Notes": "in vivo drug effect, not an assay interference"}, (True, False)),
         ("...or that a poisoning is a true metabolic acidosis", {"Notes": "a true metabolic acidosis, not a measurement artifact"}, (True, False)),
         ("a spiking experiment is not, whatever its authors call the mechanism", {"Study method details": "Pools spiked with bilirubin", "Notes": "a biological interference rather than an analytical interference"}, (False, False)),

@@ -310,6 +310,8 @@ _ABOUT_THE_ASSAY = re.compile(
 _IN_PATIENTS = re.compile(r"(?i)\bcase (?:report|study|series)|\bhuman cases?\b|cohort|\btrial\b|\bin vivo\b|volunteers|balance study|cross-?over|\bpatients?\b|\binpatients?\b")
 
 
+_OPINION = re.compile(r"(?i)\bauthors?\s+(?:argue|consider|believe|interpret|conclude|suggest)")
+
 # fluids and electrolytes given by vein change the result of a sample taken meanwhile or soon after:
 # that is an error of sampling the database is about, also when the sample was not drawn from the line
 _INFUSED_FLUID = re.compile(r"(?i)^(?=.*(?:infus|intravenous|\bIV\b))(?=.*(?:fluid|crystalloid|saline|ringer|electrolyte|dextrose|glucose solution|potassium chloride|magnesium sul))")
@@ -327,8 +329,8 @@ def true_change(names, interferent, *texts):
     m = _TRUE_CHANGE.search(text)
     if not m and not _ADDED.search(text) and _IN_THE_BODY.search(text):
         m = _NOT_AN_ERROR.search(text)
-    if m:
-        return "says so", m.group(0)
+    if m:                                            # an opinion of the authors does not settle it
+        return ("perhaps" if _OPINION.search(text) else "says so"), m.group(0)
     m = _PERHAPS_TRUE.search(text)
     names = [re.escape(n.strip()) for n in names if n and len(n.strip()) > 3]
     if not m and names and _IN_PATIENTS.search(text) and not _ABOUT_THE_ASSAY.search(text):
