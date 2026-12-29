@@ -903,6 +903,7 @@ lactate_blood_plasma,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extrac
 lithium_plasma_serum,lithium_aspirin_20261228-1132_APS15_extraction_table.csv,Acetylsalicylic acid (aspirin),li.aspirin,1
 lithium_plasma_serum,lithium_aspirin_20261228-1132_APS15_extraction_table.csv,Salicylate (primary active metabolite of aspirin),li.aspirin,1
 lithium_plasma_serum,lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv,Blood sampling time after dose,li.blood_sampling_time_after_dose,87
+lithium_plasma_serum,lithium_calcium_20261227-1602_APS15_extraction_table.csv,Calcium,li.calcium,10
 lithium_plasma_serum,lithium_delayed-separation-storage-of-clotted-bl_20261227-1501_APS15_extraction_table.csv,Delayed separation / storage of clotted blood,li.delayed_separation_storage_of_clotted_blood,44
 lithium_plasma_serum,lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv,Hematocrit / red cells,li.hematocrit_red_cells,15
 lithium_plasma_serum,lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv,Hematocrit / red cells (mechanical red cell lysis),li.hematocrit_red_cells,3

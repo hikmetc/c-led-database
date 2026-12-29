@@ -99,6 +99,7 @@ lactate_blood_plasma,Lactate,lactate_uric-acid_20261225-2254_APS12_extraction_ta
 lactate_blood_plasma,Lactate,lactate_venous-stasis-tourniquet_20261221-1151_APS12_extraction_table.csv,lac.venous_stasis_tourniquet,Venous stasis (tourniquet),10
 lithium_plasma_serum,Lithium,lithium_aspirin_20261228-1132_APS15_extraction_table.csv,li.aspirin,Aspirin,2
 lithium_plasma_serum,Lithium,lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv,li.blood_sampling_time_after_dose,Blood sampling time after dose,87
+lithium_plasma_serum,Lithium,lithium_calcium_20261227-1602_APS15_extraction_table.csv,li.calcium,Calcium,10
 lithium_plasma_serum,Lithium,lithium_delayed-separation-storage-of-clotted-bl_20261227-1501_APS15_extraction_table.csv,li.delayed_separation_storage_of_clotted_blood,Delayed separation / storage of clotted blood,44
 lithium_plasma_serum,Lithium,lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv,li.hematocrit_red_cells,Hematocrit / red cells,45
 lithium_plasma_serum,Lithium,lithium_hemolysis-hemoglobin_20261227-1554_APS15_extraction_table.csv,li.hemolysis_hemoglobin,Hemolysis / hemoglobin,17

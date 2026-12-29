@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 15 |
-| Evidence tables | 15 |
-| Evidence rows | 344 |
-| Rows with a numeric percent change (plottable) | 248 |
+| Interference causes | 16 |
+| Evidence tables | 16 |
+| Evidence rows | 354 |
+| Rows with a numeric percent change (plottable) | 250 |
 | Rows exceeding the 15.0% APS | 86 |
-| Rows within the 15.0% APS | 162 |
-| Rows that cannot be judged against it | 96 |
-| Rows with a DOI | 137 |
+| Rows within the 15.0% APS | 164 |
+| Rows that cannot be judged against it | 104 |
+| Rows with a DOI | 138 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -42,6 +42,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `li.sodium` | Sodium | `sodium` | 15 |
 | `li.lithium_heparin_blood_collection_tube` | Lithium heparin blood collection tube | `lithium_heparin_blood_collection_tube` | 13 |
 | `li.icterus_bilirubin` | Icterus / bilirubin | `bilirubin` | 11 |
+| `li.calcium` | Calcium | `calcium` | 10 |
 | `li.magnesium` | Magnesium | `magnesium` | 10 |
 | `li.lipemia_triglycerides` | Lipemia / triglycerides | `lipemia` | 9 |
 | `li.nsaids` | NSAIDs | `nsaids` | 4 |
@@ -52,6 +53,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 15 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 16 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

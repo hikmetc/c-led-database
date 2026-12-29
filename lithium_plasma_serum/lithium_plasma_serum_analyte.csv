@@ -1,2 +1,2 @@
 analyte_id,analyte_folder,component,system,kind_of_property,unit,aps_percent,aps_type,aps_kind,aps_absolute,aps_absolute_unit,abs_unit,aps_note,synonyms,variant_label,interferent_count,evidence_tables,evidence_rows
-li,lithium_plasma_serum,Lithium,"serum, plasma or blood",Substance concentration,mmol/L,15.0,"allowable bias (relative), user-selected",percent,,,mmol/L,,,,15,15,344
+li,lithium_plasma_serum,Lithium,"serum, plasma or blood",Substance concentration,mmol/L,15.0,"allowable bias (relative), user-selected",percent,,,mmol/L,,,,16,16,354
