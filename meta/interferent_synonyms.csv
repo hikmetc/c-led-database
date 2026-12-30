@@ -905,6 +905,25 @@ lithium_plasma_serum,lithium_aspirin_20261228-1132_APS15_extraction_table.csv,Sa
 lithium_plasma_serum,lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv,Blood sampling time after dose,li.blood_sampling_time_after_dose,87
 lithium_plasma_serum,lithium_calcium_20261227-1602_APS15_extraction_table.csv,Calcium,li.calcium,10
 lithium_plasma_serum,lithium_delayed-separation-storage-of-clotted-bl_20261227-1501_APS15_extraction_table.csv,Delayed separation / storage of clotted blood,li.delayed_separation_storage_of_clotted_blood,44
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix,li.dried_blood_spot_matrix,6
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix (capillary whole blood),li.dried_blood_spot_matrix,1
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried blood spot matrix (haematocrit effect, Hct 25%)",li.dried_blood_spot_matrix,3
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried blood spot matrix (haematocrit effect, Hct 45%)",li.dried_blood_spot_matrix,3
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried blood spot matrix (haematocrit effect, Hct 55%)",li.dried_blood_spot_matrix,3
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix (incomplete elution from the card),li.dried_blood_spot_matrix,1
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix (incomplete extraction),li.dried_blood_spot_matrix,3
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried blood spot matrix (qDBS card, plasma applied)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried blood spot matrix (spotted volume effect, 30 µL)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried blood spot matrix (spotted volume effect, 40 µL)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried blood spot matrix (spotted volume effect, 60 µL)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried plasma spot matrix,li.dried_blood_spot_matrix,7
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried plasma spot matrix (applied volume effect, 160 µL)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried plasma spot matrix (applied volume effect, 240 µL)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried plasma spot matrix (capillary plasma),li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried plasma spot matrix (haematocrit effect, Hct 30%)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,"Dried plasma spot matrix (haematocrit effect, Hct 50%)",li.dried_blood_spot_matrix,2
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried plasma spot matrix (incomplete extraction),li.dried_blood_spot_matrix,4
+lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried serum spot matrix,li.dried_blood_spot_matrix,2
 lithium_plasma_serum,lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv,Hematocrit / red cells,li.hematocrit_red_cells,15
 lithium_plasma_serum,lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv,Hematocrit / red cells (mechanical red cell lysis),li.hematocrit_red_cells,3
 lithium_plasma_serum,lithium_hematocrit-red-cells_20261228-1353_APS15_extraction_table.csv,Hematocrit / red cells (serum left on cells before centrifugation),li.hematocrit_red_cells,12

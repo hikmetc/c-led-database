@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 16 |
-| Evidence tables | 16 |
-| Evidence rows | 354 |
-| Rows with a numeric percent change (plottable) | 250 |
+| Interference causes | 17 |
+| Evidence tables | 17 |
+| Evidence rows | 405 |
+| Rows with a numeric percent change (plottable) | 256 |
 | Rows exceeding the 15.0% APS | 86 |
-| Rows within the 15.0% APS | 164 |
-| Rows that cannot be judged against it | 104 |
-| Rows with a DOI | 138 |
+| Rows within the 15.0% APS | 170 |
+| Rows that cannot be judged against it | 149 |
+| Rows with a DOI | 189 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -35,6 +35,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `li.blood_sampling_time_after_dose` | Blood sampling time after dose | `blood_sampling_time` | 87 |
 | `li.storage_of_separated_serum_or_plasma` | Storage of separated serum or plasma | `storage_of_separated_serum_or_plasma` | 67 |
+| `li.dried_blood_spot_matrix` | Dried blood spot matrix | `dried_blood_spot_matrix` | 51 |
 | `li.hematocrit_red_cells` | Hematocrit / red cells | `red_cells` | 45 |
 | `li.delayed_separation_storage_of_clotted_blood` | Delayed separation / storage of clotted blood | `delayed_separation_storage_of_clotted_blood` | 44 |
 | `li.whole_blood_instead_of_serum_or_plasma` | Whole blood instead of serum or plasma | `whole_blood_instead_of_serum_or_plasma` | 18 |
@@ -53,6 +54,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 16 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 17 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
