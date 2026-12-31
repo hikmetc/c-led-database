@@ -302,6 +302,7 @@ CANON = {
  "chloride_sodium_chloride_matrix": ("Chloride / sodium chloride matrix", "sodium_chloride_matrix"),
  "potassium": ("Potassium", "potassium"),
  "underfilling_of_lithium_heparin_tubes": ("Underfilling of lithium heparin tubes", "underfilling_of_lithium_heparin_tubes"),
+ "clot_activator_silicone_surfactant_in_collection_tubes": ("Clot activator / silicone surfactant in collection tubes", "clot_activator_silicone_surfactant_in_collection_tubes"),
 },
 }
 
@@ -533,6 +534,7 @@ TABLE_MAP = {
  "lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv": "chloride_sodium_chloride_matrix",
  "lithium_potassium_20261227-1603_APS15_extraction_table.csv": "potassium",
  "lithium_underfilling-of-lithium-heparin-tubes_20261227-1423_APS15_extraction_table.csv": "underfilling_of_lithium_heparin_tubes",
+ "lithium_clot-activator-silicone-surfactant-in-co_20261227-1420_APS15_extraction_table.csv": "clot_activator_silicone_surfactant_in_collection_tubes",
 },
 }
 

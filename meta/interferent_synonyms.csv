@@ -907,6 +907,9 @@ lithium_plasma_serum,lithium_calcium_20261227-1602_APS15_extraction_table.csv,Ca
 lithium_plasma_serum,lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv,Chlorine from perchloric acid (HClO4) used as protein precipitant,li.chloride_sodium_chloride_matrix,1
 lithium_plasma_serum,lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv,Chlorine from trichloroacetic acid (TCA) used as protein precipitant,li.chloride_sodium_chloride_matrix,1
 lithium_plasma_serum,lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv,Sodium chloride (NaCl),li.chloride_sodium_chloride_matrix,8
+lithium_plasma_serum,lithium_clot-activator-silicone-surfactant-in-co_20261227-1420_APS15_extraction_table.csv,Clot activator (silica powder alone),li.clot_activator_silicone_surfactant_in_collection_tubes,1
+lithium_plasma_serum,lithium_clot-activator-silicone-surfactant-in-co_20261227-1420_APS15_extraction_table.csv,Clot activator / silicone surfactant in collection tubes,li.clot_activator_silicone_surfactant_in_collection_tubes,53
+lithium_plasma_serum,lithium_clot-activator-silicone-surfactant-in-co_20261227-1420_APS15_extraction_table.csv,Silicone coating (Sigmacote siliconizing agent),li.clot_activator_silicone_surfactant_in_collection_tubes,1
 lithium_plasma_serum,lithium_delayed-separation-storage-of-clotted-bl_20261227-1501_APS15_extraction_table.csv,Delayed separation / storage of clotted blood,li.delayed_separation_storage_of_clotted_blood,44
 lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix,li.dried_blood_spot_matrix,6
 lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix (capillary whole blood),li.dried_blood_spot_matrix,1

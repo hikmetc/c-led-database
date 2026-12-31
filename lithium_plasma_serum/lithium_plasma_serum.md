@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 20 |
-| Evidence tables | 20 |
-| Evidence rows | 440 |
-| Rows with a numeric percent change (plottable) | 274 |
-| Rows exceeding the 15.0% APS | 94 |
-| Rows within the 15.0% APS | 180 |
-| Rows that cannot be judged against it | 166 |
-| Rows with a DOI | 193 |
+| Interference causes | 21 |
+| Evidence tables | 21 |
+| Evidence rows | 495 |
+| Rows with a numeric percent change (plottable) | 297 |
+| Rows exceeding the 15.0% APS | 113 |
+| Rows within the 15.0% APS | 184 |
+| Rows that cannot be judged against it | 198 |
+| Rows with a DOI | 197 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -35,6 +35,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `li.blood_sampling_time_after_dose` | Blood sampling time after dose | `blood_sampling_time` | 87 |
 | `li.storage_of_separated_serum_or_plasma` | Storage of separated serum or plasma | `storage_of_separated_serum_or_plasma` | 67 |
+| `li.clot_activator_silicone_surfactant_in_collection_tubes` | Clot activator / silicone surfactant in collection tubes | `clot_activator_silicone_surfactant_in_collection_tubes` | 55 |
 | `li.dried_blood_spot_matrix` | Dried blood spot matrix | `dried_blood_spot_matrix` | 51 |
 | `li.hematocrit_red_cells` | Hematocrit / red cells | `red_cells` | 45 |
 | `li.delayed_separation_storage_of_clotted_blood` | Delayed separation / storage of clotted blood | `delayed_separation_storage_of_clotted_blood` | 44 |
@@ -57,6 +58,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 20 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 21 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
