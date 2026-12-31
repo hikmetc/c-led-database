@@ -4,6 +4,7 @@ lac.ascorbic_acid_sodium_ascorbate,Ascorbic acid (sodium ascorbate),ascorbic_aci
 lac.beta_hydroxybutyrate,Beta-hydroxybutyrate,beta_hydroxybutyrate,4
 lac.bilirubin_icterus,Bilirubin (icterus),bilirubin,27
 lac.collection_tube_and_anticoagulant,Collection tube and anticoagulant,collection_tube,68
+lac.creatinine,Creatinine,creatinine,3
 lac.delayed_sample_processing_and_room_temperature_storage,Delayed sample processing and room-temperature storage,delayed_analysis,399
 lac.eltrombopag,Eltrombopag,drug_interference,1
 lac.ethanol,Ethanol,ethanol,1

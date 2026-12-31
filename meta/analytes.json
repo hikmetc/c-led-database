@@ -75,9 +75,9 @@
     "aps_note": "https://biologicalvariation.eu/api/search/by_analyte?format=html&query=lac",
     "synonyms": "",
     "variant_label": "",
-    "interferent_count": 35,
-    "evidence_tables": 35,
-    "evidence_rows": 848
+    "interferent_count": 36,
+    "evidence_tables": 36,
+    "evidence_rows": 851
   },
   {
     "analyte_id": "li",

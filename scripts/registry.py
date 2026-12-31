@@ -280,6 +280,7 @@ CANON = {
  "glyoxylic_acid_glyoxylate": ("Glyoxylic acid (glyoxylate)", "glyoxylic_acid"),
  "glycolate_glycolic_acid": ("Glycolate (glycolic acid)", "glycolic_acid"),
  "sample_ph": ("Sample pH", "sample_ph"),
+ "creatinine": ("Creatinine", "creatinine"),
 },
 "lithium_plasma_serum": {
  "blood_sampling_time_after_dose": ("Blood sampling time after dose", "blood_sampling_time"),
@@ -513,6 +514,7 @@ TABLE_MAP = {
  "lactate_glyoxylic-acid-glyoxylate_20261225-2202_APS12_extraction_table.csv": "glyoxylic_acid_glyoxylate",
  "lactate_glycolate-glycolic-acid_20261225-2201_APS12_extraction_table.csv": "glycolate_glycolic_acid",
  "lactate_sample-ph_20261225-2254_APS12_extraction_table.csv": "sample_ph",
+ "lactate_creatinine_20261224-1348_APS12_extraction_table.csv": "creatinine",
 },
 "lithium_plasma_serum": {
  "lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv": "blood_sampling_time_after_dose",
