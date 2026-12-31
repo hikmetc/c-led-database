@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 18 |
-| Evidence tables | 18 |
-| Evidence rows | 415 |
-| Rows with a numeric percent change (plottable) | 260 |
+| Interference causes | 19 |
+| Evidence tables | 19 |
+| Evidence rows | 431 |
+| Rows with a numeric percent change (plottable) | 266 |
 | Rows exceeding the 15.0% APS | 86 |
-| Rows within the 15.0% APS | 174 |
-| Rows that cannot be judged against it | 155 |
-| Rows with a DOI | 191 |
+| Rows within the 15.0% APS | 180 |
+| Rows that cannot be judged against it | 165 |
+| Rows with a DOI | 193 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -40,6 +40,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `li.delayed_separation_storage_of_clotted_blood` | Delayed separation / storage of clotted blood | `delayed_separation_storage_of_clotted_blood` | 44 |
 | `li.whole_blood_instead_of_serum_or_plasma` | Whole blood instead of serum or plasma | `whole_blood_instead_of_serum_or_plasma` | 18 |
 | `li.hemolysis_hemoglobin` | Hemolysis / hemoglobin | `hemolysis` | 17 |
+| `li.potassium` | Potassium | `potassium` | 16 |
 | `li.sodium` | Sodium | `sodium` | 15 |
 | `li.lithium_heparin_blood_collection_tube` | Lithium heparin blood collection tube | `lithium_heparin_blood_collection_tube` | 13 |
 | `li.icterus_bilirubin` | Icterus / bilirubin | `bilirubin` | 11 |
@@ -55,6 +56,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 18 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 19 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

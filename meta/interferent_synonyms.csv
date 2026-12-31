@@ -945,6 +945,7 @@ lithium_plasma_serum,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,Ace
 lithium_plasma_serum,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,Ibuprofen,li.nsaids,1
 lithium_plasma_serum,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,Salicylic acid,li.nsaids,1
 lithium_plasma_serum,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,Sodium salicylate,li.nsaids,1
+lithium_plasma_serum,lithium_potassium_20261227-1603_APS15_extraction_table.csv,Potassium,li.potassium,16
 lithium_plasma_serum,lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv,Sodium heparin tube,li.sodium_heparin_tube,1
 lithium_plasma_serum,lithium_sodium_20261227-1613_APS15_extraction_table.csv,Sodium,li.sodium,15
 lithium_plasma_serum,lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv,Storage of separated serum or plasma,li.storage_of_separated_serum_or_plasma,67

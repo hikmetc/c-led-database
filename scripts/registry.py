@@ -300,6 +300,7 @@ CANON = {
  "calcium": ("Calcium", "calcium"),
  "dried_blood_spot_matrix": ("Dried blood spot matrix", "dried_blood_spot_matrix"),
  "chloride_sodium_chloride_matrix": ("Chloride / sodium chloride matrix", "sodium_chloride_matrix"),
+ "potassium": ("Potassium", "potassium"),
 },
 }
 
@@ -529,6 +530,7 @@ TABLE_MAP = {
  "lithium_calcium_20261227-1602_APS15_extraction_table.csv": "calcium",
  "lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv": "dried_blood_spot_matrix",
  "lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv": "chloride_sodium_chloride_matrix",
+ "lithium_potassium_20261227-1603_APS15_extraction_table.csv": "potassium",
 },
 }
 

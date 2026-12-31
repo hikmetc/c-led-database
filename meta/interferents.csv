@@ -127,6 +127,7 @@ li.lipemia_triglycerides,lithium_plasma_serum,lipemia_triglycerides,Lipemia / tr
 li.lithium_heparin_blood_collection_tube,lithium_plasma_serum,lithium_heparin_blood_collection_tube,Lithium heparin blood collection tube,lithium_heparin_blood_collection_tube,13,1
 li.magnesium,lithium_plasma_serum,magnesium,Magnesium,magnesium,10,1
 li.nsaids,lithium_plasma_serum,nsaids,NSAIDs,nsaids,4,4
+li.potassium,lithium_plasma_serum,potassium,Potassium,potassium,16,1
 li.sodium,lithium_plasma_serum,sodium,Sodium,sodium,15,1
 li.sodium_heparin_tube,lithium_plasma_serum,sodium_heparin_tube,Sodium heparin tube,sodium_heparin_tube,1,1
 li.storage_of_separated_serum_or_plasma,lithium_plasma_serum,storage_of_separated_serum_or_plasma,Storage of separated serum or plasma,storage_of_separated_serum_or_plasma,67,1
