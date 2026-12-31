@@ -9,11 +9,11 @@
 | | |
 |---|---|
 | Analytes | 11 |
-| Interference causes | 216 |
-| Evidence tables (CSV) | 197 |
-| Evidence rows | 13,217 |
+| Interference causes | 215 |
+| Evidence tables (CSV) | 196 |
+| Evidence rows | 13,214 |
 | Rows with a numeric effect size | 7,489 |
-| Distinct references | 1,028 |
+| Distinct references | 1,026 |
 | Rows with a DOI or PubMed ID | 8,324 |
 
 ## Analytes
@@ -23,7 +23,7 @@
 | `carboxyhemoglobin_blood` | Carboxyhemoglobin | Blood | % of total haemoglobin | 1.0% | 27 | 20 | 1,941 |
 | `digoxin_serum` | Digoxin | Serum, plasma or whole blood | ng/mL (nmol/L) | 3.0% | 28 | 24 | 4,152 |
 | `inr_plasma` | International Normalized Ratio (prothrombin time) | Plasma or blood | ratio (INR); s (PT) | 2.0% | 24 | 19 | 3,651 |
-| `lactate_blood_plasma` | Lactate | plasma, blood | mmol/L | 12.0% | 36 | 36 | 851 |
+| `lactate_blood_plasma` | Lactate | plasma, blood | mmol/L | 12.0% | 35 | 35 | 848 |
 | `lithium_plasma_serum` | Lithium | serum, plasma or blood | mmol/L | 15.0% | 23 | 23 | 560 |
 | `oxygen_saturation_blood` | oxygen saturation (blood) | Blood | % | 1.5% | 23 | 23 | 268 |
 | `pco2_blood` | Carbon dioxide partial pressure | Blood | mmHg (kPa) | 2.7% | 9 | 8 | 135 |
@@ -123,7 +123,7 @@ The site publishes only the **web deploy set**: `build/parquet/` plus `analytes.
 - **Direction against sign.** `sign_conflict` is true where the stated direction and the sign of the percent change contradict each other. Neither is corrected; leave those rows out of anything that reads the sign or the direction, and say how many you left out.
 - **Search.** Match the user's words against `interferent_canonical`, `interferent_verbatim`, `platform`, `analyzer` and `sample_type` in `slim_all.parquet`; search the long verbatim text in `detail/` only for the analyte in view.
 - **Custom APS.** Each row carries `pct_change` (percent, signed) and the analyte's `aps_percent`, plus `exceeds_aps` precomputed for the selected APS. To honour a user-supplied APS, recompute `abs(pct_change) > user_aps` client-side. A row whose `pct_change` is null cannot be judged against any APS; do not substitute the `aps_verdict` string, which is the wording of the extraction and not a calculation. For an absolute APS, compare `abs(abs_change_std)` with it: that column holds the change in the analyte's reporting unit (`abs_unit_std`), converted where the conversion is exact; `abs_change` and `abs_unit` keep the value as read from the source.
-- **Charts.** Only 7,489 of 13,217 rows (56%) carry a numeric effect size, because many sources report an effect only in words or only in absolute units. Use the `plottable` flag to decide whether to draw: render a chart from the plottable subset and show the remainder as an evidence list. Never treat a missing value as zero.
+- **Charts.** Only 7,489 of 13,214 rows (56%) carry a numeric effect size, because many sources report an effect only in words or only in absolute units. Use the `plottable` flag to decide whether to draw: render a chart from the plottable subset and show the remainder as an evidence list. Never treat a missing value as zero.
 - **Column names.** Parquet uses snake_case; `meta/data_dictionary.csv` gives the `parquet_column` of every source column.
 
 ## Reference coverage
@@ -132,7 +132,7 @@ The site publishes only the **web deploy set**: `build/parquet/` plus `analytes.
 |---|---|---|
 | `doi` | 7,122 | DOI present |
 | `pmid` | 1,202 | no DOI, PubMed ID present |
-| `reference_only` | 4,893 | no DOI or PubMed ID, full bibliographic reference present |
+| `reference_only` | 4,890 | no DOI or PubMed ID, full bibliographic reference present |
 | `citation_only` | 0 | author and year only |
 | `unidentified` | 0 | none of the above; listed in `meta/known_gaps.csv` |
 
