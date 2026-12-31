@@ -2,6 +2,7 @@ interferent_id,interferent,concept,evidence_rows
 li.aspirin,Aspirin,aspirin,2
 li.blood_sampling_time_after_dose,Blood sampling time after dose,blood_sampling_time,87
 li.calcium,Calcium,calcium,10
+li.chloride_sodium_chloride_matrix,Chloride / sodium chloride matrix,sodium_chloride_matrix,10
 li.delayed_separation_storage_of_clotted_blood,Delayed separation / storage of clotted blood,delayed_separation_storage_of_clotted_blood,44
 li.dried_blood_spot_matrix,Dried blood spot matrix,dried_blood_spot_matrix,51
 li.hematocrit_red_cells,Hematocrit / red cells,red_cells,45

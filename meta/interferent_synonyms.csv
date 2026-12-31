@@ -904,6 +904,9 @@ lithium_plasma_serum,lithium_aspirin_20261228-1132_APS15_extraction_table.csv,Ac
 lithium_plasma_serum,lithium_aspirin_20261228-1132_APS15_extraction_table.csv,Salicylate (primary active metabolite of aspirin),li.aspirin,1
 lithium_plasma_serum,lithium_blood-sampling-time-after-dose_20261227-1321_APS15_extraction_table.csv,Blood sampling time after dose,li.blood_sampling_time_after_dose,87
 lithium_plasma_serum,lithium_calcium_20261227-1602_APS15_extraction_table.csv,Calcium,li.calcium,10
+lithium_plasma_serum,lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv,Chlorine from perchloric acid (HClO4) used as protein precipitant,li.chloride_sodium_chloride_matrix,1
+lithium_plasma_serum,lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv,Chlorine from trichloroacetic acid (TCA) used as protein precipitant,li.chloride_sodium_chloride_matrix,1
+lithium_plasma_serum,lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv,Sodium chloride (NaCl),li.chloride_sodium_chloride_matrix,8
 lithium_plasma_serum,lithium_delayed-separation-storage-of-clotted-bl_20261227-1501_APS15_extraction_table.csv,Delayed separation / storage of clotted blood,li.delayed_separation_storage_of_clotted_blood,44
 lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix,li.dried_blood_spot_matrix,6
 lithium_plasma_serum,lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv,Dried blood spot matrix (capillary whole blood),li.dried_blood_spot_matrix,1

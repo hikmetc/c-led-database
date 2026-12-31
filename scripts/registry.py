@@ -299,6 +299,7 @@ CANON = {
  "lipemia_triglycerides": ("Lipemia / triglycerides", "lipemia"),
  "calcium": ("Calcium", "calcium"),
  "dried_blood_spot_matrix": ("Dried blood spot matrix", "dried_blood_spot_matrix"),
+ "chloride_sodium_chloride_matrix": ("Chloride / sodium chloride matrix", "sodium_chloride_matrix"),
 },
 }
 
@@ -527,6 +528,7 @@ TABLE_MAP = {
  "lithium_lipemia-triglycerides_20261227-1555_APS15_extraction_table.csv": "lipemia_triglycerides",
  "lithium_calcium_20261227-1602_APS15_extraction_table.csv": "calcium",
  "lithium_dried-blood-spot-matrix_20261227-1553_APS15_extraction_table.csv": "dried_blood_spot_matrix",
+ "lithium_chloride-sodium-chloride-matrix_20261227-1602_APS15_extraction_table.csv": "chloride_sodium_chloride_matrix",
 },
 }
 
