@@ -21,11 +21,11 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|
 | Interference causes | 23 |
 | Evidence tables | 23 |
-| Evidence rows | 560 |
-| Rows with a numeric percent change (plottable) | 308 |
-| Rows exceeding the 15.0% APS | 122 |
+| Evidence rows | 558 |
+| Rows with a numeric percent change (plottable) | 307 |
+| Rows exceeding the 15.0% APS | 121 |
 | Rows within the 15.0% APS | 186 |
-| Rows that cannot be judged against it | 252 |
+| Rows that cannot be judged against it | 251 |
 | Rows with a DOI | 212 |
 | Rows with a PubMed ID | 8 |
 
@@ -50,7 +50,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `li.chloride_sodium_chloride_matrix` | Chloride / sodium chloride matrix | `sodium_chloride_matrix` | 10 |
 | `li.magnesium` | Magnesium | `magnesium` | 10 |
 | `li.lipemia_triglycerides` | Lipemia / triglycerides | `lipemia` | 9 |
-| `li.underfilling_of_lithium_heparin_tubes` | Underfilling of lithium heparin tubes | `underfilling_of_lithium_heparin_tubes` | 9 |
+| `li.underfilling_of_lithium_heparin_tubes` | Underfilling of lithium heparin tubes | `underfilling_of_lithium_heparin_tubes` | 7 |
 | `li.nsaids` | NSAIDs | `nsaids` | 4 |
 | `li.sample_ph_increase_co2_loss` | Sample pH increase (CO2 loss) | `sample_ph_increase_co2_loss` | 4 |
 | `li.aspirin` | Aspirin | `aspirin` | 2 |
