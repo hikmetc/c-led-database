@@ -112,6 +112,7 @@ lithium_plasma_serum,Lithium,lithium_lithium-heparin-blood-collection-tube_20261
 lithium_plasma_serum,Lithium,lithium_magnesium_20261227-1603_APS15_extraction_table.csv,li.magnesium,Magnesium,10
 lithium_plasma_serum,Lithium,lithium_nsaids_20261229-1107_APS15_extraction_table.csv,li.nsaids,NSAIDs,4
 lithium_plasma_serum,Lithium,lithium_potassium_20261227-1603_APS15_extraction_table.csv,li.potassium,Potassium,16
+lithium_plasma_serum,Lithium,lithium_sample-ph-increase-co2-loss_20261227-1419_APS15_extraction_table.csv,li.sample_ph_increase_co2_loss,Sample pH increase (CO2 loss),4
 lithium_plasma_serum,Lithium,lithium_sodium-heparin-tube_20261227-1422_APS15_extraction_table.csv,li.sodium_heparin_tube,Sodium heparin tube,1
 lithium_plasma_serum,Lithium,lithium_sodium_20261227-1613_APS15_extraction_table.csv,li.sodium,Sodium,15
 lithium_plasma_serum,Lithium,lithium_storage-of-separated-serum-or-plasma_20261227-1502_APS15_extraction_table.csv,li.storage_of_separated_serum_or_plasma,Storage of separated serum or plasma,67

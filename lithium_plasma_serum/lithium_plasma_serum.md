@@ -19,13 +19,13 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 21 |
-| Evidence tables | 21 |
-| Evidence rows | 495 |
-| Rows with a numeric percent change (plottable) | 297 |
-| Rows exceeding the 15.0% APS | 113 |
-| Rows within the 15.0% APS | 184 |
-| Rows that cannot be judged against it | 198 |
+| Interference causes | 22 |
+| Evidence tables | 22 |
+| Evidence rows | 499 |
+| Rows with a numeric percent change (plottable) | 299 |
+| Rows exceeding the 15.0% APS | 114 |
+| Rows within the 15.0% APS | 185 |
+| Rows that cannot be judged against it | 200 |
 | Rows with a DOI | 197 |
 | Rows with a PubMed ID | 8 |
 
@@ -51,6 +51,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 | `li.lipemia_triglycerides` | Lipemia / triglycerides | `lipemia` | 9 |
 | `li.underfilling_of_lithium_heparin_tubes` | Underfilling of lithium heparin tubes | `underfilling_of_lithium_heparin_tubes` | 9 |
 | `li.nsaids` | NSAIDs | `nsaids` | 4 |
+| `li.sample_ph_increase_co2_loss` | Sample pH increase (CO2 loss) | `sample_ph_increase_co2_loss` | 4 |
 | `li.aspirin` | Aspirin | `aspirin` | 2 |
 | `li.sodium_heparin_tube` | Sodium heparin tube | `sodium_heparin_tube` | 1 |
 | `li.theophylline` | Theophylline | `theophylline` | 1 |
@@ -58,6 +59,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 21 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 22 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 

@@ -303,6 +303,7 @@ CANON = {
  "potassium": ("Potassium", "potassium"),
  "underfilling_of_lithium_heparin_tubes": ("Underfilling of lithium heparin tubes", "underfilling_of_lithium_heparin_tubes"),
  "clot_activator_silicone_surfactant_in_collection_tubes": ("Clot activator / silicone surfactant in collection tubes", "clot_activator_silicone_surfactant_in_collection_tubes"),
+ "sample_ph_increase_co2_loss": ("Sample pH increase (CO2 loss)", "sample_ph_increase_co2_loss"),
 },
 }
 
@@ -535,6 +536,7 @@ TABLE_MAP = {
  "lithium_potassium_20261227-1603_APS15_extraction_table.csv": "potassium",
  "lithium_underfilling-of-lithium-heparin-tubes_20261227-1423_APS15_extraction_table.csv": "underfilling_of_lithium_heparin_tubes",
  "lithium_clot-activator-silicone-surfactant-in-co_20261227-1420_APS15_extraction_table.csv": "clot_activator_silicone_surfactant_in_collection_tubes",
+ "lithium_sample-ph-increase-co2-loss_20261227-1419_APS15_extraction_table.csv": "sample_ph_increase_co2_loss",
 },
 }
 
