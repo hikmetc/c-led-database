@@ -19,14 +19,14 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 
 | | |
 |---|---|
-| Interference causes | 22 |
-| Evidence tables | 22 |
-| Evidence rows | 499 |
-| Rows with a numeric percent change (plottable) | 299 |
-| Rows exceeding the 15.0% APS | 114 |
-| Rows within the 15.0% APS | 185 |
-| Rows that cannot be judged against it | 200 |
-| Rows with a DOI | 197 |
+| Interference causes | 23 |
+| Evidence tables | 23 |
+| Evidence rows | 560 |
+| Rows with a numeric percent change (plottable) | 308 |
+| Rows exceeding the 15.0% APS | 122 |
+| Rows within the 15.0% APS | 186 |
+| Rows that cannot be judged against it | 252 |
+| Rows with a DOI | 212 |
 | Rows with a PubMed ID | 8 |
 
 ## Interference causes
@@ -35,6 +35,7 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 |---|---|---|---|
 | `li.blood_sampling_time_after_dose` | Blood sampling time after dose | `blood_sampling_time` | 87 |
 | `li.storage_of_separated_serum_or_plasma` | Storage of separated serum or plasma | `storage_of_separated_serum_or_plasma` | 67 |
+| `li.collection_tube_type_unspecified` | Collection tube type (unspecified) | `collection_tube_type_unspecified` | 61 |
 | `li.clot_activator_silicone_surfactant_in_collection_tubes` | Clot activator / silicone surfactant in collection tubes | `clot_activator_silicone_surfactant_in_collection_tubes` | 55 |
 | `li.dried_blood_spot_matrix` | Dried blood spot matrix | `dried_blood_spot_matrix` | 51 |
 | `li.hematocrit_red_cells` | Hematocrit / red cells | `red_cells` | 45 |
@@ -59,6 +60,6 @@ A row exceeds the APS when the absolute value of its numeric percent change is g
 ## Files
 
 - `lithium_plasma_serum_analyte.csv` - the analyte record: component, system, unit, selected APS.
-- `lithium_plasma_serum_interferent_list.csv` - the 22 interference causes, with ids and concepts.
+- `lithium_plasma_serum_interferent_list.csv` - the 23 interference causes, with ids and concepts.
 - `database/` - the source evidence tables, one CSV per interferent, all sharing the same 29 columns (see `meta/data_dictionary.csv`).
 
